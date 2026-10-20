@@ -16,11 +16,15 @@ from bpy.props import PointerProperty
 
 from .bake_set import UvenBakeSet
 from .pack_settings import UvenPackSettings
+from .shader_bake_settings import UvenShaderBakeSettings
 
 
-# Everything UVen stores in the scene is in this group, as `scene.uven`.
+# Everything UVen stores in the scene is in this group, as `scene.uven`. `bake_set`
+# and `shader_bake` belong to two panels: the 3D Viewport has the bake set and the
+# raytraced maps, and the Shader Editor has the socket bake and the output textures.
 class UvenSceneProperties(PropertyGroup):
     bake_set: PointerProperty(type=UvenBakeSet)
+    shader_bake: PointerProperty(type=UvenShaderBakeSettings)
     pack: PointerProperty(type=UvenPackSettings)
 
 

@@ -86,6 +86,18 @@ scenes.call("object.uven_create_bake_set")
 capture("bake set")
 capture_in_edit_mode("bake set, edit mode", [low])
 
+shader = bpy.context.scene.uven.shader_bake
+shader.target_object = low
+capture("shader target")
+scenes.call("node.uven_add_output", preset="albedo")
+scenes.call("node.uven_add_output", preset="normal")
+capture("shader outputs")
+for output in shader.outputs:
+    output.enabled = False
+capture("shader outputs disabled")
+for output in shader.outputs:
+    output.enabled = True
+
 with patched("NATIVE_AVAILABLE", False):
     capture("no native module")
 

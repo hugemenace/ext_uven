@@ -8,6 +8,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -24,13 +25,15 @@ use crate::bake::cage::Cage;
 use crate::bake::curvature::Guide;
 use crate::bake::dilate;
 use crate::bake::engine::Engine;
-use crate::bake::input::{BakeGroupInput, BakeSettings, triples, vectors};
+use crate::bake::input::{
+    BakeGroupInput, BakeMeshInput, BakeSettings, OutputChannel, SOURCE_NONE, ShadeSettings, triples, vectors,
+};
 use crate::bake::maps::{MapKind, MapOptions};
 use crate::bake::occlusion::OcclusionSettings;
 use crate::bake::scene::Residency;
 use crate::bake::target::{BakeError, BakeImage, BakeStats, CHANNELS};
-use crate::bake::{curvature, engine, maps, schedule};
-use crate::geom::adjacency;
+use crate::bake::{compose, curvature, engine, maps, schedule, shade};
+use crate::geom::adjacency::{self, SeamEdge};
 use crate::geom::average;
 use crate::geom::mesh::BakeMesh;
 use crate::gpu::alloc::Buffer;
@@ -44,8 +47,10 @@ use crate::gpu::vulkan::project::{
 };
 use crate::gpu::vulkan::raster::{self, RasterSample, UvTriangles, Visibility};
 use crate::gpu::vulkan::resolve::{self, Accumulators, GuideTile, Palettes, ResolvedTile};
-use crate::image::encode::write_png;
+use crate::image::dither::Dither;
+use crate::image::encode::{ColourSpace, EIGHT_BIT, Layout, SIXTEEN_BIT, write_png};
 use crate::math::aabb::Aabb3;
+use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
 use crate::progress::Progress;
 use crate::raster::conservative;
@@ -60,6 +65,7 @@ fn error_code(error: BakeError) -> &'static str {
         BakeError::NoUvs => "no_uvs",
         BakeError::NoTangents => "no_tangents",
         BakeError::NoMaps => "no_maps",
+        BakeError::MissingSource => "missing_source",
         BakeError::WriteFailed => "write_failed",
     }
 }
@@ -450,6 +456,280 @@ fn set_lows(lows: Vec<Arc<BakeMesh>>, average_sources: bool) -> Vec<Arc<BakeMesh
     }
 
     welded_across_sources(&lows)
+}
+
+// Everything a shader bake collects between Cycles shading a socket and the output textures being composed. Cycles
+// shades one socket at a time, and the modal loop passes each one on as it finishes, but composition needs all of them
+// at once. So the resolved buffers stay here, and do not go back to Python to be marshalled again for each output.
+//
+// Composition packs, dilates once, then encodes. Dilating each source separately would cost
+// more and be wrong, since a constant channel has no validity mask of its own to dilate from.
+#[pyclass(module = "_native")]
+pub struct OutputBake {
+    low: Arc<BakeMesh>,
+    settings: ShadeSettings,
+    sources: HashMap<String, compose::Source>,
+    seams: Vec<SeamEdge>,
+    uvs: Vec<Vec2>,
+    // Every shaded socket shares these, so each socket assigns them and they are not summed.
+    stats: BakeStats,
+}
+
+#[pymethods]
+impl OutputBake {
+    #[new]
+    fn new(py: Python<'_>, low: BakeMeshInput, settings: ShadeSettings) -> Self {
+        let mesh = Arc::clone(&low.mesh);
+        let raster = settings.raster();
+
+        // An unwrapped low-poly has nothing to fill across, and the seam search
+        // would index UVs it does not have. `write` reports the missing UVs.
+        let (seams, uvs) = py.allow_threads(|| {
+            if mesh.corner_uvs.is_empty() {
+                return (Vec::new(), Vec::new());
+            }
+
+            (
+                adjacency::seam_edges(
+                    &mesh.vertex_positions,
+                    &mesh.triangle_vertices,
+                    &mesh.triangle_loops,
+                    &mesh.corner_uvs,
+                ),
+                dilate::texel_space(&mesh.corner_uvs, &raster),
+            )
+        });
+
+        OutputBake {
+            low: mesh,
+            settings,
+            sources: HashMap::new(),
+            seams,
+            uvs,
+            stats: BakeStats::default(),
+        }
+    }
+
+    // A socket Cycles shaded, resolved onto the low-poly's layout through the same
+    // coverage-weighted resolve as the raytraced maps. `shaded` is Blender's own supersampled RGBA
+    // buffer of the image Cycles baked into, and its length is checked here and not per texel.
+    fn add_socket(&mut self, py: Python<'_>, key: String, shaded: PyReadonlyArray1<f32>) -> PyResult<()> {
+        let options = self.settings.shade();
+        let buffer = shaded.as_slice()?;
+
+        if buffer.len() != options.buffer_length() {
+            return Err(PyValueError::new_err(format!(
+                "shaded must hold RGBA for {} × {} subtexels",
+                self.settings.resolution_x * self.settings.ssaa,
+                self.settings.resolution_y * self.settings.ssaa,
+            )));
+        }
+
+        let image = py
+            .allow_threads(|| self.run(|| shade::resolve(&self.low, buffer, &options)))
+            .map_err(|error| PyValueError::new_err(error_code(error)))?;
+
+        self.stats = image.stats;
+        self.sources.insert(key, compose::Source::Shaded(image));
+
+        Ok(())
+    }
+
+    // Nothing goes to Cycles and nothing is rasterised, but the source is still a
+    // full-resolution image and not a single texel, because packing needs matching sizes.
+    fn add_constant(&mut self, key: String, value: (f32, f32, f32)) {
+        let image = shade::constant(
+            self.settings.resolution_x,
+            self.settings.resolution_y,
+            [value.0, value.1, value.2],
+        );
+
+        self.sources.insert(key, compose::Source::Shaded(image));
+    }
+
+    // A finished image: a raytraced map loaded back, or an image the user chose. It has no validity mask
+    // of its own, because it is already dilated, and it is resampled if it was baked at another size.
+    fn add_sheet(&mut self, key: String, pixels: PyReadonlyArray1<f32>, width: u32, height: u32) -> PyResult<()> {
+        let buffer = pixels.as_slice()?;
+
+        if width == 0 || height == 0 || buffer.len() != (width * height) as usize * CHANNELS {
+            return Err(PyValueError::new_err(format!(
+                "{key} must hold RGBA for every texel of {width} × {height}"
+            )));
+        }
+
+        self.sources.insert(
+            key,
+            compose::Source::Sheet {
+                width,
+                height,
+                pixels: buffer.to_vec(),
+            },
+        );
+
+        Ok(())
+    }
+
+    fn has_source(&self, key: &str) -> bool {
+        self.sources.contains_key(key)
+    }
+
+    // One output texture: compose, dilate, encode. If nothing is assigned to alpha, the PNG has three channels.
+    //
+    // `normal_key` names the source that holds tangent-space vectors and not colours. It
+    // decides both parts of the convention: the seam fill expresses those values against the
+    // new basis instead of copying them, and the channel flips apply to the channels that read
+    // the source. An output that does not use the source is only colours, and neither applies.
+    #[pyo3(signature = (output_path, channels, bit_depth = 8, srgb = false, normal_key = None, dither = 0))]
+    fn write(
+        &self,
+        py: Python<'_>,
+        output_path: String,
+        channels: Vec<OutputChannel>,
+        bit_depth: u8,
+        srgb: bool,
+        normal_key: Option<String>,
+        dither: u8,
+    ) -> PyResult<BakeResult> {
+        if channels.len() != CHANNELS {
+            return Err(PyValueError::new_err(
+                "an output texture needs one channel each for R, G, B and A",
+            ));
+        }
+
+        if bit_depth != EIGHT_BIT && bit_depth != SIXTEEN_BIT {
+            return Err(PyValueError::new_err("bit_depth must be 8 or 16"));
+        }
+
+        let Some(dither) = Dither::from_index(dither) else {
+            return Err(PyValueError::new_err(
+                "dither must be 0 (off), 1 (standard) or 2 (normal map)",
+            ));
+        };
+
+        if output_path.is_empty() {
+            return Err(PyValueError::new_err("output_path must name a file to write"));
+        }
+
+        let specs: [compose::Channel; CHANNELS] = std::array::from_fn(|index| channels[index].channel());
+        let layout = if channels[3].source == SOURCE_NONE {
+            Layout::Rgb
+        } else {
+            Layout::Rgba
+        };
+        let space = if srgb { ColourSpace::Srgb } else { ColourSpace::Linear };
+        let normal_key = normal_key.unwrap_or_default();
+
+        // An output texture is a separate piece of work, so it reports its own dilation and
+        // encoding, and not what a raytraced bake left in the counters earlier in the session.
+        timing::reset();
+
+        let started_at = Instant::now();
+        let outcome = py.allow_threads(|| {
+            self.run(|| self.compose_and_write(&specs, &output_path, bit_depth, space, layout, &normal_key, dither))
+        });
+        let duration_ms = timing::milliseconds(started_at.elapsed());
+
+        Ok(match outcome {
+            Ok(stats) => BakeResult::succeeded(
+                vec![output_path],
+                0.0,
+                0.0,
+                0.0,
+                self.settings.resolution_x,
+                self.settings.resolution_y,
+                &stats,
+                duration_ms,
+            ),
+            Err(error) => BakeResult::failed(error_code(error), duration_ms),
+        })
+    }
+
+    #[getter]
+    fn valid_texels(&self) -> usize {
+        self.stats.valid_texels
+    }
+
+    // Subtexels inside the conservative coverage that Cycles did not shade, which dilation fills.
+    #[getter]
+    fn misses(&self) -> usize {
+        self.stats.misses
+    }
+
+    #[getter]
+    fn overlaps(&self) -> u32 {
+        self.stats.overlaps
+    }
+
+    #[getter]
+    fn skipped_triangles(&self) -> u32 {
+        self.stats.survey.outside + self.stats.survey.degenerate
+    }
+}
+
+impl OutputBake {
+    fn compose_and_write(
+        &self,
+        specs: &[compose::Channel; CHANNELS],
+        output_path: &str,
+        bit_depth: u8,
+        space: ColourSpace,
+        layout: Layout,
+        normal_key: &str,
+        dither: Dither,
+    ) -> Result<BakeStats, BakeError> {
+        if self.low.triangle_count() == 0 {
+            return Err(BakeError::NoTriangles);
+        }
+
+        if self.low.corner_uvs.is_empty() {
+            return Err(BakeError::NoUvs);
+        }
+
+        let mut image = compose::compose(
+            &self.sources,
+            specs,
+            self.settings.resolution_x,
+            self.settings.resolution_y,
+        )
+        .ok_or(BakeError::MissingSource)?;
+
+        let rebase_seams = !normal_key.is_empty()
+            && specs
+                .iter()
+                .any(|channel| matches!(channel, compose::Channel::Source { key, .. } if key == normal_key));
+
+        image.stats.dilated_texels = dilate::dilate(
+            &mut image,
+            &self.low,
+            &self.seams,
+            &self.uvs,
+            &self.settings.dilation(rebase_seams),
+        );
+
+        compose::flip(&mut image, specs, normal_key, self.settings.convention());
+
+        write_png(
+            Path::new(output_path),
+            image.width,
+            image.height,
+            &image.pixels,
+            bit_depth,
+            space,
+            layout,
+            dither,
+        )
+        .map_err(|_| BakeError::WriteFailed)?;
+
+        Ok(image.stats)
+    }
+
+    fn run<T>(&self, work: impl FnOnce() -> T + Send) -> T
+    where
+        T: Send,
+    {
+        with_thread_count(self.settings.thread_count, work)
+    }
 }
 
 // Frees every structure in the residency cache, and returns how many it freed. The structures are keyed by
@@ -1348,6 +1628,9 @@ fn write_set(images: &mut [BakeImage], inputs: &BakeInputs, stats: &mut BakeStat
             settings.bit_depth,
             kind.space(),
             kind.layout(),
+            // Dithering is a setting of the output textures and not of the set: the raytraced maps are written
+            // at the set's own bit depth, and the output textures are where a bake can go down to eight bits.
+            Dither::Off,
         )
         .map_err(|_| failure(BakeError::WriteFailed))?;
     }
@@ -1363,6 +1646,7 @@ fn blank(grid: &RasterSettings) -> BakeImage {
         height: grid.height,
         pixels: vec![0.0; texels * CHANNELS],
         valid: vec![false; texels],
+        stats: BakeStats::default(),
     }
 }
 

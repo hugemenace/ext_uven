@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Optional, cast
 if TYPE_CHECKING:
     from .bake_set import UvenBakeSet
     from .pack_settings import UvenPackSettings
+    from .shader_bake_settings import UvenShaderBakeSettings
 
 
 # UVen registers `scene.uven` at runtime, so the stubs do not include it. Every read goes through these functions to
@@ -25,6 +26,10 @@ def get_pack_settings(scene: Optional[ID]) -> "UvenPackSettings":
 
 def get_bake_set(scene: Optional[ID]) -> "UvenBakeSet":
     return _uven(scene).bake_set
+
+
+def get_shader_bake_settings(scene: Optional[ID]) -> "UvenShaderBakeSettings":
+    return _uven(scene).shader_bake
 
 
 def _uven(scene: Optional[ID]) -> Any:

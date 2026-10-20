@@ -14,6 +14,8 @@ use std::path::Path;
 
 use png::EncodingError;
 
+use crate::image::dither::Dither;
+
 pub const CHANNELS: usize = 4;
 
 // The two bit depths a map is written at.
@@ -29,8 +31,12 @@ pub enum ColourSpace {
 
 // How many of the four channels are written to the file. A scalar channel such as roughness is
 // one value copied to red, green and blue, so grey and alpha is the same image at half the size.
+//
+// `Rgb` is an output texture with no channel assigned to alpha. An unneeded alpha
+// channel would waste bytes, and would cause problems for anything that premultiplies.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Layout {
+    Rgb,
     Rgba,
     GreyAlpha,
 }
@@ -57,6 +63,7 @@ pub fn write_png(
     depth: u8,
     space: ColourSpace,
     layout: Layout,
+    dither: Dither,
 ) -> Result<(), EncodingError> {
     let sixteen_bit = depth >= SIXTEEN_BIT;
     let maximum = if sixteen_bit {
@@ -67,6 +74,7 @@ pub fn write_png(
     let stride = width as usize * CHANNELS;
 
     let kept: &[usize] = match layout {
+        Layout::Rgb => &[0, 1, 2],
         Layout::Rgba => &[0, 1, 2, 3],
         Layout::GreyAlpha => &[0, 3],
     };
@@ -78,14 +86,23 @@ pub fn write_png(
     for row in (0..height as usize).rev() {
         let texels = pixels[row * stride..(row + 1) * stride].chunks_exact(CHANNELS);
 
-        for texel in texels {
+        for (column, texel) in texels.enumerate() {
             for &channel in kept {
                 let value = match (space, channel) {
                     (ColourSpace::Srgb, 0..=2) => srgb(texel[channel]),
                     _ => texel[channel],
                 };
 
-                let quantised = (value.clamp(0.0, 1.0) * maximum).round() as u32;
+                // Sixteen bits do not band, so dithering there would only add noise. At eight bits, the
+                // offset is applied after the transfer function, so that it is half a step of the code
+                // the file stores. Offsetting the linear value would scale the offset by the curve's
+                // slope, and put almost none of it in the shadows, which is where banding shows.
+                let offset = if sixteen_bit {
+                    0.5
+                } else {
+                    dither.threshold(column, row, channel)
+                };
+                let quantised = (value.clamp(0.0, 1.0) * maximum + offset) as u32;
 
                 if sixteen_bit {
                     data.extend_from_slice(&(quantised as u16).to_be_bytes());
@@ -98,6 +115,7 @@ pub fn write_png(
 
     let mut encoder = png::Encoder::new(BufWriter::new(File::create(path)?), width, height);
     encoder.set_color(match layout {
+        Layout::Rgb => png::ColorType::Rgb,
         Layout::Rgba => png::ColorType::Rgba,
         Layout::GreyAlpha => png::ColorType::GrayscaleAlpha,
     });
@@ -135,7 +153,7 @@ mod tests {
         space: ColourSpace,
         layout: Layout,
     ) -> (png::OutputInfo, Vec<u8>) {
-        write_sheet(name, 2, 2, pixels, depth, space, layout)
+        write_sheet(name, 2, 2, pixels, depth, space, layout, Dither::Off)
     }
 
     fn write_sheet(
@@ -146,9 +164,10 @@ mod tests {
         depth: u8,
         space: ColourSpace,
         layout: Layout,
+        dither: Dither,
     ) -> (png::OutputInfo, Vec<u8>) {
         let path = std::env::temp_dir().join(name);
-        write_png(&path, width, height, pixels, depth, space, layout).expect("write");
+        write_png(&path, width, height, pixels, depth, space, layout, dither).expect("write");
 
         let decoder = png::Decoder::new(File::open(&path).expect("open"));
         let mut reader = decoder.read_info().expect("header");
@@ -214,5 +233,233 @@ mod tests {
 
         assert_eq!(&data[0..4], &[255, 255, 255, 255]);
         assert_eq!(&data[4..8], &[0, 0, 0, 255]);
+    }
+
+    const SIDE: u32 = 64;
+
+    // A flat field between two codes, which is the case dithering exists for.
+    fn flat(red: f32, green: f32, blue: f32) -> Vec<f32> {
+        [red, green, blue, 1.0].repeat((SIDE * SIDE) as usize)
+    }
+
+    fn share_of(data: &[u8], stride: usize, channel: usize, code: u8) -> f64 {
+        let matched = data
+            .iter()
+            .skip(channel)
+            .step_by(stride)
+            .filter(|&&value| value == code)
+            .count();
+
+        matched as f64 / (SIDE * SIDE) as f64
+    }
+
+    #[test]
+    fn a_dithered_flat_field_mixes_the_two_codes_it_sits_between() {
+        let pixels = flat(100.25 / 255.0, 100.25 / 255.0, 100.25 / 255.0);
+
+        let (_, rounded) = write_sheet(
+            "uven_dither_off.png",
+            SIDE,
+            SIDE,
+            &pixels,
+            8,
+            ColourSpace::Linear,
+            Layout::Rgba,
+            Dither::Off,
+        );
+        assert_eq!(share_of(&rounded, 4, 0, 100), 1.0);
+
+        let (_, dithered) = write_sheet(
+            "uven_dither_on.png",
+            SIDE,
+            SIDE,
+            &pixels,
+            8,
+            ColourSpace::Linear,
+            Layout::Rgba,
+            Dither::Standard,
+        );
+
+        // The mask is uniform, so the share of texels at the upper code is the fraction
+        // itself. The tolerance covers the tile being sampled over 64 texels and not all 256.
+        let upper = share_of(&dithered, 4, 0, 101);
+
+        assert!(
+            (upper - 0.25).abs() < 0.05,
+            "expected about a quarter at 101, got {upper}"
+        );
+        assert!((upper + share_of(&dithered, 4, 0, 100) - 1.0).abs() < 1e-9);
+    }
+
+    // Half a code is where a plain rounding is worst: the whole
+    // field goes to the upper code, and the mean goes with it.
+    #[test]
+    fn dithering_holds_the_mean_a_round_pushes_off() {
+        let pixels = flat(100.5 / 255.0, 100.5 / 255.0, 100.5 / 255.0);
+        let (_, data) = write_sheet(
+            "uven_dither_mean.png",
+            SIDE,
+            SIDE,
+            &pixels,
+            8,
+            ColourSpace::Linear,
+            Layout::Rgba,
+            Dither::Standard,
+        );
+
+        let mean: f64 = data.iter().step_by(4).map(|&value| value as f64).sum::<f64>() / (SIDE * SIDE) as f64;
+
+        assert!((mean - 100.5).abs() < 0.05, "expected a mean near 100.5, got {mean}");
+    }
+
+    // Half a code and not a quarter, because at half amplitude, a value a
+    // quarter of a code above is always rounded plainly, however the mask falls.
+    #[test]
+    fn a_normal_map_dithers_x_and_y_at_half_amplitude_and_leaves_z_alone() {
+        let pixels = flat(100.5 / 255.0, 100.5 / 255.0, 100.5 / 255.0);
+        let (_, data) = write_sheet(
+            "uven_dither_normal.png",
+            SIDE,
+            SIDE,
+            &pixels,
+            8,
+            ColourSpace::Linear,
+            Layout::Rgba,
+            Dither::NormalMap,
+        );
+
+        assert_eq!(share_of(&data, 4, 2, 101), 1.0);
+
+        let upper = share_of(&data, 4, 0, 101);
+
+        assert!((upper - 0.5).abs() < 0.05, "expected about half at 101, got {upper}");
+    }
+
+    // The cost of the reduced amplitude: a value in the outer half of the
+    // interval is never dithered, so it quantises exactly as a rounding would.
+    #[test]
+    fn a_half_amplitude_dither_leaves_the_outer_half_of_the_interval_rounded() {
+        let pixels = flat(100.1 / 255.0, 100.1 / 255.0, 100.1 / 255.0);
+        let (_, data) = write_sheet(
+            "uven_dither_deadzone.png",
+            SIDE,
+            SIDE,
+            &pixels,
+            8,
+            ColourSpace::Linear,
+            Layout::Rgba,
+            Dither::NormalMap,
+        );
+
+        assert_eq!(share_of(&data, 4, 0, 100), 1.0);
+    }
+
+    #[test]
+    fn a_sixteen_bit_write_is_not_dithered() {
+        let pixels = flat(0.25, 0.5, 0.75);
+        let name = |dither| {
+            if dither == Dither::Off {
+                "uven_dither_16_off.png"
+            } else {
+                "uven_dither_16_on.png"
+            }
+        };
+
+        let both: Vec<Vec<u8>> = [Dither::Off, Dither::Standard]
+            .iter()
+            .map(|&dither| {
+                write_sheet(
+                    name(dither),
+                    SIDE,
+                    SIDE,
+                    &pixels,
+                    16,
+                    ColourSpace::Linear,
+                    Layout::Rgba,
+                    dither,
+                )
+                .1
+            })
+            .collect();
+
+        assert_eq!(both[0], both[1]);
+    }
+
+    #[test]
+    fn the_validity_mask_is_never_dithered() {
+        let mut pixels = flat(0.5, 0.5, 0.5);
+
+        for texel in pixels.chunks_exact_mut(CHANNELS) {
+            texel[3] = 100.5 / 255.0;
+        }
+
+        for dither in [Dither::Standard, Dither::NormalMap] {
+            let (_, data) = write_sheet(
+                "uven_dither_alpha.png",
+                SIDE,
+                SIDE,
+                &pixels,
+                8,
+                ColourSpace::Linear,
+                Layout::Rgba,
+                dither,
+            );
+
+            assert_eq!(share_of(&data, 4, 3, 101), 1.0);
+        }
+    }
+
+    #[test]
+    fn an_srgb_target_is_dithered_in_the_space_it_is_written_in() {
+        // A quarter of a code above code 20, which is a difference only visible in gamma space.
+        let encoded: f32 = 20.25 / 255.0;
+        let linear = ((encoded + 0.055) / 1.055).powf(2.4);
+
+        let (_, data) = write_sheet(
+            "uven_dither_srgb.png",
+            SIDE,
+            SIDE,
+            &flat(linear, linear, linear),
+            8,
+            ColourSpace::Srgb,
+            Layout::Rgba,
+            Dither::Standard,
+        );
+
+        let upper = share_of(&data, 4, 0, 21);
+
+        assert!(
+            (upper - 0.25).abs() < 0.05,
+            "expected about a quarter at 21, got {upper}"
+        );
+    }
+
+    #[test]
+    fn an_output_with_no_alpha_channel_is_written_as_three_channels() {
+        let (info, data) = write_as("uven_encode_rgb.png", &quad(), 8, ColourSpace::Linear, Layout::Rgb);
+
+        assert_eq!(info.color_type, png::ColorType::Rgb);
+        assert_eq!(data.len(), 12);
+        assert_eq!(&data[0..3], &[0, 0, 255]);
+        assert_eq!(&data[3..6], &[128, 128, 128]);
+    }
+
+    #[test]
+    fn a_scalar_map_is_written_as_grey_plus_its_validity() {
+        let (info, data) = write_as(
+            "uven_encode_grey.png",
+            &quad(),
+            8,
+            ColourSpace::Linear,
+            Layout::GreyAlpha,
+        );
+
+        assert_eq!(info.color_type, png::ColorType::GrayscaleAlpha);
+
+        assert_eq!(data.len(), 8);
+        assert_eq!(&data[0..2], &[0, 255]);
+        assert_eq!(&data[2..4], &[128, 0]);
+        assert_eq!(&data[4..6], &[255, 255]);
+        assert_eq!(&data[6..8], &[0, 255]);
     }
 }

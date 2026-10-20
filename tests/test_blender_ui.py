@@ -29,8 +29,8 @@ def test_every_panel_draws_in_a_new_scene(blender: Session, tmp_path: Path) -> N
     assert {name: state for name, state in results["drawn"].items() if state not in ("drawn", "hidden")} == {}
 
 
-# With a mesh in Edit Mode, a bake set and results from each tool, each
-# panel draws the parts that only appear once there is something to show.
+# With a mesh in Edit Mode, a bake set, results from each tool and every output
+# preset, each panel draws the parts that only appear once there is something to show.
 def test_every_panel_draws_with_results_to_show(blender: Session, tmp_path: Path) -> None:
     script = bake_scene(tmp_path) + PACK_SCENE.replace("scenes.clear_scene()\n", "") + """
 pack = scenes.pack_settings()
@@ -51,6 +51,11 @@ settings.last_maps = 4
 settings.last_valid_texels = 100
 settings.last_misses = 3
 settings.baked_maps = {"NORMAL", "MATERIAL_ID"}
+shader = bpy.context.scene.uven.shader_bake
+shader.target_object = low
+for preset in ("albedo", "normal", "mixmap", "EMPTY"):
+    scenes.call("node.uven_add_output", preset=preset)
+shader.last_outputs = 3
 scenes.record("ui", scenes.in_edit_mode([grid], scenes.draw_everything))
 """
     results = run(blender, script, tmp_path).results["ui"]

@@ -24,6 +24,7 @@ pytestmark = NEEDS_BLENDER
     [
         ("uv.uven_set_resolution", "pack"),
         ("object.uven_set_resolution", "bake_set"),
+        ("node.uven_set_resolution", "shader_bake"),
     ],
 )
 def test_a_resolution_preset_sets_a_linked_square(blender: Session, tmp_path: Path, idname: str, settings: str) -> None:
@@ -58,7 +59,7 @@ scenes.record("state", [settings.resolution_x, settings.resolution_y])
     assert results == {"square": False, "oblong": True, "result": ["FINISHED"], "state": [256, 1024]}
 
 
-@pytest.mark.parametrize("settings", ["pack", "bake_set"])
+@pytest.mark.parametrize("settings", ["pack", "bake_set", "shader_bake"])
 def test_linked_axes_follow_the_width(blender: Session, tmp_path: Path, settings: str) -> None:
     script = f"""
 import bpy
@@ -93,3 +94,28 @@ scenes.record("copied", [settings.resolution_x, settings.resolution_y, settings.
     results = run(blender, script, tmp_path).results
 
     assert results == {"following": [2048, 512], "copied": [2048, 512, False]}
+
+
+# The shader bake follows the map baker, which may itself follow the packer. If the
+# shader bake stops following, it copies whichever size the map baker is using.
+def test_the_shader_bake_follows_the_map_baker(blender: Session, tmp_path: Path) -> None:
+    script = """
+import bpy
+pack = scenes.pack_settings()
+baker = scenes.bake_settings()
+shader = bpy.context.scene.uven.shader_bake
+pack.link_resolution = False
+pack.resolution_x = 2048
+pack.resolution_y = 512
+scenes.record("through the baker", list(shader.resolve_resolution()))
+baker.follow_pack_resolution = False
+baker.link_resolution = False
+baker.resolution_x = 256
+baker.resolution_y = 128
+scenes.record("the baker's own", list(shader.resolve_resolution()))
+shader.follow_baker_resolution = False
+scenes.record("copied", [shader.resolution_x, shader.resolution_y, shader.link_resolution])
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"through the baker": [2048, 512], "the baker's own": [256, 128], "copied": [256, 128, False]}

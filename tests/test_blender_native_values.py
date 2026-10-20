@@ -45,6 +45,25 @@ NATIVE_TABLES = {
         "BEST_ALIGNED": "HIT_BEST_ALIGNED",
         "MATCH_ID": "HIT_MATCH_ID",
     },
+    "lib.output_textures.SOURCE_VALUES": {
+        "NONE": "SOURCE_NONE",
+        "CONSTANT": "SOURCE_CONSTANT",
+        "SOCKET": "SOURCE_BUFFER",
+        "MAP": "SOURCE_BUFFER",
+        "IMAGE": "SOURCE_BUFFER",
+    },
+    "lib.output_textures.SWIZZLE_VALUES": {
+        "R": "SWIZZLE_RED",
+        "G": "SWIZZLE_GREEN",
+        "B": "SWIZZLE_BLUE",
+        "A": "SWIZZLE_ALPHA",
+        "LUMINANCE": "SWIZZLE_LUMINANCE",
+    },
+    "lib.output_textures.DITHER_VALUES": {
+        "NONE": "DITHER_OFF",
+        "STANDARD": "DITHER_STANDARD",
+        "NORMAL_MAP": "DITHER_NORMAL_MAP",
+    },
 }
 
 

@@ -8,4 +8,5 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+pub mod dither;
 pub mod encode;

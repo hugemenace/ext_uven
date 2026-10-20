@@ -10,6 +10,7 @@
 
 pub mod bevel;
 pub mod cage;
+pub mod compose;
 pub mod curvature;
 pub mod dilate;
 pub mod engine;
@@ -23,4 +24,5 @@ pub mod sampling;
 pub mod scene;
 pub mod schedule;
 pub mod select;
+pub mod shade;
 pub mod target;

@@ -15,6 +15,7 @@
 
 from pathlib import Path
 from tests.test_blender_bake import bake_scene
+from tests.test_blender_shader import shader_scene
 from tests.test_blender_pack import SCENE as PACK_SCENE
 from tests.native_module import NEEDS_GPU, NEEDS_GPU_COMPUTE
 from tests.blender_session import NEEDS_BLENDER, Session, run
@@ -123,3 +124,19 @@ scenes.record("outcome", scenes.drive_modal(cls, escape_when=lambda operator: Tr
 
     assert results["outcome"]["result"] == ["CANCELLED"]
     assert results["outcome"]["reports"] == [[["ERROR"], "Bake cancelled"]]
+
+
+# The shader bake shades one socket per timer event, so Esc is read between sockets.
+def test_a_modal_shader_bake_writes_its_outputs_and_esc_cancels_it(blender: Session, tmp_path: Path) -> None:
+    script = shader_scene(tmp_path) + """
+scenes.call("node.uven_add_output", preset="albedo")
+cls = scenes.addon("modules.bake.bake_shader").OBJECT_OT_uven_bake_shader
+scenes.record("finished", scenes.drive_modal(cls))
+scenes.record("cancelled", scenes.drive_modal(cls, escape_when=lambda operator: True))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["finished"]["result"] == ["FINISHED"]
+    assert results["finished"]["reports"][-1][1].startswith("Baked 1 texture at 16 × 16")
+    assert results["cancelled"]["result"] == ["CANCELLED"]
+    assert results["cancelled"]["reports"][-1] == [["WARNING"], "Bake cancelled after 0 of 1 sockets"]

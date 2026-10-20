@@ -17,12 +17,14 @@ use pyo3::prelude::*;
 
 use crate::bake::bevel::Bevel;
 use crate::bake::cage::Cage;
-use crate::bake::dilate::DilationSettings;
+use crate::bake::compose;
+use crate::bake::dilate::{DilationSettings, SeamFill};
 use crate::bake::maps::{AxisConvention, IdSource, MapKind, MapOptions, ResolveMode, Space};
 use crate::bake::normal::NormalConvention;
 use crate::bake::occlusion::OcclusionSettings;
 use crate::bake::paint::PaintMap;
 use crate::bake::select::{HitPolicy, HitSelection};
+use crate::bake::shade;
 use crate::geom::average;
 use crate::geom::mesh;
 use crate::image::encode::{EIGHT_BIT, SIXTEEN_BIT};
@@ -45,11 +47,27 @@ pub const SPACE_OBJECT: u8 = 1;
 pub const ID_SOURCE_SLOT: u8 = 0;
 pub const ID_SOURCE_VIEWPORT: u8 = 1;
 
+// Where one channel of an output texture takes its value from. `NONE` leaves an
+// output's alpha out of the file, so that it is not present with no meaning.
+pub const SOURCE_NONE: u8 = 0;
+pub const SOURCE_CONSTANT: u8 = 1;
+pub const SOURCE_BUFFER: u8 = 2;
+
+pub const SWIZZLE_RED: u8 = 0;
+pub const SWIZZLE_GREEN: u8 = 1;
+pub const SWIZZLE_BLUE: u8 = 2;
+pub const SWIZZLE_ALPHA: u8 = 3;
+pub const SWIZZLE_LUMINANCE: u8 = 4;
+
 // A bake holds one f32 RGBA image and a tile buffer's worth of
 // copies of it, so the limit is set by memory and not by geometry.
 pub const MAXIMUM_RESOLUTION: u32 = 16384;
 
 pub const MAXIMUM_SSAA: u32 = 8;
+
+// A shader bake cannot tile its supersampling as the raytraced path does: Cycles renders the whole
+// supersampled image at once, and the buffer is read back through Python, so it is in memory twice.
+pub const MAXIMUM_SHADE_SSAA: u32 = 4;
 
 // Marshalled from Blender's loop triangles, so Blender does the triangulation,
 // and the rasteriser can never disagree with the tangents about it.
@@ -797,5 +815,179 @@ fn id_source(value: u8) -> IdSource {
     match value {
         ID_SOURCE_VIEWPORT => IdSource::Viewport,
         _ => IdSource::Slot,
+    }
+}
+
+// Everything a shader bake needs after Cycles has shaded. It is not a mode of `BakeSettings` on purpose: a bake to
+// the mesh itself has no high-poly, cage, skew or hit policy, so half of that struct would be unused on every call.
+//
+// It belongs to the whole shader bake and not to one image. A shader bake writes output textures and not one file per
+// socket, so the path, the bit depth, the colour space and the seam behaviour are arguments to `OutputBake::write`.
+#[pyclass(module = "_native")]
+#[derive(Clone)]
+pub struct ShadeSettings {
+    pub resolution_x: u32,
+    pub resolution_y: u32,
+    pub ssaa: u32,
+    pub flip_x: bool,
+    pub flip_y: bool,
+    pub flip_z: bool,
+    pub seam_dilation: bool,
+    pub smooth_dilation: bool,
+    pub thread_count: usize,
+}
+
+#[pymethods]
+impl ShadeSettings {
+    #[new]
+    #[pyo3(signature = (
+        resolution_x,
+        resolution_y,
+        ssaa = 1,
+        flip_x = false,
+        flip_y = false,
+        flip_z = false,
+        seam_dilation = true,
+        smooth_dilation = false,
+        thread_count = 0,
+    ))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        resolution_x: u32,
+        resolution_y: u32,
+        ssaa: u32,
+        flip_x: bool,
+        flip_y: bool,
+        flip_z: bool,
+        seam_dilation: bool,
+        smooth_dilation: bool,
+        thread_count: usize,
+    ) -> PyResult<Self> {
+        if resolution_x == 0 || resolution_y == 0 {
+            return Err(PyValueError::new_err("resolution must be at least 1 on both axes"));
+        }
+
+        if resolution_x > MAXIMUM_RESOLUTION || resolution_y > MAXIMUM_RESOLUTION {
+            return Err(PyValueError::new_err("resolution is beyond any usable texture size"));
+        }
+
+        // Cycles renders the whole supersampled image at once and not tile by tile,
+        // so the buffer exists twice: once in Blender, and once on its way here.
+        if ssaa == 0 || ssaa > MAXIMUM_SHADE_SSAA {
+            return Err(PyValueError::new_err(format!(
+                "ssaa must be between 1 and {MAXIMUM_SHADE_SSAA} for a shader bake"
+            )));
+        }
+
+        Ok(ShadeSettings {
+            resolution_x,
+            resolution_y,
+            ssaa,
+            flip_x,
+            flip_y,
+            flip_z,
+            seam_dilation,
+            smooth_dilation,
+            thread_count,
+        })
+    }
+}
+
+impl ShadeSettings {
+    pub fn shade(&self) -> shade::ShadeSettings {
+        shade::ShadeSettings::new(self.raster())
+    }
+
+    pub fn raster(&self) -> RasterSettings {
+        RasterSettings::new(self.resolution_x, self.resolution_y, self.ssaa)
+    }
+
+    pub fn convention(&self) -> NormalConvention {
+        NormalConvention {
+            flip_x: self.flip_x,
+            flip_y: self.flip_y,
+            flip_z: self.flip_z,
+        }
+    }
+
+    // `rebase_seams` belongs to the output, not to the bake: a colour crossing a seam is copied,
+    // and only an output holding vectors in a tangent basis has anything to express them against.
+    //
+    // The convention is always OpenGL, whatever the panel set, because the buffer Cycles returns
+    // is always OpenGL. The flips are channel flips on the encoded result, and are applied after
+    // the seam fill: flipping on decode and again on encode against a different basis is not the
+    // same transform, and would change a fill that has nothing to do with the convention.
+    pub fn dilation(&self, rebase_seams: bool) -> DilationSettings {
+        DilationSettings {
+            seam_aware: self.seam_dilation,
+            push_pull: self.smooth_dilation,
+            seam_fill: if rebase_seams { SeamFill::Rebase } else { SeamFill::Copy },
+            convention: NormalConvention::OPEN_GL,
+        }
+    }
+}
+
+// One channel of an output texture, as the panel sets it up. `key` names a source
+// the caller added to the bake, and is only read if `source` is `SOURCE_BUFFER`.
+#[pyclass(module = "_native")]
+#[derive(Clone)]
+pub struct OutputChannel {
+    pub source: u8,
+    pub key: String,
+    pub swizzle: u8,
+    pub invert: bool,
+    pub constant: f32,
+}
+
+#[pymethods]
+impl OutputChannel {
+    #[new]
+    #[pyo3(signature = (source = 0, key = None, swizzle = 0, invert = false, constant = 0.0))]
+    fn new(source: u8, key: Option<String>, swizzle: u8, invert: bool, constant: f32) -> PyResult<Self> {
+        if source > SOURCE_BUFFER {
+            return Err(PyValueError::new_err("unknown channel source"));
+        }
+
+        if swizzle > SWIZZLE_LUMINANCE {
+            return Err(PyValueError::new_err("unknown channel swizzle"));
+        }
+
+        let key = key.unwrap_or_default();
+
+        if source == SOURCE_BUFFER && key.is_empty() {
+            return Err(PyValueError::new_err("a buffer channel must name the source it reads"));
+        }
+
+        Ok(OutputChannel {
+            source,
+            key,
+            swizzle,
+            invert,
+            constant,
+        })
+    }
+}
+
+impl OutputChannel {
+    pub fn channel(&self) -> compose::Channel {
+        match self.source {
+            SOURCE_CONSTANT => compose::Channel::Constant(self.constant),
+            SOURCE_BUFFER => compose::Channel::Source {
+                key: self.key.clone(),
+                swizzle: swizzle(self.swizzle),
+                invert: self.invert,
+            },
+            _ => compose::Channel::Unassigned,
+        }
+    }
+}
+
+fn swizzle(value: u8) -> compose::Swizzle {
+    match value {
+        SWIZZLE_GREEN => compose::Swizzle::Green,
+        SWIZZLE_BLUE => compose::Swizzle::Blue,
+        SWIZZLE_ALPHA => compose::Swizzle::Alpha,
+        SWIZZLE_LUMINANCE => compose::Swizzle::Luminance,
+        _ => compose::Swizzle::Red,
     }
 }

@@ -14,6 +14,7 @@ import pytest
 import numpy as np
 
 from typing import Any
+from collections.abc import Callable
 from tests.native_module import native
 from tests.bake_scenes import RGBA, low_plane, plane
 
@@ -164,6 +165,35 @@ def test_bake_settings_accept_painted_maps_of_their_own_size() -> None:
         skew_map_size=(2, 2),
         object_from_world=np.eye(3, 4, dtype=np.float32).ravel(),
     )
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"resolution_y": 0}, "resolution must be at least 1 on both axes"),
+        ({"resolution_x": native.MAXIMUM_RESOLUTION + 1}, "resolution is beyond any usable texture size"),
+        ({"ssaa": 0}, "ssaa must be between 1 and 4 for a shader bake"),
+        ({"ssaa": native.MAXIMUM_SHADE_SSAA + 1}, "ssaa must be between 1 and 4 for a shader bake"),
+    ],
+)
+def test_shade_settings_refuse_values_the_shader_bake_cannot_use(changes: dict[str, Any], message: str) -> None:
+    options: dict[str, Any] = {"resolution_x": 16, "resolution_y": 16, **changes}
+
+    with pytest.raises(ValueError, match=message):
+        native.ShadeSettings(**options)
+
+
+@pytest.mark.parametrize(
+    ("make", "message"),
+    [
+        (lambda: native.OutputChannel(source=native.SOURCE_BUFFER + 1), "unknown channel source"),
+        (lambda: native.OutputChannel(swizzle=native.SWIZZLE_LUMINANCE + 1), "unknown channel swizzle"),
+        (lambda: native.OutputChannel(source=native.SOURCE_BUFFER), "a buffer channel must name the source it reads"),
+    ],
+)
+def test_an_output_channel_refuses_a_source_it_cannot_read(make: Callable[[], object], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        make()
 
 
 # Two triangles that meet at a right angle along the X axis, one facing +Z and one facing +Y. Their

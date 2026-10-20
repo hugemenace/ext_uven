@@ -10,7 +10,8 @@
 
 use crate::raster::texel::Tile;
 
-// Output texels per tile side, which the GPU accumulation budget is based on.
+// Output texels per tile side, which the GPU accumulation budget is based on. This is not
+// `shade::TILE_SIZE`, which is the shader bake's sweep over the low-poly, a different unit of work.
 pub const TILE_SIZE: u32 = 512;
 
 // A Hilbert order, so two tiles traced one after the other are neighbours in UV space, and so neighbours in the

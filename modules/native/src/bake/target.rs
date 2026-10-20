@@ -12,8 +12,8 @@ use crate::raster::conservative::RasterSurvey;
 
 pub const CHANNELS: usize = 4;
 
-// `WriteFailed` belongs to the job around the bake and not to the bake itself, since the
-// image is written after the bake returns, but it uses the same error path to Python.
+// `MissingSource` and `WriteFailed` belong to the job around the bake and not to the bake itself,
+// since the image is written after the bake returns, but they use the same error path to Python.
 //
 // A bake can also fail with an error from the engine, which is
 // a sentence and not a code, so the job's error is a `String`.
@@ -24,6 +24,7 @@ pub enum BakeError {
     NoUvs,
     NoTangents,
     NoMaps,
+    MissingSource,
     WriteFailed,
 }
 
@@ -55,6 +56,7 @@ pub struct BakeImage {
     pub height: u32,
     pub pixels: Vec<f32>,
     pub valid: Vec<bool>,
+    pub stats: BakeStats,
 }
 
 #[cfg(test)]

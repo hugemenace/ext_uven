@@ -22,7 +22,7 @@ LEGEND_PROPERTY = "uven_id_legend"
 
 GROUP_NAME = "UVen ID Mask"
 
-# Wide enough for 8-bit quantisation, and much narrower than the difference between two generated hues.
+# Wide enough for 8-bit quantisation and dithering, and much narrower than the difference between two generated hues.
 DEFAULT_TOLERANCE = 0.01
 
 Colour = tuple[float, float, float]

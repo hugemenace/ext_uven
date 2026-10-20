@@ -21,8 +21,8 @@ pub mod raster;
 pub mod threads;
 pub mod timing;
 
-use crate::bake::input::{BakeGroupInput, BakeMeshInput, BakeSettings};
-use crate::bake::job::{BakeJob, BakeResult, averaged_normals, bvh_cache_size, clear_bvh_cache};
+use crate::bake::input::{BakeGroupInput, BakeMeshInput, BakeSettings, OutputChannel, ShadeSettings};
+use crate::bake::job::{BakeJob, BakeResult, OutputBake, averaged_normals, bvh_cache_size, clear_bvh_cache};
 use crate::pack::input::{PackMesh, PackSettings, SolveSettings, automatic_padding};
 use crate::pack::job::{IslandSelection, PackJob, PackResult, SolveCandidate, SolveJob, SolveResult, island_selection};
 
@@ -75,6 +75,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<BakeMeshInput>()?;
     m.add_class::<BakeGroupInput>()?;
     m.add_class::<BakeSettings>()?;
+    m.add_class::<ShadeSettings>()?;
+    m.add_class::<OutputChannel>()?;
+    m.add_class::<OutputBake>()?;
     m.add_class::<BakeJob>()?;
     m.add_class::<BakeResult>()?;
 
@@ -100,12 +103,24 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("HIT_BEST_ALIGNED", crate::bake::input::HIT_BEST_ALIGNED)?;
     m.add("HIT_MATCH_ID", crate::bake::input::HIT_MATCH_ID)?;
     m.add("MAXIMUM_RESOLUTION", crate::bake::input::MAXIMUM_RESOLUTION)?;
+    m.add("MAXIMUM_SHADE_SSAA", crate::bake::input::MAXIMUM_SHADE_SSAA)?;
     m.add("AXIS_Z_UP", crate::bake::input::AXIS_Z_UP)?;
     m.add("AXIS_Y_UP", crate::bake::input::AXIS_Y_UP)?;
     m.add("SPACE_WORLD", crate::bake::input::SPACE_WORLD)?;
     m.add("SPACE_OBJECT", crate::bake::input::SPACE_OBJECT)?;
     m.add("ID_SOURCE_SLOT", crate::bake::input::ID_SOURCE_SLOT)?;
     m.add("ID_SOURCE_VIEWPORT", crate::bake::input::ID_SOURCE_VIEWPORT)?;
+    m.add("SOURCE_NONE", crate::bake::input::SOURCE_NONE)?;
+    m.add("SOURCE_CONSTANT", crate::bake::input::SOURCE_CONSTANT)?;
+    m.add("SOURCE_BUFFER", crate::bake::input::SOURCE_BUFFER)?;
+    m.add("SWIZZLE_RED", crate::bake::input::SWIZZLE_RED)?;
+    m.add("SWIZZLE_GREEN", crate::bake::input::SWIZZLE_GREEN)?;
+    m.add("SWIZZLE_BLUE", crate::bake::input::SWIZZLE_BLUE)?;
+    m.add("SWIZZLE_ALPHA", crate::bake::input::SWIZZLE_ALPHA)?;
+    m.add("SWIZZLE_LUMINANCE", crate::bake::input::SWIZZLE_LUMINANCE)?;
+    m.add("DITHER_OFF", crate::image::dither::DITHER_OFF)?;
+    m.add("DITHER_STANDARD", crate::image::dither::DITHER_STANDARD)?;
+    m.add("DITHER_NORMAL_MAP", crate::image::dither::DITHER_NORMAL_MAP)?;
 
     m.add("MAP_NORMAL", crate::bake::maps::MAP_NORMAL)?;
     m.add("MAP_NORMAL_OBJECT", crate::bake::maps::MAP_NORMAL_OBJECT)?;

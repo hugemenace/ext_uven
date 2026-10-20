@@ -202,12 +202,19 @@ MAPS: tuple[BakeMap, ...] = (
     ),
 )
 
+BY_IDENTIFIER: dict[str, BakeMap] = {entry.identifier: entry for entry in MAPS}
+
 # An `ENUM_FLAG` property needs a power of two for each item. The bit comes from
 # `native_id` and not from the position in `MAPS`, so that adding a map does not
 # change the other maps' bits, and with them the maps a saved scene has selected.
 MAP_ITEMS: list[tuple[str, str, str, str, int]] = [
     (entry.identifier, entry.label, entry.description, "", 1 << entry.native_id)
     for entry in MAPS
+]
+
+# The same maps as a single-select enum, for an output texture's channel, which reads one map.
+SINGLE_MAP_ITEMS: list[tuple[str, str, str]] = [
+    (entry.identifier, entry.label, entry.description) for entry in MAPS
 ]
 
 DEFAULT_MAPS: set[str] = {"NORMAL"}

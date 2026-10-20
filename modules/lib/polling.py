@@ -12,10 +12,10 @@
 from bpy.types import Context
 
 from .. import native
-from . import id_masks
 from ..native import NATIVE_AVAILABLE
-from ..properties.accessors import get_bake_set, get_pack_settings
+from . import id_masks, output_textures
 from ...common.polling import ANY_SELECTED_MESH, EDIT_MESHES, IN_OBJECT_MODE, Check
+from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_bake_settings
 
 
 NO_DENSITY_TARGET_MESSAGE = "Solving requires an explicit texel density (option: Set)"
@@ -68,6 +68,22 @@ def ctx_has_active_low_poly(context: Context) -> bool:
     return get_bake_set(context.scene).active_low() is not None
 
 
+def ctx_has_shader_bake_target(context: Context) -> bool:
+    return get_shader_bake_settings(context.scene).target_object is not None
+
+
+def ctx_has_enabled_outputs(context: Context) -> bool:
+    return bool(output_textures.enabled_outputs(get_shader_bake_settings(context.scene).outputs))
+
+
+def ctx_has_outputs(context: Context) -> bool:
+    return len(get_shader_bake_settings(context.scene).outputs) > 0
+
+
+def ctx_has_several_outputs(context: Context) -> bool:
+    return len(get_shader_bake_settings(context.scene).outputs) > 1
+
+
 def ctx_has_active_image_node(context: Context) -> bool:
     return id_masks.active_image_node(context) is not None
 
@@ -107,6 +123,17 @@ CLEAR_BAKE_SET: tuple[Check, ...] = (*NATIVE, (ctx_has_bake_groups, "The bake se
 BAKE: tuple[Check, ...] = (*GPU_BAKE, *IN_OBJECT_MODE, (ctx_has_bake_groups, "Create a bake set first"))
 
 PAINT_MAP: tuple[Check, ...] = (*NATIVE, (ctx_has_active_low_poly, "Select a bake group with a low-poly"))
+
+SHADER_BAKE: tuple[Check, ...] = (
+    *NATIVE,
+    *IN_OBJECT_MODE,
+    (ctx_has_shader_bake_target, "Choose an object to bake"),
+    (ctx_has_enabled_outputs, "Enable at least one output texture"),
+)
+
+REMOVE_OUTPUT: tuple[Check, ...] = ((ctx_has_outputs, "Add an output texture first"),)
+
+MOVE_OUTPUT: tuple[Check, ...] = ((ctx_has_several_outputs, "Add another output texture first"),)
 
 ADD_ID_MASK: tuple[Check, ...] = (
     *NATIVE,

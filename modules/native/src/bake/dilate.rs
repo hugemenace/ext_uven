@@ -643,6 +643,7 @@ fn smooth(image: &mut BakeImage, seeds: &[bool]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bake::target::BakeStats;
     use crate::geom::tangent::TangentBasis;
     use crate::math::vec3::Vec3;
 
@@ -652,6 +653,7 @@ mod tests {
             height,
             pixels: vec![0.0; (width * height) as usize * CHANNELS],
             valid: vec![false; (width * height) as usize],
+            stats: BakeStats::default(),
         }
     }
 

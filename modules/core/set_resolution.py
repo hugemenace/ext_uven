@@ -18,7 +18,7 @@ from ..lib.polling import SWAP_RESOLUTION
 from .operator_base import UvenOperatorBase
 from ...common.operators import OperatorResult
 from ...common.polling import poll_with_message
-from ..properties.accessors import get_bake_set, get_pack_settings
+from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_bake_settings
 
 
 # A preset is one number, which can only mean a square texture. So a preset links
@@ -86,10 +86,35 @@ class OBJECT_OT_uven_set_resolution(UvenOperatorBase):
         return {"FINISHED"}
 
 
+# The shader bake follows the bake set's resolution by default, and the bake set follows the packer's.
+# These presets set the shader bake's own resolution, which is used if it does not follow the bake set.
+class NODE_OT_uven_set_resolution(UvenOperatorBase):
+    bl_idname = "node.uven_set_resolution"
+    bl_label = "Set Resolution"
+    bl_description = "Set the bake width and height to this size"
+    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
+
+    value: IntProperty(
+        name="Resolution",
+        description="Bake width and height, in pixels",
+        default=1024,
+        min=1,
+        options={"HIDDEN"},
+    )
+
+    def execute(self, context: Context) -> OperatorResult:
+        settings = get_shader_bake_settings(context.scene)
+        settings.link_resolution = True
+        settings.resolution_x = self.value
+
+        return {"FINISHED"}
+
+
 CLASSES: tuple[type[Operator], ...] = (
     UV_OT_uven_set_resolution,
     UV_OT_uven_swap_resolution,
     OBJECT_OT_uven_set_resolution,
+    NODE_OT_uven_set_resolution,
 )
 
 

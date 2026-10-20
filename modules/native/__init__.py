@@ -43,12 +43,24 @@ if TYPE_CHECKING:
     HIT_BEST_ALIGNED: int
     HIT_MATCH_ID: int
     MAXIMUM_RESOLUTION: int
+    MAXIMUM_SHADE_SSAA: int
     AXIS_Z_UP: int
     AXIS_Y_UP: int
     SPACE_WORLD: int
     SPACE_OBJECT: int
     ID_SOURCE_SLOT: int
     ID_SOURCE_VIEWPORT: int
+    SOURCE_NONE: int
+    SOURCE_CONSTANT: int
+    SOURCE_BUFFER: int
+    SWIZZLE_RED: int
+    SWIZZLE_GREEN: int
+    SWIZZLE_BLUE: int
+    SWIZZLE_ALPHA: int
+    SWIZZLE_LUMINANCE: int
+    DITHER_OFF: int
+    DITHER_STANDARD: int
+    DITHER_NORMAL_MAP: int
 
     MAP_NORMAL: int
     MAP_NORMAL_OBJECT: int
@@ -292,6 +304,52 @@ if TYPE_CHECKING:
             bit_depth: int = 8,
             thread_count: int = 0,
         ) -> None: ...
+
+    class ShadeSettings:
+        def __init__(
+            self,
+            resolution_x: int,
+            resolution_y: int,
+            ssaa: int = 1,
+            flip_x: bool = False,
+            flip_y: bool = False,
+            flip_z: bool = False,
+            seam_dilation: bool = True,
+            smooth_dilation: bool = False,
+            thread_count: int = 0,
+        ) -> None: ...
+
+    class OutputChannel:
+        def __init__(
+            self,
+            source: int = 0,
+            key: Optional[str] = None,
+            swizzle: int = 0,
+            invert: bool = False,
+            constant: float = 0.0,
+        ) -> None: ...
+
+    class OutputBake:
+        valid_texels: int
+        misses: int
+        overlaps: int
+        skipped_triangles: int
+
+        def __init__(self, low: BakeMesh, settings: ShadeSettings) -> None: ...
+        def add_socket(self, key: str, shaded: Any) -> None: ...
+        def add_constant(self, key: str, value: tuple[float, float, float]) -> None: ...
+        def add_sheet(self, key: str, pixels: Any, width: int, height: int) -> None: ...
+        def has_source(self, key: str) -> bool: ...
+
+        def write(
+            self,
+            output_path: str,
+            channels: Sequence[OutputChannel],
+            bit_depth: int = 8,
+            srgb: bool = False,
+            normal_key: Optional[str] = None,
+            dither: int = 0,
+        ) -> "BakeResult": ...
 
     class BakeResult:
         error: Optional[str]

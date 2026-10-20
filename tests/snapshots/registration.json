@@ -66,10 +66,111 @@
       ],
       "properties": {}
     },
+    "NODE_OT_uven_add_output": {
+      "bl_description": "Add an output texture to the list",
+      "bl_idname": "node.uven_add_output",
+      "bl_label": "Add Output",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "NODE_OT_uven_move_output": {
+      "bl_description": "Move the active output texture up or down the list",
+      "bl_idname": "node.uven_move_output",
+      "bl_label": "Move Output",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "NODE_OT_uven_remove_output": {
+      "bl_description": "Remove the active output texture",
+      "bl_idname": "node.uven_remove_output",
+      "bl_label": "Remove Output",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "NODE_OT_uven_set_resolution": {
+      "bl_description": "Set the bake width and height to this size",
+      "bl_idname": "node.uven_set_resolution",
+      "bl_label": "Set Resolution",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "NODE_PT_uven_bake": {
+      "bl_category": "UVen",
+      "bl_idname": "NODE_PT_uven_bake",
+      "bl_label": "Texture Baker",
+      "bl_region_type": "UI",
+      "bl_space_type": "NODE_EDITOR",
+      "properties": {}
+    },
+    "NODE_PT_uven_bake_dilation": {
+      "bl_category": "UVen",
+      "bl_idname": "NODE_PT_uven_bake_dilation",
+      "bl_label": "Dilation",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "NODE_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "NODE_EDITOR",
+      "properties": {}
+    },
+    "NODE_PT_uven_bake_info": {
+      "bl_category": "UVen",
+      "bl_idname": "NODE_PT_uven_bake_info",
+      "bl_label": "Info",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "NODE_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "NODE_EDITOR",
+      "properties": {}
+    },
+    "NODE_PT_uven_bake_outputs": {
+      "bl_category": "UVen",
+      "bl_idname": "NODE_PT_uven_bake_outputs",
+      "bl_label": "Output Textures",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "NODE_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "NODE_EDITOR",
+      "properties": {}
+    },
+    "NODE_UL_uven_outputs": {
+      "properties": {}
+    },
     "OBJECT_OT_uven_bake": {
       "bl_description": "Bake the selected maps from each group's high-poly onto its low-poly",
       "bl_idname": "object.uven_bake",
       "bl_label": "Bake Maps",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "OBJECT_OT_uven_bake_shader": {
+      "bl_description": "Bake each enabled output texture from the object's material",
+      "bl_idname": "object.uven_bake_shader",
+      "bl_label": "Bake Textures",
       "bl_options": [
         "REGISTER",
         "UNDO"
@@ -1470,6 +1571,319 @@
         }
       },
       "target": "UvenPackSettings",
+      "type": "POINTER"
+    },
+    "shader_bake": {
+      "name": "shader_bake",
+      "properties": {
+        "active_output_index": {
+          "default": 0,
+          "name": "Active Output",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "flip_x": {
+          "default": false,
+          "name": "Flip X",
+          "type": "BOOLEAN"
+        },
+        "flip_y": {
+          "default": false,
+          "name": "Flip Y",
+          "type": "BOOLEAN"
+        },
+        "flip_z": {
+          "default": false,
+          "name": "Flip Z",
+          "type": "BOOLEAN"
+        },
+        "follow_baker_resolution": {
+          "default": true,
+          "name": "Follow Map Baker Resolution",
+          "type": "BOOLEAN"
+        },
+        "last_dilated": {
+          "default": 0,
+          "name": "Dilated Texels",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_duration_ms": {
+          "default": 0.0,
+          "name": "Duration",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_outputs": {
+          "default": 0,
+          "name": "Outputs Written",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_overlaps": {
+          "default": 0,
+          "name": "Overlaps",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_skipped": {
+          "default": 0,
+          "name": "Skipped Triangles",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_sockets": {
+          "default": 0,
+          "name": "Sockets Shaded",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_unshaded": {
+          "default": 0,
+          "name": "Unshaded",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_valid_texels": {
+          "default": 0,
+          "name": "Valid Texels",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "link_resolution": {
+          "default": true,
+          "name": "Link Resolution",
+          "type": "BOOLEAN"
+        },
+        "normal_preset": {
+          "default": "OPEN_GL",
+          "items": [
+            "OPEN_GL",
+            "DIRECT_X",
+            "CUSTOM"
+          ],
+          "name": "Convention",
+          "type": "ENUM"
+        },
+        "output_directory": {
+          "default": "//textures/",
+          "name": "Directory",
+          "type": "STRING"
+        },
+        "outputs": {
+          "name": "outputs",
+          "properties": {
+            "a": {
+              "name": "a",
+              "target": "UvenOutputChannel",
+              "type": "POINTER"
+            },
+            "b": {
+              "name": "b",
+              "target": "UvenOutputChannel",
+              "type": "POINTER"
+            },
+            "bit_depth": {
+              "default": "8",
+              "items": [
+                "8",
+                "16"
+              ],
+              "name": "Depth",
+              "type": "ENUM"
+            },
+            "dither": {
+              "default": "STANDARD",
+              "items": [
+                "NONE",
+                "STANDARD",
+                "NORMAL_MAP"
+              ],
+              "name": "Dither",
+              "type": "ENUM"
+            },
+            "enabled": {
+              "default": true,
+              "name": "Enabled",
+              "type": "BOOLEAN"
+            },
+            "g": {
+              "name": "g",
+              "target": "UvenOutputChannel",
+              "type": "POINTER"
+            },
+            "r": {
+              "name": "r",
+              "properties": {
+                "constant": {
+                  "default": 0.0,
+                  "name": "Value",
+                  "range": [
+                    0.0,
+                    1.0
+                  ],
+                  "subtype": "FACTOR",
+                  "type": "FLOAT"
+                },
+                "image": {
+                  "name": "Image",
+                  "target": "Image",
+                  "type": "POINTER"
+                },
+                "invert": {
+                  "default": false,
+                  "name": "Invert",
+                  "type": "BOOLEAN"
+                },
+                "map": {
+                  "default": "AMBIENT_OCCLUSION",
+                  "items": [
+                    "NORMAL",
+                    "NORMAL_OBJECT",
+                    "POSITION",
+                    "HEIGHT",
+                    "MATERIAL_ID",
+                    "OBJECT_ID",
+                    "WIREFRAME",
+                    "AMBIENT_OCCLUSION",
+                    "THICKNESS",
+                    "BENT_NORMAL",
+                    "CURVATURE",
+                    "CONVEXITY",
+                    "CONCAVITY",
+                    "DERIVATIVE",
+                    "TRANSFER"
+                  ],
+                  "name": "Map",
+                  "type": "ENUM"
+                },
+                "socket": {
+                  "default": "BASE_COLOR",
+                  "items": [
+                    "BASE_COLOR",
+                    "METALLIC",
+                    "ROUGHNESS",
+                    "EMISSION",
+                    "NORMAL"
+                  ],
+                  "name": "Socket",
+                  "type": "ENUM"
+                },
+                "source": {
+                  "default": "NONE",
+                  "items": [
+                    "NONE",
+                    "SOCKET",
+                    "MAP",
+                    "IMAGE",
+                    "CONSTANT"
+                  ],
+                  "name": "Source",
+                  "type": "ENUM"
+                },
+                "swizzle": {
+                  "default": "R",
+                  "items": [
+                    "R",
+                    "G",
+                    "B",
+                    "A",
+                    "LUMINANCE"
+                  ],
+                  "name": "Swizzle",
+                  "type": "ENUM"
+                }
+              },
+              "target": "UvenOutputChannel",
+              "type": "POINTER"
+            }
+          },
+          "target": "UvenOutputTexture",
+          "type": "COLLECTION"
+        },
+        "prefix": {
+          "default": "texture",
+          "name": "Prefix",
+          "type": "STRING"
+        },
+        "resolution_x": {
+          "default": 1024,
+          "name": "Resolution X",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "resolution_y": {
+          "default": 1024,
+          "name": "Resolution Y",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "seam_dilation": {
+          "default": true,
+          "name": "Seam Aware",
+          "type": "BOOLEAN"
+        },
+        "smooth_dilation": {
+          "default": false,
+          "name": "Smooth Fill",
+          "type": "BOOLEAN"
+        },
+        "target_object": {
+          "name": "Object",
+          "target": "Object",
+          "type": "POINTER"
+        },
+        "uv_map": {
+          "default": "",
+          "name": "UV Map",
+          "type": "STRING"
+        }
+      },
+      "target": "UvenShaderBakeSettings",
       "type": "POINTER"
     }
   }
