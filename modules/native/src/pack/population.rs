@@ -324,6 +324,12 @@ pub struct Outcome {
     pub extent_y: u32,
 }
 
+impl Outcome {
+    pub fn feasible(&self) -> bool {
+        self.failed.is_none()
+    }
+}
+
 // A batch's results, and the shelf placements the best candidate is read from.
 pub struct Answers {
     pub outcomes: Vec<Outcome>,

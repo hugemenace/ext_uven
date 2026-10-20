@@ -114,6 +114,23 @@ class IMAGE_PT_uven_pack(Panel):
         split.label(text="Steps")
         split.row(align=True).prop(settings, "rotation_steps", expand=True)
 
+        box = layout.box()
+
+        # The operator's own poll decides whether the fields are enabled, so the
+        # fields and the button always agree on whether a solve is possible.
+        col = box.column(align=True)
+        col.enabled = cast(Any, bpy.ops).uv.uven_solve_texture_size.poll()
+        col.prop(settings, "solve_minimum_size")
+        col.prop(settings, "solve_maximum_size")
+        col.prop(settings, "solve_tolerance")
+        col.prop(settings, "solve_seconds")
+
+        box.operator("uv.uven_solve_texture_size", icon="SHADERFX")
+
+        if settings.solve_candidates or settings.solve_message:
+            self._draw_solve_report(box, settings)
+            box.operator("uv.uven_clear_solve", icon="X")
+
     # If the pack and the image in the editor have different aspect ratios, the pack looks broken.
     # So the warning says which one differs, before the user looks for a bug in the packer.
     def _draw_aspect_warning(self, layout: UILayout, context: Context, settings: UvenPackSettings) -> None:
@@ -134,6 +151,34 @@ class IMAGE_PT_uven_pack(Panel):
         row = layout.row()
         row.alert = True
         row.label(text="Image aspect ratio differs from the resolution", icon="ERROR")
+
+    # Fill and padding are reported separately for each candidate, so the user can
+    # see why a size is wasteful. The padding grows with the number of islands and
+    # their perimeter and not with their area, so merging islands reduces it.
+    def _draw_solve_report(self, layout: UILayout, settings: UvenPackSettings) -> None:
+        col = layout.box().column(align=True)
+
+        for index, candidate in enumerate(settings.solve_candidates):
+            size = f"{candidate.resolution_x} × {candidate.resolution_y}"
+            detail = f"{size}  ~{candidate.fill:.0%} fill, {candidate.padding_px}px"
+
+            if candidate.status == "fits":
+                icon = "RADIOBUT_ON" if index == settings.solve_winner else "CHECKMARK"
+            else:
+                detail += f" ({candidate.density_change:.1%})"
+                icon = "RADIOBUT_ON" if index == settings.solve_winner else "INFO"
+
+            row = col.row(align=True)
+            row.label(text=detail, icon=icon)
+            cast(Any, row.operator("uv.uven_load_texture_size", text="", icon="PLUGIN")).index = index
+
+        if settings.solve_message:
+            row = col.row()
+            row.alert = True
+            row.label(text=settings.solve_message, icon="ERROR")
+
+        if settings.last_solve_packs:
+            col.label(text=f"{settings.last_solve_packs} trial packs in {settings.last_solve_duration_ms:.0f} ms")
 
     def _draw_native_warning(self, layout: UILayout) -> None:
         col = layout.column(align=True)

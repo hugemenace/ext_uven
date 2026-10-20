@@ -56,6 +56,28 @@
       "bl_space_type": "IMAGE_EDITOR",
       "properties": {}
     },
+    "UV_OT_uven_clear_solve": {
+      "bl_description": "Clear the texture size results",
+      "bl_idname": "uv.uven_clear_solve",
+      "bl_label": "Clear Results",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_load_texture_size": {
+      "bl_description": "Use this texture size. If scaling was required to fit, it also sets Texel Density to Equalize and turns on Maximize UV Fill",
+      "bl_idname": "uv.uven_load_texture_size",
+      "bl_label": "Use Size",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
     "UV_OT_uven_pack_islands": {
       "bl_description": "Pack the selected faces by UV island. Press Esc to stop early and keep the best pack so far",
       "bl_idname": "uv.uven_pack_islands",
@@ -94,6 +116,16 @@
       "bl_label": "Set Resolution",
       "bl_options": [
         "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_solve_texture_size": {
+      "bl_description": "Find the smallest texture sizes that fit the selected faces at the target texel density",
+      "bl_idname": "uv.uven_solve_texture_size",
+      "bl_label": "Solve Texture Size",
+      "bl_options": [
         "REGISTER",
         "UNDO"
       ],
@@ -303,6 +335,26 @@
           "subtype": "NONE",
           "type": "FLOAT"
         },
+        "last_solve_duration_ms": {
+          "default": 0.0,
+          "name": "Duration",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_solve_packs": {
+          "default": 0,
+          "name": "Trial Packs",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
         "last_stacked_count": {
           "default": 0,
           "name": "Stacked",
@@ -430,6 +482,133 @@
           "name": "Min Useful Size",
           "range": [
             1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "solve_candidates": {
+          "name": "solve_candidates",
+          "properties": {
+            "border_px": {
+              "default": 0,
+              "name": "Border",
+              "range": [
+                -2147483648,
+                2147483647
+              ],
+              "subtype": "NONE",
+              "type": "INT"
+            },
+            "density_change": {
+              "default": 0.0,
+              "name": "Density Change",
+              "range": [
+                -3.4028234663852886e+38,
+                3.4028234663852886e+38
+              ],
+              "subtype": "NONE",
+              "type": "FLOAT"
+            },
+            "fill": {
+              "default": 0.0,
+              "name": "Fill",
+              "range": [
+                -3.4028234663852886e+38,
+                3.4028234663852886e+38
+              ],
+              "subtype": "NONE",
+              "type": "FLOAT"
+            },
+            "padding_px": {
+              "default": 0,
+              "name": "Padding",
+              "range": [
+                -2147483648,
+                2147483647
+              ],
+              "subtype": "NONE",
+              "type": "INT"
+            },
+            "resolution_x": {
+              "default": 0,
+              "name": "Resolution X",
+              "range": [
+                -2147483648,
+                2147483647
+              ],
+              "subtype": "NONE",
+              "type": "INT"
+            },
+            "resolution_y": {
+              "default": 0,
+              "name": "Resolution Y",
+              "range": [
+                -2147483648,
+                2147483647
+              ],
+              "subtype": "NONE",
+              "type": "INT"
+            },
+            "status": {
+              "default": "",
+              "name": "Status",
+              "type": "STRING"
+            }
+          },
+          "target": "UvenSolveCandidate",
+          "type": "COLLECTION"
+        },
+        "solve_maximum_size": {
+          "default": 8192,
+          "name": "Maximum Size",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "solve_message": {
+          "default": "",
+          "name": "Message",
+          "type": "STRING"
+        },
+        "solve_minimum_size": {
+          "default": 128,
+          "name": "Minimum Size",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "solve_seconds": {
+          "default": 15.0,
+          "name": "Solve Time",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "solve_tolerance": {
+          "default": 0.0,
+          "name": "Tolerance",
+          "range": [
+            0.0,
+            25.0
+          ],
+          "subtype": "PERCENTAGE",
+          "type": "FLOAT"
+        },
+        "solve_winner": {
+          "default": -1,
+          "name": "Winner",
+          "range": [
+            -2147483648,
             2147483647
           ],
           "subtype": "NONE",

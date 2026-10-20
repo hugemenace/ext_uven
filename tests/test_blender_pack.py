@@ -43,6 +43,24 @@ for idname in ("uv.uven_pack_islands", "uv.uven_stack_islands", "uv.uven_unstack
         assert results[f"edit uv.uven_{idname}"] is True
 
 
+# Only a fixed target density gives the solver sizes to choose between. With any other
+# density mode, the islands scale with the sheet, so every size gives the same fill.
+def test_solve_texture_size_needs_a_fixed_target_density(blender: Session, tmp_path: Path) -> None:
+    script = SCENE + """
+scenes.make_active([grid])
+scenes.record("object", scenes.polls("uv.uven_solve_texture_size"))
+for mode in ("KEEP", "SET"):
+    settings.texel_density_mode = mode
+    scenes.record(mode, scenes.in_edit_mode([grid], lambda: scenes.polls("uv.uven_solve_texture_size")))
+settings.density_px_per_meter = 0.0
+scenes.record("zero", scenes.in_edit_mode([grid], lambda: scenes.polls("uv.uven_solve_texture_size")))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"object": False, "KEEP": False, "SET": True, "zero": False}
+
+
+@NEEDS_GPU_COMPUTE
 def test_pack_islands_moves_every_selected_island_into_the_tile(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
 before = scenes.read_uvs(grid)
@@ -192,6 +210,81 @@ scenes.record("stored", round(settings.density_px_per_meter, 2))
     assert results["result"] == ["FINISHED"]
     assert results["display"] == 10.24
     assert results["stored"] == 1024.0
+
+
+SOLVE = SCENE + """
+settings.texel_density_mode = "SET"
+settings.density_px_per_meter = 48.0
+settings.padding_mode = "MANUAL"
+settings.padding_px = 4
+settings.border_px = 4
+settings.solve_minimum_size = 64
+settings.solve_maximum_size = 1024
+settings.solve_seconds = 0.0
+scenes.select_quads(grid, range(9))
+"""
+
+
+@NEEDS_GPU_COMPUTE
+def test_solve_texture_size_stores_the_sizes_that_fit_and_the_smallest(blender: Session, tmp_path: Path) -> None:
+    script = SOLVE + """
+scenes.record("result", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_solve_texture_size")))
+candidates = [(row.resolution_x, row.resolution_y, row.status) for row in settings.solve_candidates]
+scenes.record("candidates", candidates)
+scenes.record("winner", settings.solve_winner)
+scenes.record("packs", settings.last_solve_packs)
+scenes.record("mode", grid.mode)
+"""
+    outcome = run(blender, script, tmp_path)
+    results = outcome.results
+
+    assert results["result"] == ["FINISHED"]
+    assert results["candidates"]
+    assert all(status == "fits" for _, _, status in results["candidates"])
+    assert 0 <= results["winner"] < len(results["candidates"])
+    assert results["packs"] > 0
+    assert results["mode"] == "OBJECT"
+    assert f"Found {len(results['candidates'])} texture sizes" in outcome.output
+
+
+@NEEDS_GPU_COMPUTE
+def test_use_size_loads_a_candidate_and_clear_results_forgets_them(blender: Session, tmp_path: Path) -> None:
+    script = SOLVE + """
+scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_solve_texture_size"))
+winner = settings.solve_candidates[settings.solve_winner]
+scenes.record("expected", [winner.resolution_x, winner.resolution_y])
+scenes.record("load", scenes.call("uv.uven_load_texture_size", index=settings.solve_winner))
+scenes.record("resolution", [settings.resolution_x, settings.resolution_y])
+scenes.record("out of range", scenes.call("uv.uven_load_texture_size", index=len(settings.solve_candidates)))
+scenes.record("clear", scenes.call("uv.uven_clear_solve"))
+scenes.record("after", [len(settings.solve_candidates), settings.solve_winner, settings.last_solve_packs])
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["load"] == ["FINISHED"]
+    assert results["resolution"] == results["expected"]
+    assert results["out of range"] == ["CANCELLED"]
+    assert results["clear"] == ["FINISHED"]
+    assert results["after"] == [0, -1, 0]
+
+
+# A size that only fits within the tolerance fits at a lower density than the target. So loading it
+# switches the packer to Equalize with Maximize UV Fill, which finds the largest scale that size takes.
+def test_use_size_passes_a_tolerated_size_to_the_packer(blender: Session, tmp_path: Path) -> None:
+    script = SCENE + """
+settings.texel_density_mode = "SET"
+settings.maximize_coverage = False
+row = settings.solve_candidates.add()
+row.resolution_x = 256
+row.resolution_y = 128
+row.status = "within_tolerance"
+scenes.record("load", scenes.call("uv.uven_load_texture_size", index=0))
+scenes.record("state", [settings.resolution_x, settings.resolution_y, settings.link_resolution])
+scenes.record("packer", [settings.texel_density_mode, settings.maximize_coverage])
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"load": ["FINISHED"], "state": [256, 128, False], "packer": ["EQUALIZE", True]}
 
 
 # If the search places nothing, the error names the cause, so

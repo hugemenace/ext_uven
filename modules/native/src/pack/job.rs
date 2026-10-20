@@ -18,10 +18,26 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
 use crate::pack::dump;
-use crate::pack::input::{PackMesh, PackSettings};
+use crate::pack::input::{PackMesh, PackSettings, SolveSettings};
 use crate::pack::island::extract;
 use crate::pack::search::{self, Improvement, PackError, SearchState};
+use crate::pack::solve::{Solution, solve};
+use crate::progress::Progress;
 use crate::timing;
+
+struct JobState<T> {
+    progress: Progress,
+    result: Mutex<Option<Result<T, &'static str>>>,
+}
+
+impl<T> JobState<T> {
+    fn new() -> Self {
+        JobState {
+            progress: Progress::default(),
+            result: Mutex::new(None),
+        }
+    }
+}
 
 // The best layout the search has found so far. The operator reads these on its
 // timer and writes each one to the mesh, so Esc stops the search and does not
@@ -185,6 +201,170 @@ pub fn island_selection(py: Python<'_>, meshes: Vec<PackMesh>, settings: PackSet
             stack_groups,
         }
     })
+}
+
+// One row of the size solver's report, which only lists sizes that work. `status` is "fits",
+// or "within_tolerance" for a size that only fits if the islands lose some texel density.
+#[pyclass(module = "_native")]
+pub struct SolveCandidate {
+    #[pyo3(get)]
+    resolution_x: u32,
+    #[pyo3(get)]
+    resolution_y: u32,
+    #[pyo3(get)]
+    padding_px: u32,
+    #[pyo3(get)]
+    border_px: u32,
+    #[pyo3(get)]
+    status: String,
+    #[pyo3(get)]
+    fill: f32,
+    #[pyo3(get)]
+    density: f32,
+}
+
+// `winner` indexes `candidates`, and is `None` if nothing fit, and then `message` names
+// the cause. Both read the solution's reported rows, and not every size it considered.
+#[pyclass(module = "_native")]
+pub struct SolveResult {
+    solution: Option<Solution>,
+    #[pyo3(get)]
+    error: Option<String>,
+    #[pyo3(get)]
+    duration_ms: f64,
+}
+
+#[pymethods]
+impl SolveResult {
+    #[getter]
+    fn winner(&self) -> Option<usize> {
+        let solution = self.solution.as_ref()?;
+        let winner = solution.winner?;
+
+        solution.rows.iter().position(|&index| index == winner)
+    }
+
+    #[getter]
+    fn message(&self) -> Option<String> {
+        self.solution.as_ref().and_then(|solution| solution.message.clone())
+    }
+
+    #[getter]
+    fn packs_run(&self) -> usize {
+        self.solution.as_ref().map_or(0, |solution| solution.packs_run)
+    }
+
+    #[getter]
+    fn candidates(&self) -> Vec<SolveCandidate> {
+        let Some(solution) = self.solution.as_ref() else {
+            return Vec::new();
+        };
+
+        solution
+            .rows
+            .iter()
+            .map(|&index| &solution.candidates[index])
+            .map(|candidate| SolveCandidate {
+                resolution_x: candidate.width,
+                resolution_y: candidate.height,
+                padding_px: candidate.padding,
+                border_px: candidate.border,
+                status: candidate.status.code().to_string(),
+                fill: candidate.fill,
+                density: candidate.density,
+            })
+            .collect()
+    }
+}
+
+// The same threaded and cancellable form as `PackJob`, because a solve runs several real
+// trial packs, and blocking the UI for them is not acceptable. Its progress counts trials.
+#[pyclass(module = "_native")]
+pub struct SolveJob {
+    state: Arc<JobState<Solution>>,
+    handle: Option<JoinHandle<()>>,
+    inputs: Option<(Vec<PackMesh>, PackSettings, SolveSettings)>,
+    started_at: Option<Instant>,
+}
+
+#[pymethods]
+impl SolveJob {
+    #[new]
+    fn new(meshes: Vec<PackMesh>, settings: PackSettings, solve_settings: SolveSettings) -> Self {
+        SolveJob {
+            state: Arc::new(JobState::new()),
+            handle: None,
+            inputs: Some((meshes, settings, solve_settings)),
+            started_at: None,
+        }
+    }
+
+    fn start(&mut self) -> PyResult<()> {
+        let Some((meshes, settings, solve_settings)) = self.inputs.take() else {
+            return Err(PyRuntimeError::new_err("this job has already been started"));
+        };
+
+        let state = Arc::clone(&self.state);
+        self.started_at = Some(Instant::now());
+        self.handle = Some(std::thread::spawn(move || {
+            let set = extract(&meshes, settings.selected_faces_only);
+            let outcome = solve(&set, &settings, &solve_settings, &state.progress).map_err(|error| error.code());
+
+            if let Ok(mut slot) = state.result.lock() {
+                *slot = Some(outcome);
+            }
+        }));
+
+        Ok(())
+    }
+
+    fn progress(&self) -> (usize, usize) {
+        (
+            self.state.progress.done.load(Ordering::Relaxed),
+            self.state.progress.total.load(Ordering::Relaxed),
+        )
+    }
+
+    fn cancel(&self) {
+        self.state.progress.cancelled.store(true, Ordering::Relaxed);
+    }
+
+    fn is_finished(&self) -> bool {
+        self.handle.as_ref().is_some_and(|handle| handle.is_finished())
+    }
+
+    fn take_result(&mut self, py: Python<'_>) -> PyResult<SolveResult> {
+        let Some(handle) = self.handle.take() else {
+            return Err(PyRuntimeError::new_err("this job has no result to take"));
+        };
+
+        py.allow_threads(|| handle.join())
+            .map_err(|_| PyRuntimeError::new_err("the solving thread failed"))?;
+
+        let duration_ms = self
+            .started_at
+            .map_or(0.0, |start| timing::milliseconds(start.elapsed()));
+        let outcome = self
+            .state
+            .result
+            .lock()
+            .map_err(|_| PyRuntimeError::new_err("the solving thread failed"))?
+            .take()
+            .ok_or_else(|| PyRuntimeError::new_err("the solving thread produced no result"))?;
+
+        Ok(match outcome {
+            Ok(solution) => SolveResult {
+                solution: Some(solution),
+                error: None,
+                duration_ms,
+            },
+            Err(code) => SolveResult {
+                solution: None,
+                error: Some(code.to_string()),
+                duration_ms,
+            },
+        })
+    }
 }
 
 // The search runs on its own thread, so the operator can stay modal and keep

@@ -68,3 +68,24 @@ scenes.record("islands", settings.last_island_count)
 
     assert results["outcome"]["result"] == ["FINISHED"], results["outcome"]["reports"]
     assert results["islands"] == 9
+
+
+@NEEDS_GPU_COMPUTE
+def test_a_modal_solve_stores_its_sizes(blender: Session, tmp_path: Path) -> None:
+    script = PACK_SCENE + """
+settings.texel_density_mode = "SET"
+settings.density_px_per_meter = 48.0
+settings.padding_mode = "MANUAL"
+settings.solve_minimum_size = 64
+settings.solve_maximum_size = 1024
+scenes.select_quads(grid, range(9))
+cls = scenes.addon("modules.pack.solve_texture_size").UV_OT_uven_solve_texture_size
+outcome = scenes.in_edit_mode([grid], lambda: scenes.drive_modal(cls))
+scenes.record("outcome", outcome)
+scenes.record("winner", settings.solve_winner)
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["outcome"]["result"] == ["FINISHED"]
+    assert results["outcome"]["calls"] == MODAL_CALLS
+    assert results["winner"] >= 0

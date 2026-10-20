@@ -12,7 +12,7 @@
 import bpy
 
 from bpy.types import Context, PropertyGroup
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from .. import native
 
@@ -78,6 +78,7 @@ ROTATION_MODE_VALUES: dict[str, int] = {"NONE": 0, "AXIS_ALIGNED": 1, "STEPS": 2
 PACK_SCALE_MODE_VALUES: dict[str, int] = {"MAXIMIZE": 0, "KEEP": 1}
 STACK_OFFSET_VALUES: dict[str, int] = {"NONE": 0, "X": 1, "Y": 2}
 LOCK_MODE_VALUES: dict[str, int] = {"NONE": 0, "PINNED": 1}
+PADDING_MODE_VALUES: dict[str, int] = {"MANUAL": 0, "AUTOMATIC": 1}
 
 # Keep is never sent to Rust. It turns normalisation off, and then the mode is not read.
 DENSITY_MODE_VALUES: dict[str, int] = {"KEEP": 0, "SET": 0, "EQUALIZE": 1}
@@ -126,6 +127,18 @@ def _get_density_target(self: "UvenPackSettings") -> float:
 
 def _set_density_target(self: "UvenPackSettings", value: float) -> None:
     self.density_px_per_meter = max(0.0, value / DENSITY_UNIT_SCALE)
+
+
+# One row of the size solver's report, which only lists sizes that work. `density_change` is how
+# far below the target density a trial pack fitted the size, or zero for a size that fits as it is.
+class UvenSolveCandidate(PropertyGroup):
+    resolution_x: IntProperty(name="Resolution X", default=0)
+    resolution_y: IntProperty(name="Resolution Y", default=0)
+    padding_px: IntProperty(name="Padding", default=0)
+    border_px: IntProperty(name="Border", default=0)
+    status: StringProperty(name="Status", default="")
+    fill: FloatProperty(name="Fill", default=0.0)
+    density_change: FloatProperty(name="Density Change", default=0.0)
 
 
 class UvenPackSettings(PropertyGroup):
@@ -317,6 +330,46 @@ class UvenPackSettings(PropertyGroup):
         max=1.0,
     )
 
+    solve_seconds: FloatProperty(
+        name="Solve Time",
+        description="How long the solver may spend. 0 means no limit",
+        default=15.0,
+        unit="TIME_ABSOLUTE",
+        min=0.0,
+        soft_max=300.0,
+    )
+
+    solve_minimum_size: IntProperty(
+        name="Minimum Size",
+        description="Smallest texture size to try, in pixels",
+        default=128,
+        min=1,
+        soft_max=8192,
+    )
+
+    solve_maximum_size: IntProperty(
+        name="Maximum Size",
+        description="Largest texture size to try, in pixels",
+        default=8192,
+        min=1,
+        soft_max=8192,
+    )
+
+    solve_tolerance: FloatProperty(
+        name="Tolerance",
+        description="Show results that allow the islands to fit, when adjusting their scale by this amount",
+        subtype="PERCENTAGE",
+        default=0.0,
+        min=0.0,
+        max=25.0,
+    )
+
+    solve_candidates: CollectionProperty(type=UvenSolveCandidate, options={"HIDDEN"})
+    solve_winner: IntProperty(name="Winner", default=-1, options={"HIDDEN"})
+    solve_message: StringProperty(name="Message", default="", options={"HIDDEN"})
+    last_solve_packs: IntProperty(name="Trial Packs", default=0, options={"HIDDEN"})
+    last_solve_duration_ms: FloatProperty(name="Duration", default=0.0, options={"HIDDEN"})
+
     last_island_count: IntProperty(name="Islands", default=0, options={"HIDDEN"})
     last_stacked_count: IntProperty(name="Stacked", default=0, options={"HIDDEN"})
     last_locked_count: IntProperty(name="Locked", default=0, options={"HIDDEN"})
@@ -399,6 +452,7 @@ class UvenPackSettings(PropertyGroup):
 
 
 CLASSES: tuple[type[PropertyGroup], ...] = (
+    UvenSolveCandidate,
     UvenPackSettings,
 )
 

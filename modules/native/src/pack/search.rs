@@ -70,6 +70,10 @@ const PROBE_ATTEMPTS: u32 = 3;
 const SCALE_RECENTRE: f32 = 0.002;
 const SCALE_RESCALES: u32 = 24;
 
+// A trial's candidate count. A wider trial gains very little: a size that fits is nearly always
+// found in the first few orders, and a size that does not fit is being proved and not searched.
+const CANDIDATE_TRIAL: u32 = 64;
+
 #[derive(Debug)]
 pub enum PackError {
     // Something was too large for the image at every orientation, so no amount of
@@ -81,6 +85,7 @@ pub enum PackError {
     DoesNotFit(Option<usize>),
     OutOfTime(Option<usize>),
     NoIslands,
+    NoTarget,
     Device(String),
 }
 
@@ -91,6 +96,7 @@ impl PackError {
             PackError::DoesNotFit(_) => "does_not_fit",
             PackError::OutOfTime(_) => "out_of_time",
             PackError::NoIslands => "no_islands",
+            PackError::NoTarget => "no_target",
             PackError::Device(_) => "device",
         }
     }
@@ -873,6 +879,105 @@ fn publish(context: &Context<'_>, prepared: &Prepared, incumbent: &Incumbent, se
         locked_count: context.blueprint.locked_count,
         settle_failure,
     });
+}
+
+// What the size solver asks: at this image size and this density, does anything fit?
+//
+// The round loop without the best layout, the narrowing and the publishing, because a trial only
+// needs one bit back, and a size that fits nearly always fits in the first round. It keeps the
+// pipelines, which do not depend on the resolution and would otherwise be rebuilt for every size.
+pub struct Trial<'a> {
+    device: &'a mut Device,
+    pipelines: Pipelines,
+    set: &'a IslandSet,
+    blueprint: &'a PackPlan,
+}
+
+impl Trial<'_> {
+    pub fn fits(&mut self, settings: &PackSettings) -> Result<bool, PackError> {
+        let (island_scales, _) = density::island_scales(self.set, settings, &self.blueprint.excluded);
+        let footprints = tier::footprints(self.set, settings, &island_scales, self.blueprint.order());
+        let grid = PackGrid::choose(settings);
+        let prepared = Prepared::new(
+            self.set,
+            settings,
+            self.blueprint,
+            &footprints,
+            &island_scales,
+            1.0,
+            grid,
+        );
+
+        // An island too large for this image is a result for this image on its own.
+        let Ok(prepared) = prepared else {
+            return Ok(false);
+        };
+
+        let capacity = affordable(self.device, &prepared).min(CANDIDATE_TRIAL);
+        let mut population =
+            Population::open(self.device, &self.pipelines, &prepared, capacity).map_err(PackError::Device)?;
+        let sorted = slot_orders(self.blueprint, &prepared);
+        let mut clock = Clock::new();
+        let mut fits = Ok(false);
+
+        for round in 0..settings.round_limit.max(1) {
+            let batch = propose(settings, &sorted, None, prepared.slots() as usize, 1.0, round, capacity);
+            let answers = population::run(
+                self.device,
+                &self.pipelines,
+                &prepared,
+                &mut population,
+                &batch,
+                &mut clock,
+            );
+
+            match answers {
+                Ok(answers) => {
+                    if answers.outcomes.iter().any(population::Outcome::feasible) {
+                        fits = Ok(true);
+
+                        break;
+                    }
+                }
+                Err(problem) => {
+                    fits = Err(PackError::Device(problem));
+
+                    break;
+                }
+            }
+        }
+
+        population.free(self.device);
+
+        fits
+    }
+}
+
+pub fn with_trial<T>(
+    set: &IslandSet,
+    blueprint: &PackPlan,
+    work: impl FnOnce(&mut Trial<'_>) -> Result<T, PackError>,
+) -> Result<T, PackError> {
+    let outcome = device::with_device(|device| {
+        let pipelines = Pipelines::open(device)?;
+        let mut trial = Trial {
+            device,
+            pipelines,
+            set,
+            blueprint,
+        };
+        let outcome = work(&mut trial);
+        let Trial { pipelines, device, .. } = trial;
+
+        pipelines.close(device);
+
+        Ok(outcome)
+    });
+
+    match outcome {
+        Ok(outcome) => outcome,
+        Err(problem) => Err(PackError::Device(problem)),
+    }
 }
 
 #[cfg(test)]

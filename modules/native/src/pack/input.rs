@@ -40,6 +40,12 @@ pub const LOCK_NONE: u8 = 0;
 pub const LOCK_PINNED: u8 = 1;
 pub const LOCK_SELECTED: u8 = 2;
 
+pub const PADDING_MANUAL: u8 = 0;
+pub const PADDING_AUTOMATIC: u8 = 1;
+
+// Far larger than any game asset needs, and small enough that the candidate enumeration cannot overflow.
+pub const MAXIMUM_TEXTURE_SIZE: u32 = 65536;
+
 pub const MAXIMUM_ROTATION_STEPS: u32 = 8;
 
 // One mesh's UV topology, marshalled from Blender's loop triangles.
@@ -348,6 +354,90 @@ impl PackSettings {
     }
 }
 
+// What the size solver needs besides a `PackSettings`. Padding is why it exists: a pack takes
+// the padding already resolved, because its resolution never changes, but a solver changes
+// the resolution with every candidate, so it must derive the padding again for each size.
+// Manual values still come from the `PackSettings` it is given, so they have one source.
+#[pyclass(module = "_native")]
+#[derive(Clone)]
+pub struct SolveSettings {
+    pub padding_mode: u8,
+    pub smallest_useful_size: u32,
+    pub safety_gutter: u32,
+    pub allow_non_pot: bool,
+    pub minimum_size: u32,
+    pub maximum_size: u32,
+    // Its own time limit and not the pack's two, because a solve
+    // is run once and waited for, where a pack is run many times.
+    pub search_seconds: f32,
+    // How far past its image a size may be and still be offered, as a fraction of the image's
+    // area. A size within the tolerance fits if the islands lose that much texel area.
+    pub tolerance: f32,
+}
+
+#[pymethods]
+impl SolveSettings {
+    #[new]
+    #[pyo3(signature = (
+        padding_mode = 1,
+        smallest_useful_size = 128,
+        safety_gutter = 2,
+        allow_non_pot = false,
+        minimum_size = 128,
+        maximum_size = 8192,
+        search_seconds = 15.0,
+        tolerance = 0.0,
+    ))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        padding_mode: u8,
+        smallest_useful_size: u32,
+        safety_gutter: u32,
+        allow_non_pot: bool,
+        minimum_size: u32,
+        maximum_size: u32,
+        search_seconds: f32,
+        tolerance: f32,
+    ) -> PyResult<Self> {
+        if padding_mode > PADDING_AUTOMATIC {
+            return Err(PyValueError::new_err("unknown padding mode"));
+        }
+
+        if !search_seconds.is_finite() || search_seconds < 0.0 {
+            return Err(PyValueError::new_err(
+                "the time budget must be a non-negative number of seconds",
+            ));
+        }
+
+        if !tolerance.is_finite() || !(0.0..=1.0).contains(&tolerance) {
+            return Err(PyValueError::new_err("the tolerance must be between 0 and 1"));
+        }
+
+        if smallest_useful_size == 0 {
+            return Err(PyValueError::new_err("the smallest useful size must be at least 1"));
+        }
+
+        if minimum_size == 0 || maximum_size < minimum_size {
+            return Err(PyValueError::new_err("maximum_size must be at least minimum_size"));
+        }
+
+        if maximum_size > MAXIMUM_TEXTURE_SIZE {
+            return Err(PyValueError::new_err("maximum_size is beyond any usable texture size"));
+        }
+
+        Ok(SolveSettings {
+            padding_mode,
+            smallest_useful_size,
+            safety_gutter,
+            allow_non_pot,
+            minimum_size,
+            maximum_size,
+            search_seconds,
+            tolerance,
+        })
+    }
+}
+
 // How many times a size can halve before the next mip would be smaller than `smallest_useful`.
 fn mip_steps(size: u32, smallest_useful: u32) -> u32 {
     let mut steps = 0;
@@ -370,6 +460,28 @@ pub fn automatic_padding(width: u32, height: u32, smallest_useful_size: u32, saf
     let padding = safety_gutter.saturating_mul(1 << steps);
 
     (padding, padding.div_ceil(2))
+}
+
+impl SolveSettings {
+    fn automatic(&self, width: u32, height: u32) -> (u32, u32) {
+        automatic_padding(width, height, self.smallest_useful_size, self.safety_gutter)
+    }
+
+    pub fn padding_texels(&self, settings: &PackSettings, width: u32, height: u32) -> u32 {
+        if self.padding_mode == PADDING_MANUAL {
+            return settings.padding_texels;
+        }
+
+        self.automatic(width, height).0
+    }
+
+    pub fn border_texels(&self, settings: &PackSettings, width: u32, height: u32) -> u32 {
+        if self.padding_mode == PADDING_MANUAL {
+            return settings.border_texels;
+        }
+
+        self.automatic(width, height).1
+    }
 }
 
 // The occupancy grid a pass rasterises and places on. A pack searches on a coarse grid and settles the result on the

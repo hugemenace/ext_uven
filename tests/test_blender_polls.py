@@ -63,6 +63,13 @@ capture("mesh selected")
 capture_in_edit_mode("edit mode", [grid])
 
 pack = scenes.pack_settings()
+pack.texel_density_mode = "SET"
+capture_in_edit_mode("edit mode, set density", [grid])
+density = pack.density_px_per_meter
+pack.density_px_per_meter = 0.0
+capture_in_edit_mode("edit mode, zero density", [grid])
+pack.density_px_per_meter = density
+
 pack.link_resolution = False
 pack.resolution_y = pack.resolution_x // 2
 capture("oblong resolution")

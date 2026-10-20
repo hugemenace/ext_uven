@@ -42,7 +42,8 @@ pub struct Island {
 }
 
 impl Island {
-    // Squares the island up in texels and not in raw UVs, which differ on a non-square image.
+    // Squares the island up in texels and not in raw UVs, which differ on a non-square image. It is computed per aspect
+    // and not once at extraction, because the size solver reuses one island set across images of different shapes.
     pub fn obb_angle(&self, aspect: f32) -> f32 {
         let stretched: Vec<Vec2> = self
             .hull

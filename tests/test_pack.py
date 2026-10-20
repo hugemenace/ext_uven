@@ -321,6 +321,95 @@ def test_island_selection_names_the_fully_selected_islands() -> None:
     assert list(selection.mesh_polygons(0)) == [0, 1, 2]
 
 
+def run_solve(
+    meshes: list[native.PackMesh], solve: dict[str, Any] | None = None, **settings: Any
+) -> native.SolveResult:
+    settings.setdefault("resolution_x", 1024)
+    settings.setdefault("resolution_y", 1024)
+    settings.setdefault("scale_mode", native.SCALE_PRESERVE)
+    settings.setdefault("normalize_density", True)
+    settings.setdefault("density_mode", native.DENSITY_TARGET)
+    settings.setdefault("padding_texels", 4)
+    settings.setdefault("border_texels", 4)
+
+    options: dict[str, Any] = {
+        "padding_mode": native.PADDING_MANUAL,
+        "minimum_size": 64,
+        "maximum_size": 1024,
+        "search_seconds": 0.0,
+    }
+    options.update(solve or {})
+
+    job = native.SolveJob(meshes, native.PackSettings(**settings), native.SolveSettings(**options))
+    job.start()
+
+    return job.take_result()
+
+
+def test_the_solver_returns_a_size_that_packs() -> None:
+    result = run_solve([quad_grid(3, 3, 0.05)], density_target=48.0)
+
+    assert result.error is None
+    assert result.winner is not None
+    assert result.packs_run > 0
+
+    winner = result.candidates[result.winner]
+
+    assert winner.status == "fits"
+    assert 0.0 < winner.fill <= 1.0
+
+    repack = run_pack(
+        [quad_grid(3, 3, 0.05)],
+        scale_mode=native.SCALE_PRESERVE,
+        normalize_density=True,
+        density_target=48.0,
+        padding_texels=4,
+        border_texels=4,
+        resolution_x=winner.resolution_x,
+        resolution_y=winner.resolution_y,
+    )
+
+    assert repack.error is None
+
+
+def test_a_tolerance_only_reports_sizes_that_work() -> None:
+    exact = run_solve([quad_grid(3, 3, 0.05)], density_target=48.0)
+    tolerant = run_solve([quad_grid(3, 3, 0.05)], solve={"tolerance": 0.25}, density_target=48.0)
+
+    assert all(candidate.status in ("fits", "within_tolerance") for candidate in tolerant.candidates)
+    assert any(candidate.status == "fits" for candidate in tolerant.candidates)
+    assert exact.winner is not None and tolerant.winner is not None
+
+    exact_winner = exact.candidates[exact.winner]
+    tolerant_winner = tolerant.candidates[tolerant.winner]
+
+    assert (
+        tolerant_winner.resolution_x * tolerant_winner.resolution_y
+        <= exact_winner.resolution_x * exact_winner.resolution_y
+    )
+
+
+def test_the_solver_refuses_a_pack_that_is_not_at_a_fixed_target_density() -> None:
+    result = run_solve([quad_grid(2, 2, 0.05)], normalize_density=False, density_target=48.0)
+
+    assert result.error == "no_target"
+    assert result.winner is None
+
+
+# Automatic padding grows with the size of the sheet. So if the safety gutter is large enough, no size fits.
+def test_an_impossible_safety_gutter_is_named() -> None:
+    result = run_solve(
+        [quad_grid(4, 4, 0.05)],
+        solve={"padding_mode": native.PADDING_AUTOMATIC, "smallest_useful_size": 16, "safety_gutter": 16},
+        density_target=48.0,
+    )
+
+    assert result.error is None
+    assert result.winner is None
+    assert result.packs_run == 0
+    assert "Safety Gutter" in (result.message or "")
+
+
 def test_automatic_padding_doubles_per_protected_mip_level() -> None:
     for width, height, gutter, expected in [
         (2048, 2048, 2, (32, 16)),
@@ -415,3 +504,53 @@ def test_a_mesh_index_outside_the_pack_is_refused() -> None:
 
     with pytest.raises(RuntimeError, match="mesh index out of range"):
         selection.mesh_polygons(1)
+
+
+# If a solve is cancelled, the sizes it did not try are left off the
+# report, so a size is never reported as the winner without a trial pack.
+def test_a_solve_cancelled_before_it_starts_reports_no_winner() -> None:
+    settings = native.PackSettings(
+        1024, 1024, scale_mode=native.SCALE_PRESERVE, normalize_density=True, density_target=48.0
+    )
+    solve = native.SolveSettings(
+        padding_mode=native.PADDING_MANUAL, minimum_size=64, maximum_size=8192, search_seconds=UNBOUNDED_SECONDS
+    )
+    job = native.SolveJob([quad_grid(3, 3, 0.05)], settings, solve)
+    job.cancel()
+    job.start()
+    result = job.take_result()
+
+    assert result.error is None
+    assert result.winner is None
+    assert result.packs_run == 0
+    assert result.candidates == []
+
+
+def test_a_solve_reports_its_progress_in_trial_packs() -> None:
+    settings = native.PackSettings(
+        1024, 1024, scale_mode=native.SCALE_PRESERVE, normalize_density=True, density_target=48.0
+    )
+    solve = native.SolveSettings(padding_mode=native.PADDING_MANUAL, minimum_size=64, maximum_size=1024)
+    job = native.SolveJob([quad_grid(3, 3, 0.05)], settings, solve)
+    job.start()
+    result = job.take_result()
+    done, total = job.progress()
+
+    assert result.winner is not None
+    assert 0 < done <= total
+
+
+def test_a_solve_job_runs_once_and_gives_its_result_once() -> None:
+    job = native.SolveJob([quad_grid(2, 2, 0.05)], native.PackSettings(256, 256), native.SolveSettings())
+
+    with pytest.raises(RuntimeError, match="this job has no result to take"):
+        job.take_result()
+
+    job.start()
+
+    with pytest.raises(RuntimeError, match="this job has already been started"):
+        job.start()
+
+    job.take_result()
+
+    assert not job.is_finished()

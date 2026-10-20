@@ -39,6 +39,10 @@ features = ["vulkan", "std"]
 version = "1"
 features = ["derive"]
 
+# For the packer's property tests.
+[dev-dependencies.proptest]
+version = "1"
+
 [profile.release]
 lto = true
 codegen-units = 1

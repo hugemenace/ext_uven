@@ -13,6 +13,9 @@ use crate::math::vec2::Vec2;
 // The CPU's bit maps hold one cell a bit, in `u64` words.
 pub const WORD_BITS: u32 = u64::BITS;
 
+// A disc is symmetric in its four quadrants.
+const QUADRANTS: u64 = 4;
+
 // Bit x of a row is at `1 << (x % WORD_BITS)` of word `x / WORD_BITS`, so shifting a row toward
 // larger x is a left shift. Every operation that changes the mask ends by clearing the bits past
 // `width` in the last word. Otherwise a spread would leak bits that collision tests then see.
@@ -218,6 +221,20 @@ pub fn disc_half_widths(radius: u32) -> Vec<u32> {
             }
         })
         .collect()
+}
+
+// What the dilation adds at a convex region's corners, beyond what it adds along the
+// sides. This is well under what a continuous disc would add, because `disc_half_widths`
+// rounds every row down, which keeps the digital disc inside the round one.
+//
+// The size solver's bound must count this number and not the continuous one. Otherwise it
+// would count cells the dilation never sets, and reject a texture size that would have fitted.
+pub fn disc_corner_cells(radius: u32) -> u64 {
+    disc_half_widths(radius)
+        .iter()
+        .skip(1)
+        .map(|&half| QUADRANTS * half as u64)
+        .sum()
 }
 
 // A disc and not a square, because a square leaves diagonal gaps narrower than the requested padding.
@@ -503,6 +520,29 @@ mod tests {
 
                 assert!(nearest <= (radius * radius) as i32, "cell ({x}, {y})");
             }
+        }
+    }
+
+    // What the size solver's bound counts per island must be what the dilation
+    // sets, and a continuous disc is much larger than that at small radii.
+    #[test]
+    fn the_corner_count_is_what_dilating_a_rectangle_adds() {
+        let (width, height) = (10u32, 6u32);
+
+        for radius in 0..8u32 {
+            let margin = radius + 1;
+            let mut core = BitMask::new(width + margin * 2, height + margin * 2);
+
+            for y in 0..height {
+                for x in 0..width {
+                    core.set(margin + x, margin + y);
+                }
+            }
+
+            let flanks = 2 * radius * (width + height);
+            let expected = (width * height + flanks) as u64 + disc_corner_cells(radius);
+
+            assert_eq!(dilate_disc(&core, radius).count(), expected, "radius {radius}");
         }
     }
 

@@ -24,6 +24,7 @@ pub mod population;
 pub mod search;
 pub mod settle;
 pub mod shape;
+pub mod solve;
 pub mod stack;
 pub mod tier;
 

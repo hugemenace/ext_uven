@@ -19,10 +19,15 @@ mod support;
 
 use _native::gpu::device;
 use _native::math::vec2::Vec2;
-use _native::pack::input::{DENSITY_TARGET, LOCK_PINNED, PackSettings, ROTATION_STEPS, SCALE_TO_FIT};
+use _native::pack::input::{
+    DENSITY_TARGET, LOCK_PINNED, PADDING_MANUAL, PackSettings, ROTATION_STEPS, SCALE_PRESERVE, SCALE_TO_FIT,
+    SolveSettings,
+};
 use _native::pack::island::{IslandSet, extract};
 use _native::pack::plan;
 use _native::pack::search::{self, Improvement, PackError, SearchState};
+use _native::pack::solve::{Candidate, Status, solve};
+use _native::progress::Progress;
 
 use support::{
     assert_inside_the_tile, assert_padding_holds, flatten, grid_of_quads, mark_stack_group, pin_quads, settings,
@@ -427,4 +432,167 @@ fn an_island_too_large_for_the_sheet_is_named_rather_than_blamed_on_the_resoluti
         Err(PackError::TooLarge(island)) => assert_eq!(island, Some(0)),
         other => panic!("expected a too-large failure, got {other:?}", other = other.err()),
     }
+}
+
+// The binary search, end to end: the winner fits and the size below it does not. Both halves
+// matter, and the second is the important one, because a solver that always overestimates
+// passes every check that the winner fits, while returning textures that are too large.
+#[test]
+fn the_solver_picks_a_size_the_one_below_it_cannot_match() {
+    if let Some(problem) = unavailable() {
+        println!("skipped — {problem}");
+
+        return;
+    }
+
+    let set = extract(&[grid_of_quads(3, 3, 0.05)], false);
+    let options = density_settings(48.0);
+    let solution = solve(&set, &options, &solve_settings(), &Progress::default()).expect("solve");
+
+    let winner = solution.winner.expect("a winning size");
+    let winning = solution.candidates[winner].width as u64 * solution.candidates[winner].height as u64;
+
+    assert_eq!(solution.candidates[winner].status, Status::Fits);
+    assert!(solution.packs_run > 0);
+
+    for candidate in &solution.candidates {
+        let texels = candidate.width as u64 * candidate.height as u64;
+
+        if texels < winning {
+            assert!(candidate.status != Status::Fits, "a smaller size also fits");
+        }
+    }
+}
+
+#[test]
+fn solving_twice_settles_on_the_same_size() {
+    if let Some(problem) = unavailable() {
+        println!("skipped — {problem}");
+
+        return;
+    }
+
+    let set = extract(&[grid_of_quads(3, 3, 0.05)], false);
+    let options = density_settings(48.0);
+
+    let first = solve(&set, &options, &solve_settings(), &Progress::default()).expect("solve");
+    let second = solve(&set, &options, &solve_settings(), &Progress::default()).expect("solve");
+
+    let left = &first.candidates[first.winner.expect("a winner")];
+    let right = &second.candidates[second.winner.expect("a winner")];
+
+    assert_eq!((left.width, left.height), (right.width, right.height));
+}
+
+// The failure the analytic bound exists to prevent: a bound that overestimates rejects a size
+// that would have fit and returns a larger texture, and no smoke test catches it, because the
+// result still works. So every rejected candidate is checked to really fail a real pack.
+#[test]
+fn the_bound_never_discards_a_size_that_would_have_packed() {
+    if let Some(problem) = unavailable() {
+        println!("skipped — {problem}");
+
+        return;
+    }
+
+    let set = extract(&[grid_of_quads(3, 3, 0.05)], false);
+    let options = density_settings(48.0);
+    let solve_options = solve_settings();
+    let solution = solve(&set, &options, &solve_options, &Progress::default()).expect("solve");
+
+    for candidate in &solution.candidates {
+        if candidate.status != Status::TooSmall {
+            continue;
+        }
+
+        let mut trial = options.clone();
+        trial.resolution_x = candidate.width;
+        trial.resolution_y = candidate.height;
+        trial.padding_texels = candidate.padding;
+        trial.border_texels = candidate.border;
+        trial.round_limit = 8;
+
+        assert!(
+            pack(&set, &trial).is_err(),
+            "{} × {} was pruned but packs",
+            candidate.width,
+            candidate.height
+        );
+    }
+}
+
+#[test]
+fn a_tolerance_offers_smaller_sizes_that_work_and_one_that_needs_none() {
+    if let Some(problem) = unavailable() {
+        println!("skipped — {problem}");
+
+        return;
+    }
+
+    let set = extract(&[grid_of_quads(3, 3, 0.05)], false);
+    let options = density_settings(48.0);
+    let exact = solve(&set, &options, &solve_settings(), &Progress::default()).expect("solve");
+
+    let mut tolerant_options = solve_settings();
+    tolerant_options.tolerance = 0.25;
+
+    let tolerant = solve(&set, &options, &tolerant_options, &Progress::default()).expect("solve");
+    let area = |candidate: &Candidate| candidate.width as u64 * candidate.height as u64;
+    let exact_winner = &exact.candidates[exact.winner.expect("an exact winner")];
+    let tolerant_winner = &tolerant.candidates[tolerant.winner.expect("a tolerant winner")];
+
+    assert!(area(tolerant_winner) <= area(exact_winner));
+
+    for &index in &tolerant.rows {
+        let candidate = &tolerant.candidates[index];
+
+        assert!(
+            matches!(candidate.status, Status::Fits | Status::WithinTolerance),
+            "a row that does not work"
+        );
+
+        // The proved density is the target for a size that fits as it is, and
+        // the density the whole tolerance allows for a size that does not.
+        let expected = match candidate.status {
+            Status::Fits => options.density_target,
+            _ => options.density_target / 1.25f32.sqrt(),
+        };
+
+        assert!(
+            (candidate.density - expected).abs() < 1e-3,
+            "{} against {expected}",
+            candidate.density
+        );
+    }
+
+    assert!(
+        tolerant
+            .rows
+            .iter()
+            .any(|&index| tolerant.candidates[index].status == Status::Fits),
+        "no row that needs no tolerance"
+    );
+}
+
+fn solve_settings() -> SolveSettings {
+    SolveSettings {
+        padding_mode: PADDING_MANUAL,
+        smallest_useful_size: 128,
+        safety_gutter: 2,
+        allow_non_pot: false,
+        minimum_size: 64,
+        maximum_size: 1024,
+        search_seconds: 0.0,
+        tolerance: 0.0,
+    }
+}
+
+fn density_settings(target: f32) -> PackSettings {
+    let mut options = settings(1024, 1024, 4);
+    options.scale_mode = SCALE_PRESERVE;
+    options.normalize_density = true;
+    options.density_mode = DENSITY_TARGET;
+    options.density_target = target;
+
+    options
 }

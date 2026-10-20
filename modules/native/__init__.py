@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     LOCK_NONE: int
     LOCK_PINNED: int
     LOCK_SELECTED: int
+    PADDING_MANUAL: int
+    PADDING_AUTOMATIC: int
 
     def version() -> str: ...
 
@@ -78,6 +80,19 @@ if TYPE_CHECKING:
             stack_offset: int = 0,
             lock_mode: int = 0,
             selected_faces_only: bool = False,
+        ) -> None: ...
+
+    class SolveSettings:
+        def __init__(
+            self,
+            padding_mode: int = 1,
+            smallest_useful_size: int = 128,
+            safety_gutter: int = 2,
+            allow_non_pot: bool = False,
+            minimum_size: int = 128,
+            maximum_size: int = 8192,
+            search_seconds: float = 15.0,
+            tolerance: float = 0.0,
         ) -> None: ...
 
     # One layout that the search found. The operator writes each one to the
@@ -136,6 +151,37 @@ if TYPE_CHECKING:
         def stop(self) -> None: ...
         def is_finished(self) -> bool: ...
         def take_result(self) -> PackResult: ...
+
+    class SolveCandidate:
+        resolution_x: int
+        resolution_y: int
+        padding_px: int
+        border_px: int
+        status: str
+        fill: float
+        density: float
+
+    class SolveResult:
+        error: Optional[str]
+        message: Optional[str]
+        winner: Optional[int]
+        packs_run: int
+        duration_ms: float
+        candidates: list[SolveCandidate]
+
+    class SolveJob:
+        def __init__(
+            self,
+            meshes: Sequence[PackMesh],
+            settings: PackSettings,
+            solve_settings: SolveSettings,
+        ) -> None: ...
+
+        def start(self) -> None: ...
+        def progress(self) -> tuple[int, int]: ...
+        def cancel(self) -> None: ...
+        def is_finished(self) -> bool: ...
+        def take_result(self) -> SolveResult: ...
 
     # Why this machine cannot bake, or `None` if it can. The survey runs once and
     # is cached, so a poll can call this at redraw rate. It creates no device.

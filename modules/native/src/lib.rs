@@ -13,10 +13,11 @@ use pyo3::prelude::*;
 pub mod gpu;
 pub mod math;
 pub mod pack;
+pub mod progress;
 pub mod timing;
 
-use crate::pack::input::{PackMesh, PackSettings, automatic_padding};
-use crate::pack::job::{IslandSelection, PackJob, PackResult, island_selection};
+use crate::pack::input::{PackMesh, PackSettings, SolveSettings, automatic_padding};
+use crate::pack::job::{IslandSelection, PackJob, PackResult, SolveCandidate, SolveJob, SolveResult, island_selection};
 
 #[pyfunction]
 fn version() -> &'static str {
@@ -46,8 +47,12 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(automatic_padding, m)?)?;
     m.add_class::<PackMesh>()?;
     m.add_class::<PackSettings>()?;
+    m.add_class::<SolveSettings>()?;
     m.add_class::<PackJob>()?;
     m.add_class::<PackResult>()?;
+    m.add_class::<SolveJob>()?;
+    m.add_class::<SolveResult>()?;
+    m.add_class::<SolveCandidate>()?;
     m.add_class::<IslandSelection>()?;
 
     m.add("ROTATION_NONE", crate::pack::input::ROTATION_NONE)?;
@@ -64,6 +69,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("LOCK_NONE", crate::pack::input::LOCK_NONE)?;
     m.add("LOCK_PINNED", crate::pack::input::LOCK_PINNED)?;
     m.add("LOCK_SELECTED", crate::pack::input::LOCK_SELECTED)?;
+    m.add("PADDING_MANUAL", crate::pack::input::PADDING_MANUAL)?;
+    m.add("PADDING_AUTOMATIC", crate::pack::input::PADDING_AUTOMATIC)?;
 
     Ok(())
 }

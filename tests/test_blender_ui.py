@@ -39,6 +39,11 @@ pack.last_stacked_count = 2
 pack.last_locked_count = 1
 pack.stack_enabled = True
 pack.texel_density_mode = "SET"
+row = pack.solve_candidates.add()
+row.resolution_x = 512
+row.resolution_y = 512
+row.status = "fits"
+pack.solve_winner = 0
 scenes.record("ui", scenes.in_edit_mode([grid], scenes.draw_everything))
 """
     results = run(blender, script, tmp_path).results["ui"]
