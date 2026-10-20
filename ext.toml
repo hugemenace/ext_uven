@@ -1,4 +1,8 @@
 year = 2026
+crates = ["modules/native"]
+platforms = ["linux-x64", "windows-x64"]
+pre_build = "scripts/compile_shaders.py"
+slangc = "2026.18.2"
 include = [
     "__init__.py",
     "blender_manifest.toml",

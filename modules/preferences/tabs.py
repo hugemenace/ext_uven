@@ -1,0 +1,20 @@
+# ██╗   ██╗██╗   ██╗███████╗███╗   ██╗
+# ██║   ██║██║   ██║██╔════╝████╗  ██║
+# ██║   ██║██║   ██║█████╗  ██╔██╗ ██║
+# ██║   ██║╚██╗ ██╔╝██╔══╝  ██║╚██╗██║
+# ╚██████╔╝ ╚████╔╝ ███████╗██║ ╚████║
+#  ╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═══╝
+# UVen: GPU UV packing and hardware ray-traced texture baking
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+from ... import HOST
+from ...common import ui
+from .general_tab import draw_general
+
+
+TABS = (
+    ui.Tab("GENERAL", "General", "PREFERENCES", "The native module", draw_general),
+    ui.about_tab(HOST),
+)

@@ -1,0 +1,220 @@
+// ██╗   ██╗██╗   ██╗███████╗███╗   ██╗
+// ██║   ██║██║   ██║██╔════╝████╗  ██║
+// ██║   ██║██║   ██║█████╗  ██╔██╗ ██║
+// ██║   ██║╚██╗ ██╔╝██╔══╝  ██║╚██╗██║
+// ╚██████╔╝ ╚████╔╝ ███████╗██║ ╚████║
+//  ╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═══╝
+// UVen: GPU UV packing and hardware ray-traced texture baking
+// Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+// ~~~
+
+use ash::vk;
+use gpu_allocator::MemoryLocation;
+use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
+
+use crate::gpu::device::Device;
+
+// Uploads are staged in slices and not in one copy, because a high-poly's geometry can be gigabytes,
+// and a staging buffer of that size would not fit beside the structure it is uploaded for.
+const UPLOAD_CHUNK: usize = 64 << 20;
+
+// `gpu-allocator` returns an `Allocation` that must be given back to it, so a buffer keeps its
+// allocation with it, and only `Device::free` separates them. A build must release one object's
+// geometry before the next object's structure is built, or the peak would not fit on the card.
+pub struct Buffer {
+    pub buffer: vk::Buffer,
+    pub address: vk::DeviceAddress,
+    pub size: u64,
+    allocation: Option<Allocation>,
+}
+
+impl Buffer {
+    // The mapped bytes of a host-visible allocation. `None` for a device-local
+    // allocation, which means the caller asked the wrong buffer, and is not an error.
+    pub fn mapped(&self) -> Option<&[u8]> {
+        self.allocation.as_ref()?.mapped_slice()
+    }
+
+    pub fn mapped_mut(&mut self) -> Option<&mut [u8]> {
+        self.allocation.as_mut()?.mapped_slice_mut()
+    }
+}
+
+impl Drop for Buffer {
+    // A buffer that still holds its allocation here was dropped and not freed, and its memory is leaked for the life of
+    // the device. Reporting it is all this can do, because freeing needs the allocator, which belongs to the device.
+    fn drop(&mut self) {
+        if self.allocation.is_some() {
+            eprintln!(
+                "uven: a {:.2} MB GPU buffer was dropped rather than freed",
+                self.size as f64 / 1e6
+            );
+        }
+    }
+}
+
+impl Device {
+    pub fn buffer(
+        &mut self,
+        name: &str,
+        size: u64,
+        usage: vk::BufferUsageFlags,
+        location: MemoryLocation,
+    ) -> Result<Buffer, String> {
+        // SAFETY: the buffer is bound to the allocation below and destroyed
+        // by `free`. On the error path, it is destroyed before returning.
+        unsafe {
+            let info = vk::BufferCreateInfo::default()
+                .size(size)
+                .usage(usage)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE);
+
+            let buffer = self
+                .device
+                .create_buffer(&info, None)
+                .map_err(|error| format!("{name}: {error}"))?;
+            let requirements = self.device.get_buffer_memory_requirements(buffer);
+
+            let allocator = self.allocator.as_mut().expect("the allocator outlives every buffer");
+            let allocation = match allocator.allocate(&AllocationCreateDesc {
+                name,
+                requirements,
+                location,
+                linear: true,
+                allocation_scheme: AllocationScheme::GpuAllocatorManaged,
+            }) {
+                Ok(allocation) => allocation,
+                Err(error) => {
+                    self.device.destroy_buffer(buffer, None);
+
+                    return Err(format!("{name} ({:.2} GB): {error}", size as f64 / 1e9));
+                }
+            };
+
+            if let Err(error) = self
+                .device
+                .bind_buffer_memory(buffer, allocation.memory(), allocation.offset())
+            {
+                let _ = self.allocator.as_mut().expect("the allocator").free(allocation);
+                self.device.destroy_buffer(buffer, None);
+
+                return Err(format!("{name}: {error}"));
+            }
+
+            // Only the buffers a build reads need an address, but asking for one costs
+            // nothing, and it keeps the type free of an `Option` that nothing branches on.
+            let address = if usage.contains(vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS) {
+                self.device
+                    .get_buffer_device_address(&vk::BufferDeviceAddressInfo::default().buffer(buffer))
+            } else {
+                0
+            };
+
+            Ok(Buffer {
+                buffer,
+                address,
+                size,
+                allocation: Some(allocation),
+            })
+        }
+    }
+
+    // Several device-local storage buffers at once, or none of them. A partly created set must be given back
+    // before the error is returned, and doing that for each buffer at the call site is where a leak happens:
+    // the buffer that failed is the one that is easy to forget to skip. The usage covers every pass.
+    pub fn storage(&mut self, requests: &[(&str, u64)]) -> Result<Vec<Buffer>, String> {
+        let usage = vk::BufferUsageFlags::STORAGE_BUFFER
+            | vk::BufferUsageFlags::TRANSFER_DST
+            | vk::BufferUsageFlags::TRANSFER_SRC;
+        let mut made = Vec::with_capacity(requests.len());
+
+        for (name, size) in requests {
+            match self.buffer(name, *size, usage, MemoryLocation::GpuOnly) {
+                Ok(buffer) => made.push(buffer),
+                Err(error) => {
+                    for buffer in made {
+                        self.free(buffer);
+                    }
+
+                    return Err(error);
+                }
+            }
+        }
+
+        Ok(made)
+    }
+
+    pub fn free(&mut self, mut buffer: Buffer) {
+        if let Some(allocation) = buffer.allocation.take() {
+            let _ = self
+                .allocator
+                .as_mut()
+                .expect("the allocator outlives every buffer")
+                .free(allocation);
+        }
+
+        // SAFETY: the allocation behind it has been given back, and the
+        // caller must make sure no work in flight still uses the buffer.
+        unsafe { self.device.destroy_buffer(buffer.buffer, None) };
+    }
+
+    // Copies host bytes into a device-local buffer, through a staging buffer no larger than `UPLOAD_CHUNK`.
+    pub fn upload(&mut self, name: &str, data: &[u8], usage: vk::BufferUsageFlags) -> Result<Buffer, String> {
+        let destination = self.buffer(
+            name,
+            data.len().max(1) as u64,
+            usage | vk::BufferUsageFlags::TRANSFER_DST,
+            MemoryLocation::GpuOnly,
+        )?;
+
+        if data.is_empty() {
+            return Ok(destination);
+        }
+
+        let mut staging = match self.buffer(
+            "staging",
+            data.len().min(UPLOAD_CHUNK) as u64,
+            vk::BufferUsageFlags::TRANSFER_SRC,
+            MemoryLocation::CpuToGpu,
+        ) {
+            Ok(staging) => staging,
+            Err(error) => {
+                self.free(destination);
+
+                return Err(error);
+            }
+        };
+
+        for (index, slice) in data.chunks(UPLOAD_CHUNK).enumerate() {
+            let Some(mapped) = staging.mapped_mut() else {
+                self.free(staging);
+                self.free(destination);
+
+                return Err(format!("{name}: the staging buffer is not host visible"));
+            };
+
+            mapped[..slice.len()].copy_from_slice(slice);
+
+            let region = vk::BufferCopy::default()
+                .src_offset(0)
+                .dst_offset((index * UPLOAD_CHUNK) as u64)
+                .size(slice.len() as u64);
+            let source = staging.buffer;
+            let target = destination.buffer;
+
+            if let Err(error) = self.submit(|device, command| {
+                // SAFETY: both buffers outlive the submit, which waits for completion inside it.
+                unsafe { device.cmd_copy_buffer(command, source, target, &[region]) };
+            }) {
+                self.free(staging);
+                self.free(destination);
+
+                return Err(format!("{name}: {error}"));
+            }
+        }
+
+        self.free(staging);
+
+        Ok(destination)
+    }
+}

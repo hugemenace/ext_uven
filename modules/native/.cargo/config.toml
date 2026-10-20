@@ -1,0 +1,15 @@
+# Without a target CPU, the binary is built for baseline x86-64, which has SSE2 but not SSE4.2, POPCNT, AVX or
+# FMA. `x86-64-v2` adds SSE4.2 and POPCNT. Blender 4.5 needs SSE4.2, and every CPU with SSE4.2 has POPCNT, so
+# the binary needs no runtime check.
+#
+# The flags are set here, not in a build script, so that `cargo test`, `cargo clippy` and the shipped binary are
+# built the same way. Cargo reads this file because each of them runs in the crate's folder.
+#
+# `x86-64-v3` adds AVX2 and FMA, but some CPUs that run Blender 4.5 do not have them. So `x86-64-v3` would need a
+# runtime dispatch or a second platform binary.
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-cpu=x86-64-v2"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-cpu=x86-64-v2"]
