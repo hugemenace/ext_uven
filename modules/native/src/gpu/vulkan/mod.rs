@@ -8,6 +8,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+pub mod pack;
 pub mod pipelines;
 
 use ash::vk;
@@ -130,7 +131,11 @@ mod tests {
     use super::*;
     use crate::gpu::reflect::{self, Reflection};
 
-    const COMPUTE: [(&str, &[u8]); 1] = [("probe", shaders::PROBE)];
+    const COMPUTE: [(&str, &[u8]); 3] = [
+        ("probe", shaders::PROBE),
+        ("pack_scan", shaders::PACK_SCAN),
+        ("pack_shelf", shaders::PACK_SHELF),
+    ];
 
     #[test]
     fn every_compute_shader_runs_the_workgroup_the_dispatches_divide_by() {

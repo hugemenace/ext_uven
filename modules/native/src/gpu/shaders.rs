@@ -13,3 +13,7 @@
 // are listed in one place, so everything embedded can be seen at once and is not spread across the passes.
 
 pub const PROBE: &[u8] = include_bytes!("../shaders/probe.spv");
+
+// The packer: the searched tier's scan and the filled tier's shelves.
+pub const PACK_SCAN: &[u8] = include_bytes!("../shaders/pack_scan.spv");
+pub const PACK_SHELF: &[u8] = include_bytes!("../shaders/pack_shelf.spv");

@@ -9,6 +9,8 @@
 # ~~~
 
 
+import pytest
+
 from pathlib import Path
 from typing import TYPE_CHECKING
 from tooling.lib.native import load_binary
@@ -21,3 +23,9 @@ if TYPE_CHECKING:
     from modules import native as native
 else:
     native = load_binary(CRATE)
+
+
+# CI runners have no GPU, so the tests that need one are skipped there with the reason shown.
+NEEDS_GPU_COMPUTE = pytest.mark.skipif(
+    native.gpu_compute_problem() is not None, reason=f"No GPU can pack: {native.gpu_compute_problem()}"
+)

@@ -1,0 +1,70 @@
+# ██╗   ██╗██╗   ██╗███████╗███╗   ██╗
+# ██║   ██║██║   ██║██╔════╝████╗  ██║
+# ██║   ██║██║   ██║█████╗  ██╔██╗ ██║
+# ██║   ██║╚██╗ ██╔╝██╔══╝  ██║╚██╗██║
+# ╚██████╔╝ ╚████╔╝ ███████╗██║ ╚████║
+#  ╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═══╝
+# UVen: GPU UV packing and hardware ray-traced texture baking
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+# The long operators run modally when started from the interface. Background Blender has no window,
+# so these tests call `invoke` and `modal` with recorded events and a replacement window manager.
+
+
+from pathlib import Path
+from tests.native_module import NEEDS_GPU_COMPUTE
+from tests.test_blender_pack import SCENE as PACK_SCENE
+from tests.blender_session import NEEDS_BLENDER, Session, run
+
+
+pytestmark = NEEDS_BLENDER
+
+# The window manager calls of a modal operator that started, showed progress, then removed its timer and progress bar.
+MODAL_CALLS = [
+    "progress_begin",
+    "event_timer_add",
+    "modal_handler_add",
+    "progress_update",
+    "event_timer_remove",
+    "progress_end",
+]
+
+
+@NEEDS_GPU_COMPUTE
+def test_a_modal_pack_writes_its_best_layout_and_cleans_up(blender: Session, tmp_path: Path) -> None:
+    script = PACK_SCENE + """
+scenes.select_quads(grid, range(9))
+before = scenes.read_uvs(grid)
+cls = scenes.addon("modules.pack.pack_islands").UV_OT_uven_pack_islands
+outcome = scenes.in_edit_mode([grid], lambda: scenes.drive_modal(cls))
+scenes.record("outcome", outcome)
+scenes.record("changed", scenes.read_uvs(grid) != before)
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["outcome"]["result"] == ["FINISHED"]
+    assert results["outcome"]["calls"] == MODAL_CALLS
+    assert results["outcome"]["reports"][-1][1].startswith("Packed 9 UV islands")
+    assert results["changed"] is True
+
+
+# Esc stops the search and keeps the best layout it found, so a pack stopped after its first layout still finishes.
+@NEEDS_GPU_COMPUTE
+def test_esc_stops_a_modal_pack_and_keeps_the_best_layout(blender: Session, tmp_path: Path) -> None:
+    script = PACK_SCENE + """
+settings.search_seconds = 600.0
+settings.stall_seconds = 600.0
+scenes.select_quads(grid, range(9))
+cls = scenes.addon("modules.pack.pack_islands").UV_OT_uven_pack_islands
+def has_a_layout(operator):
+    return operator._best is not None
+outcome = scenes.in_edit_mode([grid], lambda: scenes.drive_modal(cls, escape_when=has_a_layout))
+scenes.record("outcome", outcome)
+scenes.record("islands", settings.last_island_count)
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["outcome"]["result"] == ["FINISHED"], results["outcome"]["reports"]
+    assert results["islands"] == 9

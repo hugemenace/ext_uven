@@ -18,6 +18,12 @@ extension-module = ["pyo3/extension-module"]
 version = "0.23"
 features = ["abi3-py311", "generate-import-lib"]
 
+[dependencies.numpy]
+version = "0.23"
+
+[dependencies.rayon]
+version = "1"
+
 # `ash` exposes the Vulkan ray tracing extensions that the baker needs.
 [dependencies.ash]
 version = "0.38"

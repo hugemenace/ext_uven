@@ -1,0 +1,65 @@
+{
+  "edit mode": {
+    "uv.uven_pack_islands": null,
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": null,
+    "uv.uven_swap_resolution": "The width and height are already the same",
+    "uv.uven_unstack_islands": null
+  },
+  "mesh selected": {
+    "uv.uven_pack_islands": "Only available in edit mode",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": "The width and height are already the same",
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  },
+  "no GPU": {
+    "uv.uven_pack_islands": "No GPU can pack",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  },
+  "no GPU, edit mode": {
+    "uv.uven_pack_islands": "No GPU can pack",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": null,
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": null
+  },
+  "no native module": {
+    "uv.uven_pack_islands": "UVen's native module is not loaded. Restart Blender",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": "UVen's native module is not loaded. Restart Blender",
+    "uv.uven_swap_resolution": "UVen's native module is not loaded. Restart Blender",
+    "uv.uven_unstack_islands": "UVen's native module is not loaded. Restart Blender"
+  },
+  "nothing selected": {
+    "uv.uven_pack_islands": "Only available in edit mode",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": "The width and height are already the same",
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  },
+  "oblong resolution": {
+    "uv.uven_pack_islands": "Only available in edit mode",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  }
+}

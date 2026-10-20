@@ -1,0 +1,483 @@
+{
+  "classes": {
+    "IMAGE_PT_uven_pack": {
+      "bl_category": "UVen",
+      "bl_idname": "IMAGE_PT_uven_pack",
+      "bl_label": "UV Packer",
+      "bl_region_type": "UI",
+      "bl_space_type": "IMAGE_EDITOR",
+      "properties": {}
+    },
+    "IMAGE_PT_uven_pack_info": {
+      "bl_category": "UVen",
+      "bl_idname": "IMAGE_PT_uven_pack_info",
+      "bl_label": "Last Pack",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "IMAGE_PT_uven_pack",
+      "bl_region_type": "UI",
+      "bl_space_type": "IMAGE_EDITOR",
+      "properties": {}
+    },
+    "IMAGE_PT_uven_pack_padding": {
+      "bl_category": "UVen",
+      "bl_idname": "IMAGE_PT_uven_pack_padding",
+      "bl_label": "Padding",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "IMAGE_PT_uven_pack",
+      "bl_region_type": "UI",
+      "bl_space_type": "IMAGE_EDITOR",
+      "properties": {}
+    },
+    "IMAGE_PT_uven_pack_quality": {
+      "bl_category": "UVen",
+      "bl_idname": "IMAGE_PT_uven_pack_quality",
+      "bl_label": "Quality",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "IMAGE_PT_uven_pack",
+      "bl_region_type": "UI",
+      "bl_space_type": "IMAGE_EDITOR",
+      "properties": {}
+    },
+    "IMAGE_PT_uven_pack_stacking": {
+      "bl_category": "UVen",
+      "bl_idname": "IMAGE_PT_uven_pack_stacking",
+      "bl_label": "Stacking & Locking",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "IMAGE_PT_uven_pack",
+      "bl_region_type": "UI",
+      "bl_space_type": "IMAGE_EDITOR",
+      "properties": {}
+    },
+    "UV_OT_uven_pack_islands": {
+      "bl_description": "Pack the selected faces by UV island. Press Esc to stop early and keep the best pack so far",
+      "bl_idname": "uv.uven_pack_islands",
+      "bl_label": "Pack Islands",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_reset_pack_settings": {
+      "bl_description": "Reset all pack settings to their defaults and clear the results",
+      "bl_idname": "uv.uven_reset_pack_settings",
+      "bl_label": "Reset Pack Settings",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_set_density": {
+      "bl_description": "Set the target texel density to this value",
+      "bl_idname": "uv.uven_set_density",
+      "bl_label": "Set Target Density",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_set_resolution": {
+      "bl_description": "Set the texture width and height to this size",
+      "bl_idname": "uv.uven_set_resolution",
+      "bl_label": "Set Resolution",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_stack_islands": {
+      "bl_description": "Stack the selected islands, so they pack on top of each other, or spread across U/V space",
+      "bl_idname": "uv.uven_stack_islands",
+      "bl_label": "Stack Selected",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_swap_resolution": {
+      "bl_description": "Swap the texture width and height",
+      "bl_idname": "uv.uven_swap_resolution",
+      "bl_label": "Swap Resolution",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "UV_OT_uven_unstack_islands": {
+      "bl_description": "Remove the selected islands from their stack group",
+      "bl_idname": "uv.uven_unstack_islands",
+      "bl_label": "Unstack Selected",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    }
+  },
+  "handlers": {
+    "depsgraph_update_post": [
+      "modules.ui.stack_overlay._depsgraph_handler"
+    ],
+    "load_post": [
+      "modules.ui.stack_overlay._load_handler"
+    ]
+  },
+  "preferences": {
+    "tab": {
+      "default": "GENERAL",
+      "items": [
+        "GENERAL",
+        "ABOUT"
+      ],
+      "name": "Tab",
+      "type": "ENUM"
+    }
+  },
+  "scene": {
+    "pack": {
+      "name": "pack",
+      "properties": {
+        "border_px": {
+          "default": 16,
+          "name": "Border",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "density_px_per_meter": {
+          "default": 2048.0,
+          "name": "Density",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "density_target": {
+          "default": 0.0,
+          "name": "Target (px/cm)",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "grid_factor": {
+          "default": 0.5,
+          "name": "Cells per Pixel",
+          "range": [
+            0.1,
+            1.0
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "grid_mode": {
+          "default": "AUTOMATIC",
+          "items": [
+            "AUTOMATIC",
+            "MANUAL"
+          ],
+          "name": "Grid Mode",
+          "type": "ENUM"
+        },
+        "last_density_maximum": {
+          "default": 0.0,
+          "name": "Maximum Density",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_density_mean": {
+          "default": 0.0,
+          "name": "Mean Density",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_density_minimum": {
+          "default": 0.0,
+          "name": "Minimum Density",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_duration_ms": {
+          "default": 0.0,
+          "name": "Duration",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_fill": {
+          "default": 0.0,
+          "name": "Fill",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_island_count": {
+          "default": 0,
+          "name": "Islands",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_locked_count": {
+          "default": 0,
+          "name": "Locked",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_packs_tried": {
+          "default": 0,
+          "name": "Packs Tried",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_padding_px": {
+          "default": 0,
+          "name": "Padding",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_scale": {
+          "default": 0.0,
+          "name": "Scale",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_stacked_count": {
+          "default": 0,
+          "name": "Stacked",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_time_to_best_ms": {
+          "default": 0.0,
+          "name": "Time to Best",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "link_resolution": {
+          "default": true,
+          "name": "Link Resolution",
+          "type": "BOOLEAN"
+        },
+        "lock_mode": {
+          "default": "NONE",
+          "items": [
+            "NONE",
+            "PINNED"
+          ],
+          "name": "Lock",
+          "type": "ENUM"
+        },
+        "maximize_coverage": {
+          "default": true,
+          "name": "Maximize UV Fill",
+          "type": "BOOLEAN"
+        },
+        "padding_mode": {
+          "default": "AUTOMATIC",
+          "items": [
+            "AUTOMATIC",
+            "MANUAL"
+          ],
+          "name": "Padding Mode",
+          "type": "ENUM"
+        },
+        "padding_px": {
+          "default": 16,
+          "name": "Padding",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "resolution_x": {
+          "default": 4096,
+          "name": "Resolution X",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "resolution_y": {
+          "default": 4096,
+          "name": "Resolution Y",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "rotation_mode": {
+          "default": "AXIS_ALIGNED",
+          "items": [
+            "STEPS",
+            "AXIS_ALIGNED"
+          ],
+          "name": "Rotation",
+          "type": "ENUM"
+        },
+        "rotation_steps": {
+          "default": "0",
+          "items": [
+            "0",
+            "4",
+            "8"
+          ],
+          "name": "Steps",
+          "type": "ENUM"
+        },
+        "safety_gutter": {
+          "default": 1,
+          "name": "Safety Gutter",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "search_seconds": {
+          "default": 10.0,
+          "name": "Search Time",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "show_stacks": {
+          "default": false,
+          "name": "Show Stacks",
+          "type": "BOOLEAN"
+        },
+        "smallest_useful_size": {
+          "default": 128,
+          "name": "Min Useful Size",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "stack_enabled": {
+          "default": false,
+          "name": "Stack Marked Islands",
+          "type": "BOOLEAN"
+        },
+        "stack_offset": {
+          "default": "NONE",
+          "items": [
+            "NONE",
+            "X",
+            "Y"
+          ],
+          "name": "Tile Offset",
+          "type": "ENUM"
+        },
+        "stall_seconds": {
+          "default": 0.0,
+          "name": "Stall Time",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "texel_density_mode": {
+          "default": "EQUALIZE",
+          "items": [
+            "KEEP",
+            "EQUALIZE",
+            "SET"
+          ],
+          "name": "Texel Density",
+          "type": "ENUM"
+        },
+        "uv_map": {
+          "default": "",
+          "name": "UV Map",
+          "type": "STRING"
+        }
+      },
+      "target": "UvenPackSettings",
+      "type": "POINTER"
+    }
+  }
+}

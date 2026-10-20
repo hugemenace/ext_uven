@@ -16,6 +16,10 @@ import tomllib
 from tests.native_module import CRATE, native
 
 
+# `PackJob.take_improvement` returns this class, but the module does not export it.
+RETURNED_ONLY = {"PackImprovement"}
+
+
 def _stub_block() -> list[ast.stmt]:
     tree = ast.parse((CRATE / "__init__.py").read_text(encoding="utf-8"))
 
@@ -51,11 +55,14 @@ def test_native_version_matches_the_crate() -> None:
 def test_the_stubs_declare_every_export_and_nothing_else() -> None:
     exported = {name for name in dir(native) if not name.startswith("_")}
 
-    assert _declared_names(_stub_block()) == exported
+    assert _declared_names(_stub_block()) - RETURNED_ONLY == exported
 
 
 def test_the_stubs_declare_every_member_of_each_class() -> None:
     for name, stub in _stub_classes().items():
+        if name in RETURNED_ONLY:
+            continue
+
         members = {member for member in dir(getattr(native, name)) if not member.startswith("_")}
 
         assert _declared_names(stub.body) == members, name
@@ -73,7 +80,7 @@ def test_the_stubs_give_each_constructor_its_parameters_in_order() -> None:
     for name, stub in _stub_classes().items():
         constructor = _constructor(stub)
 
-        if constructor is None:
+        if constructor is None or name in RETURNED_ONLY:
             continue
 
         stubbed = [argument.arg for argument in constructor.args.args[1:]]
