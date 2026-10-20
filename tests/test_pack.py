@@ -90,7 +90,9 @@ def quad_grid(
 # The error and the counters are read from the result. The layout
 # is read from the last improvement that the search published.
 class Packed:
-    def __init__(self, result: native.PackResult, improvement: native.PackImprovement | None) -> None:
+    # The module does not export `PackImprovement`, so its annotation is a string. Python before 3.14
+    # evaluates an annotation when the function is defined, and the attribute lookup would fail.
+    def __init__(self, result: native.PackResult, improvement: "native.PackImprovement | None") -> None:
         self.result = result
         self.improvement = improvement
         self.error = result.error
