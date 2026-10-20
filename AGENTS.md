@@ -1,0 +1,119 @@
+# UVen
+
+GPU UV packing and hardware ray-traced texture baking for Blender. UVen has three tools, each in the sidebar's UVen tab of its editor:
+
+- **UV Packer** (UV Editor): packs UV islands, solves the smallest texture size for a texel density, and stacks islands that share a footprint.
+- **Map Baker** (3D Viewport): bakes maps from high-polys onto low-polys, such as normal, height, ambient occlusion and ID maps, by tracing rays against the high-polys on the GPU.
+- **Texture Baker** (Shader Editor): bakes a material's channels with Cycles, then packs those and the baked maps into output textures, one source per channel.
+
+The packing and baking happen in a Rust native module that drives the GPU through Vulkan. Python reads from Blender, passes flat arrays to the module, and writes the results back.
+
+The shared conventions in `tooling/agents/conventions.md` apply here too. Read them before changing anything:
+
+@tooling/agents/conventions.md
+
+
+## Layout
+
+```
+ext_uven/
+├── __init__.py               METADATA and HOST, then the common.bootstrap call
+├── blender_manifest.toml
+├── ext.toml                  banner, year, crate, platforms, shader compile, slangc version, the files the zip includes
+├── modules/
+│   ├── native/               the Rust crate, the typed stubs for its module, and the loader for its binary
+│   ├── config/               the panels' tab, layout values and resolution presets, and the paint maps' resolution
+│   ├── preferences/          UvenPreferences, with its General and About tabs
+│   ├── properties/           scene.uven (pack settings, bake set, shader bake settings) and its typed accessors
+│   ├── lib/                  marshalling, bake groups and maps, BVH cache, ID masks, output textures, paint maps, polls
+│   ├── core/                 the operator base and the Set Resolution operators each editor shares
+│   ├── pack/                 Pack Islands, Solve Texture Size, stacking, Set Target Density and Reset Pack Settings
+│   ├── bake/                 the map bake, the shader bake, bake sets, output textures, paint maps and ID masks
+│   └── ui/                   the three panels, the Shader Editor's Add menu entry, the cage and stack overlays
+├── scripts/                  development only: compile_shaders.py (the pre_build) and blue_noise.py
+├── tests/                    pytest, including the Blender tests
+├── common/                   ← ext_common (submodule)
+└── tooling/                  ← ext_tooling (submodule, never shipped)
+```
+
+The crate, in `modules/native/`:
+
+```
+modules/native/
+├── __init__.py               NATIVE_AVAILABLE, native_path() and the stubs
+├── src/
+│   ├── lib.rs                the Python module: its functions, classes and constants
+│   ├── pack/                 islands, sort orders, the GPU search, the size solver, stacking and density
+│   ├── bake/                 the bake job: inputs, maps, the cage, the acceleration structures, dilation, composition
+│   ├── gpu/                  the device survey, allocation, the embedded SPIR-V, and each pipeline in vulkan/
+│   ├── raster/, geom/        texel coverage, triangles, tangents and averaged normals
+│   ├── math/, image/         vectors and transforms, encoding and dithering
+│   └── shaders/              each shader's Slang source and committed SPIR-V; shared/ holds the modules they import
+├── tests/                    integration tests that need a GPU
+└── examples/pack_bench.rs    replays a pack dump outside Blender
+```
+
+The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of 0.
+
+
+## Rules for This Repository
+
+- **Generic code goes in `common`.** Mesh arrays, images, profiling, polls and the modal progress bar live there. `lib` keeps only what belongs to UVen's own features.
+- **Scene settings are read through their accessors:** `get_pack_settings`, `get_bake_set` and `get_shader_bake_settings` in `properties/accessors.py`.
+- **The stubs follow the Rust API.** `modules/native/__init__.py` declares every function, class and constant the module exports. `tests/test_native_module.py` checks that the stubs and the binary agree on each export, each class member and each constructor's parameters.
+- **Python tables of native values** map an enum item to the number Rust expects, such as `ROTATION_MODE_VALUES`. They hold the numbers as literals. If a Rust constant changes, change the table too: `test_every_value_table_matches_the_native_constants` checks each table against the binary.
+- **The SPIR-V is committed.** The binary embeds the `.spv` file beside each shader (`gpu/shaders.rs`), so a build needs no shader compiler.
+  - After changing a `.slang` file, run `python scripts/compile_shaders.py`, or `python tooling/build_native.py`, which runs it first. Commit each changed `.spv` with its source.
+  - It compiles only with the `slangc` version that `ext.toml` pins, because another version can compile different SPIR-V from the same source. With any other version, or none, it leaves the committed SPIR-V as it is.
+  - Each top-level `.slang` file is one shader, compiled with `-entry main`. The modules in `shared/` are only imported.
+  - Naming a constant, renaming a local or importing a shared module leaves the SPIR-V byte-identical. If a change meant only as a refactor changes the bytes, find out why before committing it.
+- **Rust and Slang agree through tests.** Values both sides use, such as the workgroup size, the sentinels and the structs passed to the GPU, are declared once in Rust and once in `shaders/shared/`. The tests in `gpu/reflect.rs` read the committed SPIR-V and the Slang sources, and check each pipeline's workgroup size, push constant size and bindings, and each shared constant, against Rust. A new pipeline or shared value gets the same check.
+- **Every operator idname, menu, panel and property name is permanent.** See Compatibility in the conventions. UVen also stores these names in users' files, so they are permanent too:
+  - `scene.uven` and every property under it;
+  - the `uven_stack` mesh attribute, which holds each island's stack group;
+  - the `uven_uv_state` custom property on paint maps, and `uven_id_legend` on baked ID maps;
+  - the "UVen ID Mask" node group. It is an exception to the conventions' `<Prefix>.<Name>` pattern, because users see it in the Shader Editor.
+
+
+## Testing
+
+- **pytest without Blender** loads the native module with `tooling.lib.native.load_binary`, so build it first with `build_native.py`. These tests cover the packer, every map the baker writes, output texture composition, the stubs, `lib/bake_groups.py` and the SPIR-V check.
+- **The Blender tests** (`tests/test_blender_*.py`) zip the working tree as `package.py` would, install it into a throwaway profile on each of `BLENDER_MIN` and `BLENDER_LATEST`, and run each test's script in a background Blender, with the helpers in `blender_scenes.py`. They run every operator, including the modal ones, and also cover the properties, the handlers, the overlays' data and every panel. They skip if neither variable is set.
+- **Snapshots.** `tests/snapshots/registration.json` holds everything UVen registers, and `polls.json` every operator's poll message in each tested state. If a change is intended, rewrite them with `UVEN_UPDATE_SNAPSHOT=1` and check the diff.
+- **GPU tests.** CI runners have no GPU, so the pytest and Rust tests that need one are skipped there, with the reason printed. Run them on a machine with a card that can bake before handing back a change to the GPU code.
+- **The SPIR-V check** (`tests/test_shaders.py`) compiles every shader and compares it with the committed file. It skips if `slangc` is missing or a different version, and fails instead if `CI` is set, since CI installs the pinned version.
+- **Rust** runs through `check.py`'s `rust` check. Setting `UVEN_VULKAN_VALIDATION` to any value turns on the Vulkan validation layer, which slows every command, so timings taken under it mean nothing.
+- **Checked by hand** in a running Blender: the cage shell and stack overlays, painting the cage and skew maps, and the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures.
+
+
+## How the Modules Fit Together
+
+### Jobs
+
+- **Pack Islands, Solve Texture Size and Bake Maps** each start a native job (`PackJob`, `SolveJob`, `BakeJob`) that runs on a Rust worker thread. The operator reads the meshes into flat arrays (`lib.mesh_data`), builds the native settings from `scene.uven`, and starts the job.
+- **Modal.** `invoke` makes the operator modal. `common.operators.ModalProgress` runs a timer, each timer event reads the job's progress, and `take_result` ends it. Esc stops a pack and keeps the best layout found so far, and cancels a solve or a bake.
+- **`execute`** runs the same job synchronously, for scripts and the redo panel. `take_result` releases the GIL while it waits.
+- **Errors.** Operators subclass `core.UvenOperatorBase`, which reports an exception through `common.errors.report_error`. A bake's expected failures, such as a cage that misses its high-poly, come back as codes in the result, and Python has a message for each.
+- **Polls** check that the native module is loaded and, for an operator that uses the GPU, that the card supports what it needs. `lib.polling` has the bundles. The message for a GPU check is the module's own reason, from `gpu_problem()` or `gpu_compute_problem()`.
+
+### Packing
+
+- **Input.** Each mesh is read in Object Mode, because bmesh has no `foreach_get`. Pinned or selected islands can be locked in place. Islands that share a `uven_stack` group are packed as one: each member is placed on the group's representative island, or a whole tile away from it if Tile Offset is set.
+- **The search** tries many candidate layouts a round on the GPU, varying the islands' sort order, small perturbations of it, and where each shelf's bands start. The largest islands, which cover most of the area, are placed by a scan over a grid (`pack_scan.slang`), and the rest are filled in on shelves (`pack_shelf.slang`). Each improvement is passed to the operator, which writes the UVs at the next timer event.
+- **Solve Texture Size** tries square, 2:1 and 4:1 image sizes at the target texel density, with short trials of the same search, and lists the sizes that work. Use Size sets the packer's resolution to one of them.
+- **Pack dumps.** If `UVEN_PACK_DUMP` is set to a path, each pack writes its input there, and `examples/pack_bench.rs` replays it outside Blender.
+
+### Baking Maps
+
+- **The bake set** (`scene.uven.bake_set`) is built by Create Bake Set from the selected meshes, which are grouped by their low and high name suffixes (`lib.bake_groups`). Each group is one or more low-polys and their high-polys.
+- **Acceleration structures.** Each group traces against a top-level structure over one bottom-level structure per high-poly. The bottom-level structures stay in a session cache keyed by mesh contents, so a bake of an unchanged scene does not build them again. `lib.bake_cache` clears the cache on a file load, and when an object's geometry, transform or shading changes, only to free memory.
+- **The passes,** tile by tile: the low-poly's UV triangles are rasterised, and a ray per sample is projected from the cage onto the high-polys. The occlusion, thickness and bevel passes run if the chosen maps need them, and each map's resolve shader turns the results into texels. Dilation, curvature and encoding run on the CPU.
+- **The cage and skew maps** are images painted on the low-poly (Paint Cage, Paint Skew). The bake samples them for each texel's cage offset and skew correction. Each map is stamped with the UV layout it was painted on, so a bake after a repack warns that the paint no longer matches.
+- **Output.** Rust writes each map to a PNG in the bake set's output folder, and Python loads the files back. No image buffer crosses back to Python. `lib.bake_maps.MAPS` lists every map with its native constant.
+
+### Baking Textures
+
+- **Output textures** (`scene.uven.shader_bake.outputs`) each have four channels. A channel's source is a constant, a material socket, a map from the bake set's last bake, any image, or nothing.
+- **Sockets** are baked with Cycles one at a time: `lib.shader_bake` links the socket's input to an Emission shader in a copy of each material, bakes, reads the image back, and restores the materials and the scene's settings however the bake ends. A socket that is unlinked and holds the same value in every material is not baked.
+- **Composition.** `native.OutputBake` takes every source, composes each output's channels, dilates the result once and writes it.
+- **ID masks.** A baked ID map stores its legend on the image. In the Shader Editor, **Add › UVen › ID Mask** adds a black and white mask for the chosen IDs, using the legend and the "UVen ID Mask" node group.
