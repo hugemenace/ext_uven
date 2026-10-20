@@ -8,8 +8,8 @@ name = "_native"
 # `rlib` is built beside `cdylib` so that `cargo test` can link its test harness against the crate.
 crate-type = ["cdylib", "rlib"]
 
-# If `extension-module` is on, the test harness cannot link against Python. So the module is built with the
-# default features, and the tests run with `cargo test --no-default-features`.
+# If `extension-module` is on, the test harness cannot link against Python. So the module is
+# built with the default features, and the tests run with `cargo test --no-default-features`.
 [features]
 default = ["extension-module"]
 extension-module = ["pyo3/extension-module"]
@@ -31,8 +31,8 @@ version = "0.17"
 [dependencies.ash]
 version = "0.38"
 
-# The default features include the Direct3D and Metal backends, which the crate does not use. `std` is also a
-# default feature, and the allocator does not compile without it, so `std` is enabled again.
+# The default features include the Direct3D and Metal backends, which the crate does not use. `std` is
+# also a default feature, and the allocator does not compile without it, so `std` is enabled again.
 [dependencies.gpu-allocator]
 version = "0.28"
 default-features = false

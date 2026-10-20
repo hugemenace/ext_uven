@@ -1,0 +1,6 @@
+# Every machine and every CI run builds with this Rust release, so a new
+# clippy lint or rustfmt rule only applies when the pin is moved here.
+[toolchain]
+channel = "1.99.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
