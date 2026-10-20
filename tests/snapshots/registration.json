@@ -56,6 +56,16 @@
       "bl_space_type": "IMAGE_EDITOR",
       "properties": {}
     },
+    "NODE_OT_uven_add_id_mask": {
+      "bl_description": "Add a black and white mask for the chosen IDs of the active ID map",
+      "bl_idname": "node.uven_add_id_mask",
+      "bl_label": "ID Mask",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
     "OBJECT_OT_uven_bake": {
       "bl_description": "Bake the selected maps from each group's high-poly onto its low-poly",
       "bl_idname": "object.uven_bake",
@@ -115,6 +125,11 @@
         "REGISTER",
         "UNDO"
       ],
+      "properties": {}
+    },
+    "UVEN_MT_shader": {
+      "bl_idname": "UVEN_MT_shader",
+      "bl_label": "UVen",
       "properties": {}
     },
     "UV_OT_uven_clear_solve": {
@@ -307,6 +322,9 @@
       "modules.ui.stack_overlay._load_handler"
     ]
   },
+  "node_add_menu": [
+    "modules.ui.shader_node_menu._draw_add_menu"
+  ],
   "preferences": {
     "debug_timings": {
       "default": false,

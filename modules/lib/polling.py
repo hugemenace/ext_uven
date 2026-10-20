@@ -12,6 +12,7 @@
 from bpy.types import Context
 
 from .. import native
+from . import id_masks
 from ..native import NATIVE_AVAILABLE
 from ..properties.accessors import get_bake_set, get_pack_settings
 from ...common.polling import ANY_SELECTED_MESH, EDIT_MESHES, IN_OBJECT_MODE, Check
@@ -67,6 +68,16 @@ def ctx_has_active_low_poly(context: Context) -> bool:
     return get_bake_set(context.scene).active_low() is not None
 
 
+def ctx_has_active_image_node(context: Context) -> bool:
+    return id_masks.active_image_node(context) is not None
+
+
+def ctx_active_image_has_id_colours(context: Context) -> bool:
+    node = id_masks.active_image_node(context)
+
+    return node is not None and bool(id_masks.read(node.image))
+
+
 # UVen has no Python fallback for its native module, so every bundle that does any work starts with this one.
 NATIVE: tuple[Check, ...] = ((ctx_native_is_loaded, "UVen's native module is not loaded. Restart Blender"),)
 
@@ -96,3 +107,9 @@ CLEAR_BAKE_SET: tuple[Check, ...] = (*NATIVE, (ctx_has_bake_groups, "The bake se
 BAKE: tuple[Check, ...] = (*GPU_BAKE, *IN_OBJECT_MODE, (ctx_has_bake_groups, "Create a bake set first"))
 
 PAINT_MAP: tuple[Check, ...] = (*NATIVE, (ctx_has_active_low_poly, "Select a bake group with a low-poly"))
+
+ADD_ID_MASK: tuple[Check, ...] = (
+    *NATIVE,
+    (ctx_has_active_image_node, "Select an Image Texture node with a baked ID map"),
+    (ctx_active_image_has_id_colours, "This image has no ID colors. Bake the ID map again"),
+)

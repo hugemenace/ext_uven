@@ -9,14 +9,21 @@
 # ~~~
 
 
-from typing import Any, Optional
-from bpy.types import Image, Object
+import bpy
+
 from collections.abc import Iterable
+from typing import Any, Optional, cast
+from bpy.types import Image, Object, Context, ShaderNodeTree, SpaceNodeEditor, ShaderNodeTexImage
 
 from .. import native
 
 
 LEGEND_PROPERTY = "uven_id_legend"
+
+GROUP_NAME = "UVen ID Mask"
+
+# Wide enough for 8-bit quantisation, and much narrower than the difference between two generated hues.
+DEFAULT_TOLERANCE = 0.01
 
 Colour = tuple[float, float, float]
 
@@ -52,6 +59,83 @@ def read(image: Optional[Image]) -> Legend:
     entries = image.get(LEGEND_PROPERTY) or []
 
     return [(str(entry["name"]), _colour(entry["color"])) for entry in entries]
+
+
+def active_image_node(context: Context) -> Optional[ShaderNodeTexImage]:
+    space = context.space_data
+
+    if space is None or space.type != "NODE_EDITOR":
+        return None
+
+    space = cast(SpaceNodeEditor, space)
+
+    if space.tree_type != "ShaderNodeTree" or space.edit_tree is None:
+        return None
+
+    node = space.edit_tree.nodes.active
+
+    if node is None or node.type != "TEX_IMAGE":
+        return None
+
+    return cast(ShaderNodeTexImage, node)
+
+
+# The group is reused by name, so the user's edits inside the group are kept when another mask is added.
+def node_group() -> ShaderNodeTree:
+    existing = bpy.data.node_groups.get(GROUP_NAME)
+
+    if existing is not None and existing.bl_idname == "ShaderNodeTree":
+        return cast(ShaderNodeTree, existing)
+
+    group = cast(ShaderNodeTree, bpy.data.node_groups.new(GROUP_NAME, "ShaderNodeTree"))
+    interface = cast(Any, group.interface)
+
+    interface.new_socket("ID", in_out="INPUT", socket_type="NodeSocketColor")
+    interface.new_socket("Target", in_out="INPUT", socket_type="NodeSocketColor")
+
+    tolerance = interface.new_socket("Tolerance", in_out="INPUT", socket_type="NodeSocketFloat")
+    tolerance.default_value = DEFAULT_TOLERANCE
+    tolerance.min_value = 0.0
+    tolerance.max_value = 1.0
+
+    # The previous mask's output, so masks chain together without a Math node between each pair.
+    mask = interface.new_socket("Mask", in_out="INPUT", socket_type="NodeSocketFloat")
+    mask.default_value = 0.0
+    mask.min_value = 0.0
+    mask.max_value = 1.0
+
+    interface.new_socket("Mask", in_out="OUTPUT", socket_type="NodeSocketFloat")
+
+    nodes = group.nodes
+    links = group.links
+
+    inputs = nodes.new("NodeGroupInput")
+    inputs.location = (-400.0, 0.0)
+
+    distance = cast(Any, nodes.new("ShaderNodeVectorMath"))
+    distance.operation = "DISTANCE"
+    distance.location = (-200.0, 100.0)
+
+    within = cast(Any, nodes.new("ShaderNodeMath"))
+    within.operation = "LESS_THAN"
+    within.location = (0.0, 100.0)
+
+    combined = cast(Any, nodes.new("ShaderNodeMath"))
+    combined.operation = "MAXIMUM"
+    combined.location = (200.0, 0.0)
+
+    outputs = nodes.new("NodeGroupOutput")
+    outputs.location = (400.0, 0.0)
+
+    links.new(inputs.outputs["ID"], distance.inputs[0])
+    links.new(inputs.outputs["Target"], distance.inputs[1])
+    links.new(distance.outputs["Value"], within.inputs[0])
+    links.new(inputs.outputs["Tolerance"], within.inputs[1])
+    links.new(within.outputs[0], combined.inputs[0])
+    links.new(inputs.outputs["Mask"], combined.inputs[1])
+    links.new(combined.outputs[0], outputs.inputs["Mask"])
+
+    return group
 
 
 def _colour(values: Iterable[float]) -> Colour:

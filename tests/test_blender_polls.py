@@ -27,6 +27,7 @@ SCRIPT = """
 import sys
 import bpy
 import contextlib
+from types import SimpleNamespace
 
 states = {}
 disagreements = []
@@ -95,6 +96,20 @@ native.gpu_compute_problem = lambda: "No GPU can pack"
 capture("no GPU")
 capture_in_edit_mode("no GPU, edit mode", [grid])
 native.gpu_problem, native.gpu_compute_problem = gpu_problem, gpu_compute_problem
+
+material = bpy.data.materials.new("Panel")
+material.use_nodes = True
+tree = material.node_tree
+image_node = tree.nodes.new("ShaderNodeTexImage")
+image_node.image = bpy.data.images.new("bake_id.png", 4, 4)
+tree.nodes.active = image_node
+class NodeContext:
+    space_data = SimpleNamespace(type="NODE_EDITOR", tree_type="ShaderNodeTree", edit_tree=tree)
+    def __getattr__(self, name):
+        return getattr(bpy.context, name)
+capture("node editor, no ID colours", NodeContext())
+scenes.addon("modules.lib.id_masks").store(image_node.image, [("Red", (1.0, 0.0, 0.0))])
+capture("node editor, ID colours", NodeContext())
 
 scenes.record("states", states)
 scenes.record("disagreements", disagreements)

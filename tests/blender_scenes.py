@@ -300,6 +300,9 @@ def registration_snapshot() -> dict[str, Any]:
         )
         for kind in ("depsgraph_update_post", "load_post")
     }
+    menu: Any = bpy.types.NODE_MT_add
+    ours = [draw for draw in menu._dyn_ui_initialize() if draw.__module__.startswith(module)]
+    appended = [_qualified_name(module, draw) for draw in ours]
     preferences = CONTEXT.preferences.addons[module].preferences
 
     return {
@@ -307,6 +310,7 @@ def registration_snapshot() -> dict[str, Any]:
         "scene": _struct_properties(CONTEXT.scene.uven.bl_rna, set()),
         "preferences": _struct_properties(preferences.bl_rna, set()),
         "handlers": handlers,
+        "node_add_menu": appended,
     }
 
 
@@ -394,6 +398,10 @@ EDITORS: dict[str, dict[str, Any]] = {
         "space": {"type": "IMAGE_EDITOR", "image": None},
     },
     "VIEW_3D": {"area": {"type": "VIEW_3D", "ui_type": "VIEW_3D"}, "space": {"type": "VIEW_3D"}},
+    "NODE_EDITOR": {
+        "area": {"type": "NODE_EDITOR", "ui_type": "ShaderNodeTree"},
+        "space": {"type": "NODE_EDITOR", "tree_type": "ShaderNodeTree", "edit_tree": None},
+    },
 }
 
 
@@ -549,8 +557,8 @@ def plain_instance(cls: type) -> Any:
     return plain_class(cls)()
 
 
-# Draws every UVen panel and the preferences into recorders.
-# Returns, for each one, whether it drew, and the problems found.
+# Draws every UVen panel and menu, the entries UVen adds to Blender's menus, and the
+# preferences into recorders. Returns, for each one, whether it drew, and the problems found.
 def draw_everything() -> dict[str, Any]:
     module = os.environ["UVEN_TEST_MODULE"]
     problems: list[str] = []
@@ -562,10 +570,12 @@ def draw_everything() -> dict[str, Any]:
         if not isinstance(cls, type) or not getattr(cls, "__module__", "").startswith(module):
             continue
 
-        if not issubclass(cls, bpy.types.Panel):
+        if issubclass(cls, bpy.types.Panel):
+            context = ContextProxy(cls.bl_space_type)
+        elif issubclass(cls, bpy.types.Menu):
+            context = ContextProxy("NODE_EDITOR")
+        else:
             continue
-
-        context = ContextProxy(cls.bl_space_type)
 
         poll = getattr(cls, "poll", None)
 
@@ -578,6 +588,21 @@ def draw_everything() -> dict[str, Any]:
 
         try:
             drawer.draw(context)
+            drawn[name] = "drawn"
+        except Exception as error:
+            drawn[name] = f"{type(error).__name__}: {error}"
+
+    menu: Any = bpy.types.NODE_MT_add
+
+    for draw in menu._dyn_ui_initialize():
+        if not draw.__module__.startswith(module):
+            continue
+
+        name = f"NODE_MT_add {draw.__name__}"
+        drawer = _Namespace({"layout": LayoutRecorder(CONTEXT, problems, name)})
+
+        try:
+            draw(drawer, ContextProxy("NODE_EDITOR"))
             drawn[name] = "drawn"
         except Exception as error:
             drawn[name] = f"{type(error).__name__}: {error}"

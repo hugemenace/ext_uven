@@ -106,3 +106,76 @@ scenes.record("no image", paint_maps.uv_state_differs(None, uvs))
     results = run(blender, script, tmp_path).results
 
     assert results == {"unstamped": False, "same": False, "moved": True, "no image": False}
+
+
+def test_the_id_mask_group_has_the_sockets_users_connect(blender: Session, tmp_path: Path) -> None:
+    script = """
+import bpy
+id_masks = scenes.addon("modules.lib.id_masks")
+group = id_masks.node_group()
+sockets = {side: [[item.name, item.socket_type] for item in group.interface.items_tree if item.in_out == side]
+           for side in ("INPUT", "OUTPUT")}
+scenes.record("name", group.name)
+scenes.record("sockets", sockets)
+scenes.record("reused", id_masks.node_group() == group)
+scenes.record("groups", len([tree for tree in bpy.data.node_groups if tree.name.startswith("UVen ID Mask")]))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["name"] == "UVen ID Mask"
+    assert results["sockets"] == {
+        "INPUT": [
+            ["ID", "NodeSocketColor"],
+            ["Target", "NodeSocketColor"],
+            ["Tolerance", "NodeSocketFloat"],
+            ["Mask", "NodeSocketFloat"],
+        ],
+        "OUTPUT": [["Mask", "NodeSocketFloat"]],
+    }
+    assert results["reused"] is True
+    assert results["groups"] == 1
+
+
+# Background Blender has no Node Editor, so the operator's `execute` is called
+# with a replacement for the editor that holds a real shader node tree.
+def test_add_id_mask_chains_one_group_per_chosen_id(blender: Session, tmp_path: Path) -> None:
+    script = """
+import bpy
+from types import SimpleNamespace
+material = bpy.data.materials.new("Panel")
+material.use_nodes = True
+tree = material.node_tree
+image_node = tree.nodes.new("ShaderNodeTexImage")
+image_node.image = bpy.data.images.new("bake_id.png", 4, 4)
+tree.nodes.active = image_node
+reports = []
+targets = [SimpleNamespace(name=name, color=colour, selected=chosen)
+           for name, colour, chosen in (("Red", (1.0, 0.0, 0.0), True), ("Blue", (0.0, 0.0, 1.0), False),
+                                        ("Green", (0.0, 1.0, 0.0), True))]
+stand_in = SimpleNamespace(targets=targets, report=lambda kinds, text: reports.append([sorted(kinds), text]))
+editor = SimpleNamespace(type="NODE_EDITOR", tree_type="ShaderNodeTree", edit_tree=tree)
+context = SimpleNamespace(space_data=editor)
+cls = scenes.addon("modules.bake.add_id_mask").NODE_OT_uven_add_id_mask
+scenes.record("result", sorted(cls.execute(stand_in, context)))
+masks = [node for node in tree.nodes if node.type == "GROUP"]
+scenes.record("labels", [node.label for node in masks])
+scenes.record("targets", [list(node.inputs["Target"].default_value) for node in masks])
+scenes.record("chained", masks[1].inputs["Mask"].links[0].from_node == masks[0])
+scenes.record("active", tree.nodes.active == masks[-1])
+scenes.record("reports", reports)
+stand_in.targets = []
+scenes.record("none", sorted(cls.execute(stand_in, context)))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["result"] == ["FINISHED"]
+    assert results["labels"] == ["Red", "Green"]
+    assert results["targets"] == [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]]
+    assert results["chained"] is True
+    assert results["active"] is True
+    assert results["reports"][0] == [
+        ["WARNING"],
+        "Set the image's Interpolation to Closest to avoid gaps at mask edges",
+    ]
+    assert results["none"] == ["CANCELLED"]
+    assert results["reports"][1] == [["ERROR"], "No IDs selected"]

@@ -1,5 +1,6 @@
 {
   "bake set": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": null,
     "object.uven_clear_bake_set": null,
     "object.uven_create_bake_set": null,
@@ -18,6 +19,7 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "bake set, edit mode": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Only available in object mode",
     "object.uven_clear_bake_set": null,
     "object.uven_create_bake_set": "Only available in object mode",
@@ -36,6 +38,7 @@
     "uv.uven_unstack_islands": null
   },
   "edit mode": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Only available in object mode",
     "object.uven_clear_bake_set": "The bake set is already empty",
     "object.uven_create_bake_set": "Only available in object mode",
@@ -54,6 +57,7 @@
     "uv.uven_unstack_islands": null
   },
   "edit mode, set density": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Only available in object mode",
     "object.uven_clear_bake_set": "The bake set is already empty",
     "object.uven_create_bake_set": "Only available in object mode",
@@ -72,6 +76,7 @@
     "uv.uven_unstack_islands": null
   },
   "edit mode, zero density": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Only available in object mode",
     "object.uven_clear_bake_set": "The bake set is already empty",
     "object.uven_create_bake_set": "Only available in object mode",
@@ -90,6 +95,7 @@
     "uv.uven_unstack_islands": null
   },
   "mesh selected": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Create a bake set first",
     "object.uven_clear_bake_set": "The bake set is already empty",
     "object.uven_create_bake_set": null,
@@ -108,6 +114,7 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "no GPU": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "No GPU can bake",
     "object.uven_clear_bake_set": null,
     "object.uven_create_bake_set": null,
@@ -126,6 +133,7 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "no GPU, edit mode": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "No GPU can bake",
     "object.uven_clear_bake_set": null,
     "object.uven_create_bake_set": "Only available in object mode",
@@ -144,6 +152,7 @@
     "uv.uven_unstack_islands": null
   },
   "no native module": {
+    "node.uven_add_id_mask": "UVen's native module is not loaded. Restart Blender",
     "object.uven_bake": "UVen's native module is not loaded. Restart Blender",
     "object.uven_clear_bake_set": "UVen's native module is not loaded. Restart Blender",
     "object.uven_create_bake_set": "UVen's native module is not loaded. Restart Blender",
@@ -161,7 +170,46 @@
     "uv.uven_swap_resolution": "UVen's native module is not loaded. Restart Blender",
     "uv.uven_unstack_islands": "UVen's native module is not loaded. Restart Blender"
   },
+  "node editor, ID colours": {
+    "node.uven_add_id_mask": null,
+    "object.uven_bake": null,
+    "object.uven_clear_bake_set": null,
+    "object.uven_create_bake_set": null,
+    "object.uven_paint_cage": null,
+    "object.uven_paint_skew": null,
+    "object.uven_set_resolution": null,
+    "uv.uven_clear_solve": null,
+    "uv.uven_load_texture_size": null,
+    "uv.uven_pack_islands": "Only available in edit mode",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_solve_texture_size": "Only available in edit mode",
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  },
+  "node editor, no ID colours": {
+    "node.uven_add_id_mask": "This image has no ID colors. Bake the ID map again",
+    "object.uven_bake": null,
+    "object.uven_clear_bake_set": null,
+    "object.uven_create_bake_set": null,
+    "object.uven_paint_cage": null,
+    "object.uven_paint_skew": null,
+    "object.uven_set_resolution": null,
+    "uv.uven_clear_solve": null,
+    "uv.uven_load_texture_size": null,
+    "uv.uven_pack_islands": "Only available in edit mode",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_solve_texture_size": "Only available in edit mode",
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  },
   "nothing selected": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Create a bake set first",
     "object.uven_clear_bake_set": "The bake set is already empty",
     "object.uven_create_bake_set": "Select at least one mesh",
@@ -180,6 +228,7 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "oblong resolution": {
+    "node.uven_add_id_mask": "Select an Image Texture node with a baked ID map",
     "object.uven_bake": "Create a bake set first",
     "object.uven_clear_bake_set": "The bake set is already empty",
     "object.uven_create_bake_set": null,
