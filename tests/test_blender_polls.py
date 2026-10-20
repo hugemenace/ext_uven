@@ -55,6 +55,7 @@ def patched(attribute, value):
         for loaded, original in zip(modules, originals):
             setattr(loaded, attribute, original)
 
+scenes.fake_gpu()
 scenes.clear_scene()
 capture("nothing selected")
 
@@ -101,13 +102,10 @@ for output in shader.outputs:
 with patched("NATIVE_AVAILABLE", False):
     capture("no native module")
 
-native = scenes.addon("modules.native")
-gpu_problem, gpu_compute_problem = native.gpu_problem, native.gpu_compute_problem
-native.gpu_problem = lambda: "No GPU can bake"
-native.gpu_compute_problem = lambda: "No GPU can pack"
+scenes.fake_gpu("No GPU can bake", "No GPU can pack")
 capture("no GPU")
 capture_in_edit_mode("no GPU, edit mode", [grid])
-native.gpu_problem, native.gpu_compute_problem = gpu_problem, gpu_compute_problem
+scenes.fake_gpu()
 
 material = bpy.data.materials.new("Panel")
 material.use_nodes = True

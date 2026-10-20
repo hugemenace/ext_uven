@@ -137,6 +137,7 @@ scenes.record("empty", scenes.polls("object.uven_clear_bake_set"))
 
 def test_bake_needs_object_mode_and_a_bake_set(blender: Session, tmp_path: Path) -> None:
     script = bake_scene(tmp_path) + """
+scenes.fake_gpu()
 scenes.record("no set", scenes.polls("object.uven_bake"))
 scenes.call("object.uven_create_bake_set")
 scenes.record("object", scenes.polls("object.uven_bake"))

@@ -31,6 +31,7 @@ settings.stall_seconds = 1.0
 
 def test_the_pack_operators_need_edit_mode(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
+scenes.fake_gpu()
 for idname in ("uv.uven_pack_islands", "uv.uven_stack_islands", "uv.uven_unstack_islands"):
     scenes.make_active([grid])
     scenes.record(f"object {idname}", scenes.polls(idname))
@@ -47,6 +48,7 @@ for idname in ("uv.uven_pack_islands", "uv.uven_stack_islands", "uv.uven_unstack
 # density mode, the islands scale with the sheet, so every size gives the same fill.
 def test_solve_texture_size_needs_a_fixed_target_density(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
+scenes.fake_gpu()
 scenes.make_active([grid])
 scenes.record("object", scenes.polls("uv.uven_solve_texture_size"))
 for mode in ("KEEP", "SET"):

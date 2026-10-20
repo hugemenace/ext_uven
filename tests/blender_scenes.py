@@ -81,6 +81,14 @@ def polls(idname: str) -> bool:
     return bool(operator(idname).poll())
 
 
+# CI runners have no GPU, so a test of a poll's other checks gives the GPU checks fixed answers. The polls read
+# `gpu_problem` and `gpu_compute_problem` from the native module on every call, so replacing them there is enough.
+def fake_gpu(bake_problem: str | None = None, pack_problem: str | None = None) -> None:
+    native: Any = addon("modules.native")
+    native.gpu_problem = lambda: bake_problem
+    native.gpu_compute_problem = lambda: pack_problem
+
+
 def operator_classes() -> dict[str, type]:
     module = os.environ["UVEN_TEST_MODULE"]
     classes = (getattr(bpy.types, name) for name in dir(bpy.types))
