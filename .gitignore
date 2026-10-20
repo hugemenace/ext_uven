@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+dist/
+target/
+
+*.blend1
+*.pyd
+*.so
+*.whl
+
+DEBUG
+CLAUDE.local.md
+
+.vscode/*
+!.vscode/settings.json

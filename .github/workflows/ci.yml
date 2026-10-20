@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Prerelease version, X.Y.Z
+        required: true
+      rev:
+        description: Prerelease number
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  ci:
+    uses: hugemenace/ext_tooling/.github/workflows/ci.yml@v1
+    with:
+      version: ${{ inputs.version }}
+      rev: ${{ inputs.rev }}
+    secrets: inherit

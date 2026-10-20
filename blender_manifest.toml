@@ -1,0 +1,21 @@
+schema_version = "1.0.0"
+
+id = "uven"
+version = "1.0.0"
+name = "UVen"
+tagline = "GPU UV packing and hardware ray-traced texture baking"
+maintainer = "Huge Menace <hello@hugemenace.co>"
+type = "add-on"
+
+website = "https://www.hugemenace.co"
+
+blender_version_min = "4.5.0"
+
+license = [
+  "SPDX:GPL-3.0-or-later",
+]
+
+copyright = [
+  "2026 Tristan S. & Ian J.",
+  "2026 Huge Menace",
+]

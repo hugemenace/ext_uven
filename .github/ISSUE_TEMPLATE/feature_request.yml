@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest something new, or a change to something that exists
+labels: ["enhancement"]
+body:
+    - type: textarea
+      id: problem
+      attributes:
+          label: What are you trying to do?
+          description: The task or workflow, and what makes it hard today.
+      validations:
+          required: true
+    - type: textarea
+      id: idea
+      attributes:
+          label: What would help?
+          description: How you imagine it working. Mockups and examples from other tools are welcome.
+      validations:
+          required: true

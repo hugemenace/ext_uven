@@ -1,0 +1,48 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: ["bug"]
+body:
+    - type: textarea
+      id: problem
+      attributes:
+          label: What happened?
+          description: What you did, what you expected, and what happened instead.
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          description: Starting from Blender's default scene if you can. Attach a .blend file if it helps.
+          placeholder: |
+              1.
+              2.
+              3.
+      validations:
+          required: true
+    - type: input
+      id: extension-version
+      attributes:
+          label: Extension version
+          description: Shown under Edit → Preferences → Get Extensions.
+      validations:
+          required: true
+    - type: input
+      id: blender-version
+      attributes:
+          label: Blender version
+          description: Shown under Help → About Blender.
+      validations:
+          required: true
+    - type: input
+      id: system
+      attributes:
+          label: Operating system and graphics card
+      validations:
+          required: true
+    - type: textarea
+      id: errors
+      attributes:
+          label: Errors
+          description: Anything printed in Blender's system console or info log.
+          render: text
