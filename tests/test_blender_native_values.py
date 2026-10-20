@@ -17,6 +17,9 @@ pytestmark = NEEDS_BLENDER
 
 # Each Python table of values that are passed to the native module, and the native constant each value stands for.
 NATIVE_TABLES = {
+    "lib.bake_maps.AXIS_VALUES": {"Z_UP": "AXIS_Z_UP", "Y_UP": "AXIS_Y_UP"},
+    "lib.bake_maps.SPACE_VALUES": {"WORLD": "SPACE_WORLD", "OBJECT": "SPACE_OBJECT"},
+    "lib.bake_maps.ID_SOURCE_VALUES": {"SLOT": "ID_SOURCE_SLOT", "VIEWPORT": "ID_SOURCE_VIEWPORT"},
     "properties.pack_settings.ROTATION_MODE_VALUES": {
         "NONE": "ROTATION_NONE",
         "AXIS_ALIGNED": "ROTATION_AXIS_ALIGNED",
@@ -36,6 +39,12 @@ NATIVE_TABLES = {
         "SET": "DENSITY_TARGET",
         "EQUALIZE": "DENSITY_MEAN",
     },
+    "properties.bake_set.HIT_POLICY_VALUES": {
+        "CLOSEST": "HIT_CLOSEST",
+        "FRONT_FACING": "HIT_FRONT_FACING",
+        "BEST_ALIGNED": "HIT_BEST_ALIGNED",
+        "MATCH_ID": "HIT_MATCH_ID",
+    },
 }
 
 
@@ -53,8 +62,15 @@ for path, expected in tables.items():
     for key, constant in expected.items():
         if table.get(key) != getattr(native, constant):
             mismatches.append([path, key, table.get(key), constant])
+maps = scenes.addon("modules.lib.bake_maps")
+for entry in maps.MAPS:
+    if entry.native_id != getattr(native, "MAP_" + entry.identifier):
+        mismatches.append(["MAPS", entry.identifier, entry.native_id])
 scenes.record("mismatches", mismatches)
+scenes.record("maps", sorted(entry.identifier for entry in maps.MAPS))
+scenes.record("native maps", sorted(name[4:] for name in dir(native) if name.startswith("MAP_")))
 """
     results = run(blender, script, tmp_path).results
 
     assert results["mismatches"] == []
+    assert results["maps"] == results["native maps"]

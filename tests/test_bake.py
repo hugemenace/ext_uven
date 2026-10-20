@@ -1,0 +1,335 @@
+# ██╗   ██╗██╗   ██╗███████╗███╗   ██╗
+# ██║   ██║██║   ██║██╔════╝████╗  ██║
+# ██║   ██║██║   ██║█████╗  ██╔██╗ ██║
+# ██║   ██║╚██╗ ██╔╝██╔══╝  ██║╚██╗██║
+# ╚██████╔╝ ╚████╔╝ ███████╗██║ ╚████║
+#  ╚═════╝   ╚═══╝  ╚══════╝╚═╝  ╚═══╝
+# UVen: GPU UV packing and hardware ray-traced texture baking
+# Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
+# ~~~
+
+
+import math
+import pytest
+import numpy as np
+
+from pathlib import Path
+from tests.native_module import NEEDS_GPU, native
+from tests.bake_scenes import (
+    RGBA, SHEET_SIZE, SIXTEEN_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM, run_bake, interior, low_plane, texel_values, plane, group,
+    encoded_unit, encoded_component,
+)
+
+
+pytestmark = NEEDS_GPU
+
+MAP_NAMES = sorted(name for name in dir(native) if name.startswith("MAP_"))
+
+# A scalar map is written as grey and alpha. A vector or colour map is written as RGBA.
+SCALAR_MAPS = {
+    "MAP_HEIGHT",
+    "MAP_WIREFRAME",
+    "MAP_AMBIENT_OCCLUSION",
+    "MAP_THICKNESS",
+    "MAP_CURVATURE",
+    "MAP_CONVEXITY",
+    "MAP_CONCAVITY",
+}
+GREY_ALPHA = 2
+
+# The high-poly slopes up along one axis by this much per unit, so its normal is (-SLOPE, 0, 1) normalised.
+SLOPE = 0.2
+
+# An open plane has nothing over it, but a ray that leaves at a grazing angle can still hit the plane's edge.
+OPEN_OCCLUSION_MINIMUM = 240
+
+
+def bumpy(x: float, y: float) -> float:
+    return 0.03 * math.sin(x * 6.0) * math.sin(y * 6.0)
+
+
+def sloped_along_x(x: float, y: float) -> float:
+    return SLOPE * x
+
+
+def sloped_along_y(x: float, y: float) -> float:
+    return SLOPE * y
+
+
+def slope_normal() -> tuple[float, float]:
+    length = math.hypot(SLOPE, 1.0)
+
+    return -SLOPE / length, 1.0 / length
+
+
+@pytest.mark.parametrize("name", MAP_NAMES)
+def test_every_map_writes_its_file_at_the_requested_size(tmp_path: Path, name: str) -> None:
+    result, (image,) = run_bake(tmp_path, [getattr(native, name)], [group(plane(12, bumpy))])
+    channels = GREY_ALPHA if name in SCALAR_MAPS else RGBA
+
+    assert result.error is None
+    assert image.shape == (SHEET_SIZE, SHEET_SIZE, channels)
+    assert (result.resolution_x, result.resolution_y) == (SHEET_SIZE, SHEET_SIZE)
+
+
+def test_one_bake_writes_every_map_it_was_asked_for_in_order(tmp_path: Path) -> None:
+    maps = [getattr(native, name) for name in MAP_NAMES]
+    result, images = run_bake(tmp_path, maps, [group(plane(12, bumpy))])
+
+    assert result.error is None
+    assert result.output_paths == [str(tmp_path / f"map_{index}.png") for index in range(len(maps))]
+    assert result.output_path == result.output_paths[0]
+    assert len(images) == len(maps)
+
+
+def test_the_same_bake_writes_the_same_bytes(tmp_path: Path) -> None:
+    maps = [getattr(native, name) for name in MAP_NAMES]
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    run_bake(first, maps, [group(plane(12, bumpy))])
+    run_bake(second, maps, [group(plane(12, bumpy))])
+
+    for index in range(len(maps)):
+        name = f"map_{index}.png"
+
+        assert (first / name).read_bytes() == (second / name).read_bytes(), MAP_NAMES[index]
+
+
+def test_every_texel_of_a_covered_sheet_is_hit(tmp_path: Path) -> None:
+    result, _ = run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(12, bumpy))])
+
+    assert result.valid_texels == SHEET_SIZE * SHEET_SIZE
+    assert result.hits == result.valid_texels
+    assert result.misses == 0
+    assert result.triangles_outside == 0
+
+
+def test_a_flat_high_poly_gives_the_neutral_tangent_normal(tmp_path: Path) -> None:
+    _, (image,) = run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(4))])
+    neutral = [encoded_component(0.0), encoded_component(0.0), encoded_component(1.0), EIGHT_BIT_MAXIMUM]
+
+    assert texel_values(image).tolist() == [neutral]
+
+
+def test_a_sloped_high_poly_is_encoded_with_its_own_normal(tmp_path: Path) -> None:
+    across, up = slope_normal()
+    _, (along_x,) = run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(8, sloped_along_x))])
+    _, (along_y,) = run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(8, sloped_along_y))])
+    level = encoded_component(0.0)
+
+    assert texel_values(interior(along_x)).tolist() == [
+        [encoded_component(across), level, encoded_component(up), EIGHT_BIT_MAXIMUM]
+    ]
+    assert texel_values(interior(along_y)).tolist() == [
+        [level, encoded_component(across), encoded_component(up), EIGHT_BIT_MAXIMUM]
+    ]
+
+
+def test_sixteen_bits_keep_the_normal_at_full_precision(tmp_path: Path) -> None:
+    across, up = slope_normal()
+    _, (image,) = run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(8, sloped_along_x))], bit_depth=16)
+    expected = [
+        encoded_component(across, SIXTEEN_BIT_MAXIMUM),
+        encoded_component(0.0, SIXTEEN_BIT_MAXIMUM),
+        encoded_component(up, SIXTEEN_BIT_MAXIMUM),
+        SIXTEEN_BIT_MAXIMUM,
+    ]
+
+    assert texel_values(interior(image)).tolist() == [expected]
+
+
+@pytest.mark.parametrize(("flip", "channel"), [("flip_x", 0), ("flip_y", 1), ("flip_z", 2)])
+def test_each_flip_inverts_only_its_own_channel(tmp_path: Path, flip: str, channel: int) -> None:
+    high = plane(8, lambda x, y: SLOPE * (x + y))
+    _, (plain,) = run_bake(tmp_path, [native.MAP_NORMAL], [group(high)])
+    _, (flipped,) = run_bake(tmp_path, [native.MAP_NORMAL], [group(high)], **{flip: True})
+    plain_texel = texel_values(interior(plain))[0].astype(int)
+    flipped_texel = texel_values(interior(flipped))[0].astype(int)
+    others = [index for index in range(3) if index != channel]
+
+    assert flipped_texel[channel] == EIGHT_BIT_MAXIMUM - plain_texel[channel]
+    assert flipped_texel[others].tolist() == plain_texel[others].tolist()
+
+
+def test_the_material_id_map_colours_each_slot_with_its_hue(tmp_path: Path) -> None:
+    high = plane(8, materials=lambda column, row: 0 if column < 4 else 1)
+    _, (image,) = run_bake(tmp_path, [native.MAP_MATERIAL_ID], [group(high)])
+    left = texel_values(image[:, : SHEET_SIZE // 2 - 1])
+    right = texel_values(image[:, SHEET_SIZE // 2 + 1 :])
+
+    for texels, slot in ((left, 0), (right, 1)):
+        hue = [encoded_unit(value) for value in native.hue_colour(slot)]
+
+        assert texels.tolist() == [[*hue, EIGHT_BIT_MAXIMUM]]
+
+
+def test_the_viewport_id_source_uses_the_colours_it_was_given(tmp_path: Path) -> None:
+    colours = np.array([0.2, 0.4, 0.6], dtype=np.float32)
+    _, (image,) = run_bake(
+        tmp_path,
+        [native.MAP_MATERIAL_ID],
+        [group(plane(4, materials=lambda column, row: 0))],
+        id_source=native.ID_SOURCE_VIEWPORT,
+        material_colours=colours,
+    )
+
+    assert texel_values(image).tolist() == [[*(encoded_unit(float(value)) for value in colours), EIGHT_BIT_MAXIMUM]]
+
+
+def test_the_object_id_map_colours_a_lone_object_with_the_first_hue(tmp_path: Path) -> None:
+    _, (image,) = run_bake(tmp_path, [native.MAP_OBJECT_ID], [group(plane(4))])
+    hue = [encoded_unit(value) for value in native.hue_colour(0)]
+
+    assert texel_values(image).tolist() == [[*hue, EIGHT_BIT_MAXIMUM]]
+
+
+@pytest.mark.parametrize("corners", [False, True])
+def test_the_transfer_map_copies_the_high_polys_attribute(tmp_path: Path, corners: bool) -> None:
+    colour = (0.25, 0.5, 0.75, 1.0)
+    high = plane(4, attribute=colour, attribute_corners=corners)
+    _, (image,) = run_bake(tmp_path, [native.MAP_TRANSFER], [group(high)])
+
+    assert texel_values(image).tolist() == [[encoded_unit(value) for value in colour]]
+
+
+# An automatic height range is fitted to the largest distance found. A locked range is centred on
+# the low-poly surface, so an offset of half the extent is stored three quarters of the way up.
+def test_the_height_map_reports_and_uses_its_range(tmp_path: Path) -> None:
+    offset = 0.1
+    automatic, (fitted,) = run_bake(tmp_path, [native.MAP_HEIGHT], [group(plane(4, lambda x, y: offset))])
+    locked, (fixed,) = run_bake(
+        tmp_path, [native.MAP_HEIGHT], [group(plane(4, lambda x, y: offset))], height_extent=offset * 2
+    )
+
+    assert automatic.height_extent == pytest.approx(offset)
+    assert texel_values(fitted).tolist() == [[EIGHT_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM]]
+    assert locked.height_extent == pytest.approx(offset * 2)
+    assert texel_values(fixed).tolist() == [[encoded_component(0.5), EIGHT_BIT_MAXIMUM]]
+
+
+def test_an_occluder_over_the_set_darkens_its_ambient_occlusion(tmp_path: Path) -> None:
+    lid = plane(2, lambda x, y: 0.05, uvs=False)
+    _, (open_plane,) = run_bake(tmp_path, [native.MAP_AMBIENT_OCCLUSION], [group(plane(4))])
+    _, (covered,) = run_bake(tmp_path, [native.MAP_AMBIENT_OCCLUSION], [group(plane(4))], occluders=[lid])
+
+    assert interior(open_plane)[..., 0].min() >= OPEN_OCCLUSION_MINIMUM
+    assert interior(covered)[..., 0].max() < interior(open_plane)[..., 0].min()
+
+
+def test_a_cage_that_does_not_reach_the_high_poly_reports_misses(tmp_path: Path) -> None:
+    result, _ = run_bake(
+        tmp_path,
+        [native.MAP_NORMAL],
+        [group(plane(4, lambda x, y: 0.2), cage_maximum=0.05, cage_inward=0.05)],
+        hit_policy=native.HIT_CLOSEST,
+    )
+
+    assert result.error is None
+    assert result.misses > 0
+    assert result.hits + result.recovered + result.nearest + result.misses >= result.valid_texels
+
+
+# The cache is keyed by a hash of each high-poly's positions, triangles
+# and transform, so a second bake of the same geometry builds nothing new.
+def test_the_cache_keeps_each_high_poly_by_its_contents(tmp_path: Path) -> None:
+    native.clear_bvh_cache()
+    run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(4))])
+    run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(4))])
+
+    assert native.bvh_cache_size() == 1
+
+    run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(5))])
+
+    assert native.bvh_cache_size() == 2
+    assert native.clear_bvh_cache() == 2
+    assert native.bvh_cache_size() == 0
+
+
+def test_clearing_an_empty_cache_drops_nothing() -> None:
+    native.clear_bvh_cache()
+
+    assert native.clear_bvh_cache() == 0
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "maps", "error"),
+    [
+        (plane(1, uvs=False), plane(4), [native.MAP_POSITION], "no_uvs"),
+        (plane(1, tangents=False), plane(4), [native.MAP_NORMAL], "no_tangents"),
+    ],
+)
+def test_a_low_poly_that_cannot_be_baked_is_a_result(
+    tmp_path: Path, low: native.BakeMesh, high: native.BakeMesh, maps: list[int], error: str
+) -> None:
+    group = native.BakeGroup(low, [high])
+    result, images = run_bake(tmp_path, maps, [group])
+
+    assert result.error == error
+    assert images == []
+
+
+def test_a_bake_with_no_groups_is_a_result(tmp_path: Path) -> None:
+    result, _ = run_bake(tmp_path, [native.MAP_NORMAL], [])
+
+    assert result.error == "no_triangles"
+
+
+def test_a_cancelled_bake_reports_that_it_was_cancelled(tmp_path: Path) -> None:
+    settings = native.BakeSettings(SHEET_SIZE, SHEET_SIZE, [native.MAP_NORMAL], [str(tmp_path / "normal.png")])
+    job = native.BakeJob([group(plane(4))], settings)
+    job.cancel()
+    job.start()
+
+    assert job.take_result().error == "cancelled"
+
+
+def test_a_job_runs_once_and_gives_its_result_once(tmp_path: Path) -> None:
+    settings = native.BakeSettings(SHEET_SIZE, SHEET_SIZE, [native.MAP_NORMAL], [str(tmp_path / "normal.png")])
+    job = native.BakeJob([group(plane(4))], settings)
+
+    assert not job.is_finished()
+
+    with pytest.raises(RuntimeError, match="this job has no result to take"):
+        job.take_result()
+
+    job.start()
+
+    with pytest.raises(RuntimeError, match="this job has already been started"):
+        job.start()
+
+    result = job.take_result()
+    done, total = job.progress()
+
+    assert result.error is None
+    assert total > 0 and done == total
+
+    with pytest.raises(RuntimeError, match="this job has no result to take"):
+        job.take_result()
+
+
+def test_a_bake_reports_the_phases_it_ran(tmp_path: Path) -> None:
+    result, _ = run_bake(tmp_path, [native.MAP_NORMAL], [group(plane(4))])
+
+    assert result.timings
+    assert all(milliseconds >= 0.0 and calls > 0 for _, milliseconds, calls in result.timings)
+
+
+def test_two_groups_share_one_sheet(tmp_path: Path) -> None:
+    result, (image,) = run_bake(tmp_path, [native.MAP_OBJECT_ID], [group(plane(4)), group(plane(4))])
+
+    assert result.error is None
+    assert image.shape == (SHEET_SIZE, SHEET_SIZE, RGBA)
+
+
+def test_an_unwrapped_low_poly_is_needed_for_every_group(tmp_path: Path) -> None:
+    unwrapped = group(plane(4))
+    flat = native.BakeGroup(plane(1, uvs=False), [plane(4)])
+    result, _ = run_bake(tmp_path, [native.MAP_POSITION], [unwrapped, flat])
+
+    assert result.error == "no_uvs"
+
+
+def test_the_low_poly_helper_covers_the_whole_sheet() -> None:
+    assert low_plane().triangle_count == 2

@@ -13,8 +13,8 @@ from bpy.types import Context
 
 from .. import native
 from ..native import NATIVE_AVAILABLE
-from ...common.polling import EDIT_MESHES, Check
-from ..properties.accessors import get_pack_settings
+from ..properties.accessors import get_bake_set, get_pack_settings
+from ...common.polling import ANY_SELECTED_MESH, EDIT_MESHES, IN_OBJECT_MODE, Check
 
 
 NO_DENSITY_TARGET_MESSAGE = "Solving requires an explicit texel density (option: Set)"
@@ -22,6 +22,16 @@ NO_DENSITY_TARGET_MESSAGE = "Solving requires an explicit texel density (option:
 
 def ctx_native_is_loaded(context: Context) -> bool:
     return NATIVE_AVAILABLE
+
+
+# `native.gpu_problem()` checks the driver, so an out-of-date driver gets a message that says what to update, and
+# not a crash or a wrong bake. Rust caches the survey and creates no device, so polling at redraw rate is cheap.
+def ctx_gpu_can_bake(context: Context) -> bool:
+    return not native.gpu_problem()
+
+
+def gpu_bake_problem(context: Context) -> str:
+    return native.gpu_problem() or ""
 
 
 # Packing needs only Vulkan 1.3 compute, not hardware ray tracing, so a card that cannot bake can still pack.
@@ -49,8 +59,18 @@ def ctx_pack_resolution_is_oblong(context: Context) -> bool:
     return settings.resolution_x != settings.resolution_y
 
 
+def ctx_has_bake_groups(context: Context) -> bool:
+    return bool(get_bake_set(context.scene).groups)
+
+
+def ctx_has_active_low_poly(context: Context) -> bool:
+    return get_bake_set(context.scene).active_low() is not None
+
+
 # UVen has no Python fallback for its native module, so every bundle that does any work starts with this one.
 NATIVE: tuple[Check, ...] = ((ctx_native_is_loaded, "UVen's native module is not loaded. Restart Blender"),)
+
+GPU_BAKE: tuple[Check, ...] = (*NATIVE, (ctx_gpu_can_bake, gpu_bake_problem))
 
 GPU_PACK: tuple[Check, ...] = (*NATIVE, (ctx_gpu_can_pack, gpu_pack_problem))
 
@@ -68,3 +88,11 @@ SWAP_RESOLUTION: tuple[Check, ...] = (
     *NATIVE,
     (ctx_pack_resolution_is_oblong, "The width and height are already the same"),
 )
+
+CREATE_BAKE_SET: tuple[Check, ...] = (*NATIVE, *ANY_SELECTED_MESH)
+
+CLEAR_BAKE_SET: tuple[Check, ...] = (*NATIVE, (ctx_has_bake_groups, "The bake set is already empty"))
+
+BAKE: tuple[Check, ...] = (*GPU_BAKE, *IN_OBJECT_MODE, (ctx_has_bake_groups, "Create a bake set first"))
+
+PAINT_MAP: tuple[Check, ...] = (*NATIVE, (ctx_has_active_low_poly, "Select a bake group with a low-poly"))

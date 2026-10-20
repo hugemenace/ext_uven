@@ -14,8 +14,9 @@
 
 
 from pathlib import Path
-from tests.native_module import NEEDS_GPU_COMPUTE
+from tests.test_blender_bake import bake_scene
 from tests.test_blender_pack import SCENE as PACK_SCENE
+from tests.native_module import NEEDS_GPU, NEEDS_GPU_COMPUTE
 from tests.blender_session import NEEDS_BLENDER, Session, run
 
 
@@ -89,3 +90,36 @@ scenes.record("winner", settings.solve_winner)
     assert results["outcome"]["result"] == ["FINISHED"]
     assert results["outcome"]["calls"] == MODAL_CALLS
     assert results["winner"] >= 0
+
+
+@NEEDS_GPU
+def test_a_modal_bake_writes_its_maps(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"NORMAL", "OBJECT_ID"}
+cls = scenes.addon("modules.bake.bake").OBJECT_OT_uven_bake
+scenes.record("outcome", scenes.drive_modal(cls))
+scenes.record("maps", settings.last_maps)
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["outcome"]["result"] == ["FINISHED"]
+    assert results["outcome"]["calls"] == MODAL_CALLS
+    assert results["maps"] == 2
+
+
+@NEEDS_GPU
+def test_esc_cancels_a_modal_bake(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+settings.follow_pack_resolution = False
+settings.resolution_x = 4096
+settings.resolution_y = 4096
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"AMBIENT_OCCLUSION"}
+cls = scenes.addon("modules.bake.bake").OBJECT_OT_uven_bake
+scenes.record("outcome", scenes.drive_modal(cls, escape_when=lambda operator: True))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["outcome"]["result"] == ["CANCELLED"]
+    assert results["outcome"]["reports"] == [[["ERROR"], "Bake cancelled"]]

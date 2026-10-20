@@ -14,6 +14,7 @@
 
 
 from pathlib import Path
+from tests.test_blender_bake import bake_scene
 from tests.test_blender_pack import SCENE as PACK_SCENE
 from tests.blender_session import NEEDS_BLENDER, Session, run
 
@@ -28,10 +29,10 @@ def test_every_panel_draws_in_a_new_scene(blender: Session, tmp_path: Path) -> N
     assert {name: state for name, state in results["drawn"].items() if state not in ("drawn", "hidden")} == {}
 
 
-# With a mesh in Edit Mode and results from each tool, each panel
-# draws the parts that only appear once there is something to show.
+# With a mesh in Edit Mode, a bake set and results from each tool, each
+# panel draws the parts that only appear once there is something to show.
 def test_every_panel_draws_with_results_to_show(blender: Session, tmp_path: Path) -> None:
-    script = PACK_SCENE + """
+    script = bake_scene(tmp_path) + PACK_SCENE.replace("scenes.clear_scene()\n", "") + """
 pack = scenes.pack_settings()
 pack.last_island_count = 9
 pack.last_fill = 0.8
@@ -44,6 +45,12 @@ row.resolution_x = 512
 row.resolution_y = 512
 row.status = "fits"
 pack.solve_winner = 0
+scenes.make_active([low, high])
+scenes.call("object.uven_create_bake_set")
+settings.last_maps = 4
+settings.last_valid_texels = 100
+settings.last_misses = 3
+settings.baked_maps = {"NORMAL", "MATERIAL_ID"}
 scenes.record("ui", scenes.in_edit_mode([grid], scenes.draw_everything))
 """
     results = run(blender, script, tmp_path).results["ui"]

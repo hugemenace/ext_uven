@@ -177,6 +177,15 @@ def test_the_same_input_packs_to_the_same_result() -> None:
     assert np.array_equal(first.mesh_uvs(0), second.mesh_uvs(0))
 
 
+def test_the_thread_count_does_not_change_the_result() -> None:
+    every_core = run_pack([quad_grid(3, 3, 0.05)], rotation_mode=native.ROTATION_STEPS, rotation_steps=4)
+    one_thread = run_pack(
+        [quad_grid(3, 3, 0.05)], rotation_mode=native.ROTATION_STEPS, rotation_steps=4, thread_count=1
+    )
+
+    assert np.array_equal(every_core.mesh_uvs(0), one_thread.mesh_uvs(0))
+
+
 def test_fixed_density_puts_every_island_at_the_target() -> None:
     result = run_pack(
         [quad_grid(3, 3, 0.05)],

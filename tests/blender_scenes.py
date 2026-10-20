@@ -237,6 +237,10 @@ def pack_settings() -> Any:
     return CONTEXT.scene.uven.pack
 
 
+def bake_settings() -> Any:
+    return CONTEXT.scene.uven.bake_set
+
+
 def in_edit_mode(objects: Sequence[Object], action: Callable[[], Any]) -> Any:
     edit(objects)
 

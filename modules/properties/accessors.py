@@ -13,6 +13,7 @@ from bpy.types import ID
 from typing import TYPE_CHECKING, Any, Optional, cast
 
 if TYPE_CHECKING:
+    from .bake_set import UvenBakeSet
     from .pack_settings import UvenPackSettings
 
 
@@ -20,6 +21,10 @@ if TYPE_CHECKING:
 # give it a type. The property groups import this module, so this module imports their classes only for type checking.
 def get_pack_settings(scene: Optional[ID]) -> "UvenPackSettings":
     return _uven(scene).pack
+
+
+def get_bake_set(scene: Optional[ID]) -> "UvenBakeSet":
+    return _uven(scene).bake_set
 
 
 def _uven(scene: Optional[ID]) -> Any:

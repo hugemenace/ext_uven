@@ -8,8 +8,15 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+pub mod accel;
+pub mod bevel;
+pub mod occlude;
 pub mod pack;
 pub mod pipelines;
+pub mod project;
+pub mod raster;
+pub mod resolve;
+pub mod trace;
 
 use ash::vk;
 use gpu_allocator::MemoryLocation;
@@ -20,6 +27,10 @@ use crate::gpu::vulkan::pipelines::{Binding, Compute};
 
 // Every compute shader declares the same workgroup size, `WORKGROUP_SIZE` in `shared/gpu.slang`.
 pub const WORKGROUP: u32 = 64;
+
+// A ray's distance if nothing was hit. It is finite and not infinite, so a host reading it
+// back never has to handle a NaN comparison, and it is large enough that no scene reaches it.
+pub const MISS: f32 = 1e30;
 
 const PROBE_INVOCATIONS: u32 = 4096;
 
@@ -131,10 +142,27 @@ mod tests {
     use super::*;
     use crate::gpu::reflect::{self, Reflection};
 
-    const COMPUTE: [(&str, &[u8]); 3] = [
+    const COMPUTE: [(&str, &[u8]); 20] = [
         ("probe", shaders::PROBE),
+        ("trace", shaders::TRACE),
         ("pack_scan", shaders::PACK_SCAN),
         ("pack_shelf", shaders::PACK_SHELF),
+        ("raster_resolve", shaders::RASTER_RESOLVE),
+        ("project", shaders::PROJECT),
+        ("occlude", shaders::OCCLUDE),
+        ("bevel", shaders::BEVEL),
+        ("thicken", shaders::THICKEN),
+        ("resolve_normal", shaders::RESOLVE_NORMAL),
+        ("resolve_occlusion", shaders::RESOLVE_OCCLUSION),
+        ("resolve_normal_object", shaders::RESOLVE_NORMAL_OBJECT),
+        ("resolve_height", shaders::RESOLVE_HEIGHT),
+        ("resolve_position", shaders::RESOLVE_POSITION),
+        ("resolve_guide", shaders::RESOLVE_GUIDE),
+        ("resolve_bent", shaders::RESOLVE_BENT),
+        ("resolve_thickness", shaders::RESOLVE_THICKNESS),
+        ("resolve_material_id", shaders::RESOLVE_MATERIAL_ID),
+        ("resolve_object_id", shaders::RESOLVE_OBJECT_ID),
+        ("resolve_transfer", shaders::RESOLVE_TRANSFER),
     ];
 
     #[test]
@@ -147,6 +175,11 @@ mod tests {
         for (name, spirv) in COMPUTE {
             assert_eq!(Reflection::of(spirv).workgroup, Some([WORKGROUP, 1, 1]), "{name}");
         }
+    }
+
+    #[test]
+    fn the_shaders_miss_is_the_hosts() {
+        assert_eq!(reflect::constant("shared/gpu.slang", "MISS"), f64::from(MISS));
     }
 
     #[test]

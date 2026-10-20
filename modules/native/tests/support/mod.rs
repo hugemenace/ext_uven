@@ -156,6 +156,7 @@ pub fn settings(resolution_x: u32, resolution_y: u32, padding: u32) -> PackSetti
         stack_offset: 0,
         lock_mode: 0,
         selected_faces_only: false,
+        thread_count: 0,
     }
 }
 

@@ -18,8 +18,10 @@ from ... import HOST
 from .. import native
 from ..lib.polling import PACK
 from ...common.errors import report_error
+from ...common.preferences import get_preferences
 from ..core.operator_base import UvenOperatorBase
 from ..properties.accessors import get_pack_settings
+from ..preferences.preferences import UvenPreferences
 from ...common.operators import ModalProgress, OperatorResult
 from ...common.polling import ctx_is_edit_mesh_mode, poll_with_message
 from ..lib.mesh_data import PackTarget, collect_pack_targets, write_uvs
@@ -167,6 +169,7 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
                 stack_offset=STACK_OFFSET_VALUES[settings.stack_offset],
                 lock_mode=LOCK_MODE_VALUES[settings.lock_mode],
                 selected_faces_only=True,
+                thread_count=get_preferences(UvenPreferences).thread_count,
             ),
         )
 

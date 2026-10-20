@@ -23,6 +23,7 @@ use crate::pack::island::extract;
 use crate::pack::search::{self, Improvement, PackError, SearchState};
 use crate::pack::solve::{Solution, solve};
 use crate::progress::Progress;
+use crate::threads::with_thread_count;
 use crate::timing;
 
 struct JobState<T> {
@@ -307,8 +308,11 @@ impl SolveJob {
         let state = Arc::clone(&self.state);
         self.started_at = Some(Instant::now());
         self.handle = Some(std::thread::spawn(move || {
-            let set = extract(&meshes, settings.selected_faces_only);
-            let outcome = solve(&set, &settings, &solve_settings, &state.progress).map_err(|error| error.code());
+            let outcome = with_thread_count(settings.thread_count, || {
+                let set = extract(&meshes, settings.selected_faces_only);
+
+                solve(&set, &settings, &solve_settings, &state.progress).map_err(|error| error.code())
+            });
 
             if let Ok(mut slot) = state.result.lock() {
                 *slot = Some(outcome);
@@ -403,8 +407,11 @@ impl PackJob {
         self.handle = Some(std::thread::spawn(move || {
             dump::write_if_requested(&meshes, &settings);
 
-            let set = extract(&meshes, settings.selected_faces_only);
-            let outcome = search::run(&set, &settings, &state);
+            let outcome = with_thread_count(settings.thread_count, || {
+                let set = extract(&meshes, settings.selected_faces_only);
+
+                search::run(&set, &settings, &state)
+            });
 
             if let Ok(mut held) = slot.lock() {
                 *held = Some(outcome);

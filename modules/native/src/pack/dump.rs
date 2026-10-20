@@ -223,6 +223,8 @@ pub fn read_from(input: impl Read) -> io::Result<(Vec<PackMesh>, PackSettings)> 
         stack_offset: reader.u8()?,
         lock_mode: reader.u8()?,
         selected_faces_only: reader.bool()?,
+        // Not in the format either, because the thread count belongs to the machine that replays the dump.
+        thread_count: 0,
     };
 
     let mesh_count = reader.u32()?;

@@ -112,8 +112,8 @@ def _update_show_stacks(self: "UvenPackSettings", context: Context) -> None:
     stack_overlay.set_enabled(self.show_stacks)
 
 
-# The UV map is chosen in the sidebar, so changing it redraws the
-# sidebar and not the editor. So the stack overlay is invalidated here.
+# The UV map is chosen in the sidebar, so changing it redraws the sidebar and not the
+# editor. So the stack overlay is invalidated here, as in `bake_group._update_cage`.
 def _update_uv_map(self: "UvenPackSettings", context: Context) -> None:
     from ..ui import stack_overlay
 

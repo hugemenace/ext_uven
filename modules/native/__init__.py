@@ -38,6 +38,34 @@ if TYPE_CHECKING:
     PADDING_MANUAL: int
     PADDING_AUTOMATIC: int
 
+    HIT_CLOSEST: int
+    HIT_FRONT_FACING: int
+    HIT_BEST_ALIGNED: int
+    HIT_MATCH_ID: int
+    MAXIMUM_RESOLUTION: int
+    AXIS_Z_UP: int
+    AXIS_Y_UP: int
+    SPACE_WORLD: int
+    SPACE_OBJECT: int
+    ID_SOURCE_SLOT: int
+    ID_SOURCE_VIEWPORT: int
+
+    MAP_NORMAL: int
+    MAP_NORMAL_OBJECT: int
+    MAP_POSITION: int
+    MAP_HEIGHT: int
+    MAP_MATERIAL_ID: int
+    MAP_WIREFRAME: int
+    MAP_AMBIENT_OCCLUSION: int
+    MAP_THICKNESS: int
+    MAP_BENT_NORMAL: int
+    MAP_CURVATURE: int
+    MAP_CONVEXITY: int
+    MAP_CONCAVITY: int
+    MAP_DERIVATIVE: int
+    MAP_TRANSFER: int
+    MAP_OBJECT_ID: int
+
     def version() -> str: ...
 
     class PackMesh:
@@ -80,6 +108,7 @@ if TYPE_CHECKING:
             stack_offset: int = 0,
             lock_mode: int = 0,
             selected_faces_only: bool = False,
+            thread_count: int = 0,
         ) -> None: ...
 
     class SolveSettings:
@@ -183,8 +212,129 @@ if TYPE_CHECKING:
         def is_finished(self) -> bool: ...
         def take_result(self) -> SolveResult: ...
 
-    # Why this machine cannot bake, or `None` if it can. The survey runs once and
-    # is cached, so a poll can call this at redraw rate. It creates no device.
+    class BakeMesh:
+        triangle_count: int
+        corner_count: int
+        vertex_count: int
+
+        def __init__(
+            self,
+            triangle_loops: Any,
+            triangle_vertices: Any,
+            triangle_polygons: Any,
+            vertex_positions: Any,
+            corner_normals: Any,
+            corner_uvs: Optional[Any] = None,
+            corner_tangents: Optional[Any] = None,
+            bitangent_signs: Optional[Any] = None,
+            polygon_materials: Optional[Any] = None,
+            attribute: Optional[Any] = None,
+            attribute_corners: bool = False,
+        ) -> None: ...
+
+    class BakeGroup:
+        def __init__(
+            self,
+            low: BakeMesh,
+            highs: Sequence[BakeMesh],
+            cage_minimum: float = 0.0,
+            cage_maximum: float = 0.1,
+            cage_inward: float = 0.1,
+            bevel_radius: float = 0.0,
+            bevel_samples: int = 4,
+            bevel_convex_only: bool = False,
+            isolate: bool = False,
+        ) -> None: ...
+
+    class BakeSettings:
+        def __init__(
+            self,
+            resolution_x: int,
+            resolution_y: int,
+            maps: Sequence[int],
+            map_paths: Sequence[str],
+            ssaa: int = 1,
+            cage_map: Optional[Any] = None,
+            cage_map_size: tuple[int, int] = (0, 0),
+            occluders: Sequence[Any] = (),
+            average_sources: bool = False,
+            skew_map: Optional[Any] = None,
+            skew_map_size: tuple[int, int] = (0, 0),
+            hit_policy: int = 1,
+            max_hit_angle: Optional[float] = None,
+            cull_backfaces: bool = False,
+            max_ray_distance: float = 0.0,
+            flip_x: bool = False,
+            flip_y: bool = False,
+            flip_z: bool = False,
+            axis: int = 0,
+            normal_space: int = 1,
+            position_space: int = 1,
+            height_extent: Optional[float] = None,
+            wireframe_thickness: float = 0.01,
+            curvature_scale: Optional[float] = None,
+            position_scale: Optional[float] = None,
+            derivative_scale: float = 1.0,
+            id_source: int = 0,
+            material_colours: Optional[Any] = None,
+            object_from_world: Optional[Any] = None,
+            object_normals_from_world: Optional[Any] = None,
+            bent_tangent_space: bool = True,
+            bent_hemisphere: bool = True,
+            occlusion_rays: int = 64,
+            occlusion_distance: float = 0.0,
+            occlusion_cone: Optional[float] = None,
+            occlusion_bias: float = 0.001,
+            occlusion_cull_backfaces: bool = False,
+            thickness_distance: float = 0.0,
+            seam_dilation: bool = True,
+            smooth_dilation: bool = False,
+            bit_depth: int = 8,
+            thread_count: int = 0,
+        ) -> None: ...
+
+    class BakeResult:
+        error: Optional[str]
+        output_path: str
+        output_paths: list[str]
+        height_extent: float
+        curvature_scale: float
+        position_scale: float
+        resolution_x: int
+        resolution_y: int
+        duration_ms: float
+        valid_texels: int
+        hits: int
+        recovered: int
+        nearest: int
+        misses: int
+        dilated_texels: int
+        overlaps: int
+        shared_texels: int
+        triangles_outside: int
+        triangles_degenerate: int
+        # `(label, milliseconds, calls)`, one entry per phase.
+        timings: list[tuple[str, float, int]]
+        counters: list[tuple[str, int]]
+
+    class BakeJob:
+        def __init__(self, groups: Sequence[BakeGroup], settings: BakeSettings) -> None: ...
+        def start(self) -> None: ...
+        def progress(self) -> tuple[int, int]: ...
+        def cancel(self) -> None: ...
+        def is_finished(self) -> bool: ...
+        def take_result(self) -> BakeResult: ...
+
+    def averaged_normals(vertex_positions: Any, triangle_vertices: Any) -> Any: ...
+
+    def clear_bvh_cache() -> int: ...
+
+    def bvh_cache_size() -> int: ...
+
+    def hue_colour(slot: int) -> list[float]: ...
+
+    # Why this machine cannot bake, or `None` if it can. The survey runs once and is
+    # cached, because `ctx_gpu_can_bake` calls this at redraw rate. It creates no device.
     def gpu_problem() -> Optional[str]: ...
 
     def gpu_compute_problem() -> Optional[str]: ...

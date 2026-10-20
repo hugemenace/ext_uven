@@ -28,6 +28,10 @@ impl Progress {
         self.done.store(done, Ordering::Relaxed);
     }
 
+    pub fn advance(&self) {
+        self.done.fetch_add(1, Ordering::Relaxed);
+    }
+
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
     }

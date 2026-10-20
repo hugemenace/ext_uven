@@ -1,5 +1,47 @@
 {
+  "bake set": {
+    "object.uven_bake": null,
+    "object.uven_clear_bake_set": null,
+    "object.uven_create_bake_set": null,
+    "object.uven_paint_cage": null,
+    "object.uven_paint_skew": null,
+    "object.uven_set_resolution": null,
+    "uv.uven_clear_solve": null,
+    "uv.uven_load_texture_size": null,
+    "uv.uven_pack_islands": "Only available in edit mode",
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_solve_texture_size": "Only available in edit mode",
+    "uv.uven_stack_islands": "Only available in edit mode",
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": "Only available in edit mode"
+  },
+  "bake set, edit mode": {
+    "object.uven_bake": "Only available in object mode",
+    "object.uven_clear_bake_set": null,
+    "object.uven_create_bake_set": "Only available in object mode",
+    "object.uven_paint_cage": null,
+    "object.uven_paint_skew": null,
+    "object.uven_set_resolution": null,
+    "uv.uven_clear_solve": null,
+    "uv.uven_load_texture_size": null,
+    "uv.uven_pack_islands": null,
+    "uv.uven_reset_pack_settings": null,
+    "uv.uven_set_density": null,
+    "uv.uven_set_resolution": null,
+    "uv.uven_solve_texture_size": null,
+    "uv.uven_stack_islands": null,
+    "uv.uven_swap_resolution": null,
+    "uv.uven_unstack_islands": null
+  },
   "edit mode": {
+    "object.uven_bake": "Only available in object mode",
+    "object.uven_clear_bake_set": "The bake set is already empty",
+    "object.uven_create_bake_set": "Only available in object mode",
+    "object.uven_paint_cage": "Select a bake group with a low-poly",
+    "object.uven_paint_skew": "Select a bake group with a low-poly",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": null,
@@ -12,6 +54,12 @@
     "uv.uven_unstack_islands": null
   },
   "edit mode, set density": {
+    "object.uven_bake": "Only available in object mode",
+    "object.uven_clear_bake_set": "The bake set is already empty",
+    "object.uven_create_bake_set": "Only available in object mode",
+    "object.uven_paint_cage": "Select a bake group with a low-poly",
+    "object.uven_paint_skew": "Select a bake group with a low-poly",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": null,
@@ -24,6 +72,12 @@
     "uv.uven_unstack_islands": null
   },
   "edit mode, zero density": {
+    "object.uven_bake": "Only available in object mode",
+    "object.uven_clear_bake_set": "The bake set is already empty",
+    "object.uven_create_bake_set": "Only available in object mode",
+    "object.uven_paint_cage": "Select a bake group with a low-poly",
+    "object.uven_paint_skew": "Select a bake group with a low-poly",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": null,
@@ -36,6 +90,12 @@
     "uv.uven_unstack_islands": null
   },
   "mesh selected": {
+    "object.uven_bake": "Create a bake set first",
+    "object.uven_clear_bake_set": "The bake set is already empty",
+    "object.uven_create_bake_set": null,
+    "object.uven_paint_cage": "Select a bake group with a low-poly",
+    "object.uven_paint_skew": "Select a bake group with a low-poly",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": "Only available in edit mode",
@@ -48,6 +108,12 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "no GPU": {
+    "object.uven_bake": "No GPU can bake",
+    "object.uven_clear_bake_set": null,
+    "object.uven_create_bake_set": null,
+    "object.uven_paint_cage": null,
+    "object.uven_paint_skew": null,
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": "No GPU can pack",
@@ -60,6 +126,12 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "no GPU, edit mode": {
+    "object.uven_bake": "No GPU can bake",
+    "object.uven_clear_bake_set": null,
+    "object.uven_create_bake_set": "Only available in object mode",
+    "object.uven_paint_cage": null,
+    "object.uven_paint_skew": null,
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": "No GPU can pack",
@@ -72,6 +144,12 @@
     "uv.uven_unstack_islands": null
   },
   "no native module": {
+    "object.uven_bake": "UVen's native module is not loaded. Restart Blender",
+    "object.uven_clear_bake_set": "UVen's native module is not loaded. Restart Blender",
+    "object.uven_create_bake_set": "UVen's native module is not loaded. Restart Blender",
+    "object.uven_paint_cage": "UVen's native module is not loaded. Restart Blender",
+    "object.uven_paint_skew": "UVen's native module is not loaded. Restart Blender",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": "UVen's native module is not loaded. Restart Blender",
@@ -84,6 +162,12 @@
     "uv.uven_unstack_islands": "UVen's native module is not loaded. Restart Blender"
   },
   "nothing selected": {
+    "object.uven_bake": "Create a bake set first",
+    "object.uven_clear_bake_set": "The bake set is already empty",
+    "object.uven_create_bake_set": "Select at least one mesh",
+    "object.uven_paint_cage": "Select a bake group with a low-poly",
+    "object.uven_paint_skew": "Select a bake group with a low-poly",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": "Only available in edit mode",
@@ -96,6 +180,12 @@
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
   "oblong resolution": {
+    "object.uven_bake": "Create a bake set first",
+    "object.uven_clear_bake_set": "The bake set is already empty",
+    "object.uven_create_bake_set": null,
+    "object.uven_paint_cage": "Select a bake group with a low-poly",
+    "object.uven_paint_skew": "Select a bake group with a low-poly",
+    "object.uven_set_resolution": null,
     "uv.uven_clear_solve": null,
     "uv.uven_load_texture_size": null,
     "uv.uven_pack_islands": "Only available in edit mode",

@@ -16,6 +16,8 @@
 import pytest
 
 from pathlib import Path
+from tests.native_module import NEEDS_GPU
+from tests.test_blender_bake import bake_scene
 from tests.test_blender_pack import SCENE as PACK_SCENE
 from tests.blender_session import NEEDS_BLENDER, Session, run
 
@@ -77,10 +79,42 @@ scenes.record("clusters", sorted(overlay._cluster(labels, region, 10.0)))
     assert results == {"clusters": [[3.0, 3.0, 1], [5.0, 5.0, 2], [50.0, 50.0, 1]]}
 
 
+# The cage shell is the low-poly moved along its averaged normals, by the group's maximum
+# offset when there is no painted map, and by a distance between its two offsets when there is.
+def test_the_cage_overlay_moves_the_low_poly_along_its_averaged_normals(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+import numpy as np
+scenes.call("object.uven_create_bake_set")
+group = settings.groups[0]
+group.cage_minimum = 0.02
+group.cage_maximum = 0.1
+overlay = scenes.addon("modules.ui.overlays")
+positions, triangles, normals, vertex_uvs = overlay._build_geometry(settings, low)
+scenes.record("counts", [len(positions), len(triangles) // 3])
+scenes.record("normals", np.round(normals, 4).tolist())
+scenes.record("uvs", sorted(np.round(vertex_uvs, 4).tolist()))
+def rounded(values, digits=4):
+    return [round(float(value), digits) for value in values]
+scenes.record("unpainted", rounded(overlay._offsets(group, None, len(positions))))
+weights = overlay._sample_map(settings.cage_map, vertex_uvs)
+scenes.record("weights", rounded(weights, 3))
+scenes.record("painted", rounded(overlay._offsets(group, weights, len(positions))))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["counts"] == [4, 2]
+    assert results["normals"] == [[0.0, 0.0, 1.0]] * 4
+    assert results["uvs"] == [[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
+    assert results["unpainted"] == [0.1] * 4
+    assert results["weights"] == [0.502] * 4
+    assert results["painted"] == [0.0602] * 4
+
+
 @pytest.mark.parametrize(
     ("settings", "flag", "module", "handle"),
     [
         ("pack", "show_stacks", "stack_overlay", "_fill_handle"),
+        ("bake_set", "show_cage", "overlays", "_handle"),
     ],
 )
 def test_each_overlay_toggle_adds_and_removes_its_draw_handler(
@@ -102,3 +136,25 @@ scenes.record("off again", overlay.{handle} is not None)
     results = run(blender, script, tmp_path).results
 
     assert results == {"off": False, "on": True, "after loading": False, "off again": False}
+
+
+# A changed mesh already gets a new key, so the cache is cleared to free memory, not to avoid using an old structure.
+@NEEDS_GPU
+@pytest.mark.parametrize("change", ["transform", "load"])
+def test_the_bvh_cache_is_dropped_when_the_scene_changes(blender: Session, tmp_path: Path, change: str) -> None:
+    script = bake_scene(tmp_path) + f"""
+native = scenes.addon("modules.native")
+scenes.call("object.uven_create_bake_set")
+settings.maps = {{"NORMAL"}}
+scenes.call("object.uven_bake")
+scenes.record("after bake", native.bvh_cache_size())
+if "{change}" == "transform":
+    high.location.x += 1.0
+    bpy.context.view_layer.update()
+else:
+    bpy.ops.wm.read_homefile(use_factory_startup=True)
+scenes.record("after change", native.bvh_cache_size())
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"after bake": 1, "after change": 0}

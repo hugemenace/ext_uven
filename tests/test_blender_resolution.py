@@ -23,6 +23,7 @@ pytestmark = NEEDS_BLENDER
     ("idname", "settings"),
     [
         ("uv.uven_set_resolution", "pack"),
+        ("object.uven_set_resolution", "bake_set"),
     ],
 )
 def test_a_resolution_preset_sets_a_linked_square(blender: Session, tmp_path: Path, idname: str, settings: str) -> None:
@@ -57,7 +58,7 @@ scenes.record("state", [settings.resolution_x, settings.resolution_y])
     assert results == {"square": False, "oblong": True, "result": ["FINISHED"], "state": [256, 1024]}
 
 
-@pytest.mark.parametrize("settings", ["pack"])
+@pytest.mark.parametrize("settings", ["pack", "bake_set"])
 def test_linked_axes_follow_the_width(blender: Session, tmp_path: Path, settings: str) -> None:
     script = f"""
 import bpy
@@ -72,3 +73,23 @@ scenes.record("unlinked", [settings.resolution_x, settings.resolution_y])
     results = run(blender, script, tmp_path).results
 
     assert results == {"linked": [640, 640], "unlinked": [320, 640]}
+
+
+# The map baker follows the packer's size by default. If following is turned off, the
+# packer's size is copied in, so the bake keeps the same size until it is changed.
+def test_the_map_baker_follows_the_packer_until_told_not_to(blender: Session, tmp_path: Path) -> None:
+    script = """
+pack = scenes.pack_settings()
+settings = scenes.bake_settings()
+pack.link_resolution = False
+pack.resolution_x = 2048
+pack.resolution_y = 512
+settings.resolution_x = 64
+settings.resolution_y = 64
+scenes.record("following", list(settings.resolve_resolution()))
+settings.follow_pack_resolution = False
+scenes.record("copied", [settings.resolution_x, settings.resolution_y, settings.link_resolution])
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"following": [2048, 512], "copied": [2048, 512, False]}

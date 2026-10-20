@@ -9,6 +9,7 @@
 // ~~~
 
 use crate::math::vec2::Vec2;
+use crate::math::vec3::Vec3;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Aabb2 {
@@ -48,5 +49,48 @@ impl Aabb2 {
 impl Default for Aabb2 {
     fn default() -> Self {
         Aabb2::empty()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Aabb3 {
+    pub minimum: Vec3,
+    pub maximum: Vec3,
+}
+
+impl Aabb3 {
+    pub fn empty() -> Self {
+        Aabb3 {
+            minimum: Vec3::splat(f32::INFINITY),
+            maximum: Vec3::splat(f32::NEG_INFINITY),
+        }
+    }
+
+    pub fn expand(&mut self, point: Vec3) {
+        self.minimum = self.minimum.minimum(point);
+        self.maximum = self.maximum.maximum(point);
+    }
+
+    pub fn merge(&mut self, other: &Aabb3) {
+        self.minimum = self.minimum.minimum(other.minimum);
+        self.maximum = self.maximum.maximum(other.maximum);
+    }
+
+    pub fn size(&self) -> Vec3 {
+        self.maximum - self.minimum
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.minimum.is_finite()
+            && self.maximum.is_finite()
+            && self.minimum.x <= self.maximum.x
+            && self.minimum.y <= self.maximum.y
+            && self.minimum.z <= self.maximum.z
+    }
+}
+
+impl Default for Aabb3 {
+    fn default() -> Self {
+        Aabb3::empty()
     }
 }

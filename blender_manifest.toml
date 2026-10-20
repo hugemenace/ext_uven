@@ -19,3 +19,6 @@ copyright = [
   "2026 Tristan S. & Ian J.",
   "2026 Huge Menace",
 ]
+
+[permissions]
+files = "Write baked texture maps to disk"

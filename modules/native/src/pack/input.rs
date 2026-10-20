@@ -234,6 +234,7 @@ pub struct PackSettings {
     pub stack_offset: u8,
     pub lock_mode: u8,
     pub selected_faces_only: bool,
+    pub thread_count: usize,
 }
 
 #[pymethods]
@@ -262,6 +263,7 @@ impl PackSettings {
         stack_offset = 0,
         lock_mode = 0,
         selected_faces_only = false,
+        thread_count = 0,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -285,6 +287,7 @@ impl PackSettings {
         stack_offset: u8,
         lock_mode: u8,
         selected_faces_only: bool,
+        thread_count: usize,
     ) -> PyResult<Self> {
         if resolution_x == 0 || resolution_y == 0 {
             return Err(PyValueError::new_err("resolution must be at least 1 on both axes"));
@@ -350,6 +353,7 @@ impl PackSettings {
             stack_offset,
             lock_mode,
             selected_faces_only,
+            thread_count,
         })
     }
 }

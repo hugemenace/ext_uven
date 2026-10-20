@@ -18,8 +18,10 @@ from bpy.types import Context, Event, Operator
 from ... import HOST
 from .. import native
 from ...common.errors import report_error
+from ...common.preferences import get_preferences
 from ..core.operator_base import UvenOperatorBase
 from ..properties.accessors import get_pack_settings
+from ..preferences.preferences import UvenPreferences
 from ..lib.polling import SOLVE, NO_DENSITY_TARGET_MESSAGE
 from ..lib.mesh_data import PackTarget, collect_pack_targets
 from .pack_islands import NO_TARGETS_MESSAGE, target_objects
@@ -140,6 +142,7 @@ class UV_OT_uven_solve_texture_size(ModalProgress, UvenOperatorBase):
                 stack_offset=STACK_OFFSET_VALUES[settings.stack_offset],
                 lock_mode=LOCK_MODE_VALUES[settings.lock_mode],
                 selected_faces_only=True,
+                thread_count=get_preferences(UvenPreferences).thread_count,
             ),
             # The resolution changes with every candidate, so the solver
             # resolves the padding itself, where a pack is given one number.

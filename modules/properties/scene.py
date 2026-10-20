@@ -14,11 +14,13 @@ import bpy
 from bpy.types import PropertyGroup
 from bpy.props import PointerProperty
 
+from .bake_set import UvenBakeSet
 from .pack_settings import UvenPackSettings
 
 
 # Everything UVen stores in the scene is in this group, as `scene.uven`.
 class UvenSceneProperties(PropertyGroup):
+    bake_set: PointerProperty(type=UvenBakeSet)
     pack: PointerProperty(type=UvenPackSettings)
 
 

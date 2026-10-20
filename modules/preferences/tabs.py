@@ -15,6 +15,6 @@ from .general_tab import draw_general
 
 
 TABS = (
-    ui.Tab("GENERAL", "General", "PREFERENCES", "The native module", draw_general),
+    ui.Tab("GENERAL", "General", "PREFERENCES", "The native module and performance settings", draw_general),
     ui.about_tab(HOST),
 )

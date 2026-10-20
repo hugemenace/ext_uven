@@ -16,6 +16,9 @@ from .. import native
 
 NATIVE_MISSING = "UVen's native module failed to load — every tool is disabled until it does."
 
+PERFORMANCE_LABEL = "Performance"
+PERFORMANCE_ICON = "SYSTEM"
+
 
 def draw_native(layout: UILayout) -> None:
     if native.NATIVE_AVAILABLE:
@@ -38,5 +41,15 @@ def draw_native(layout: UILayout) -> None:
     layout.separator()
 
 
+def draw_performance(layout: UILayout, preferences: AddonPreferences) -> None:
+    layout.label(text=PERFORMANCE_LABEL, icon=PERFORMANCE_ICON)
+
+    column = layout.box().column()
+    column.prop(preferences, "thread_count")
+    column.separator()
+    column.prop(preferences, "debug_timings")
+
+
 def draw_general(layout: UILayout, preferences: AddonPreferences) -> None:
     draw_native(layout)
+    draw_performance(layout, preferences)

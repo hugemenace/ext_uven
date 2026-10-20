@@ -10,12 +10,19 @@
 
 use pyo3::prelude::*;
 
+pub mod bake;
+pub mod geom;
 pub mod gpu;
+pub mod image;
 pub mod math;
 pub mod pack;
 pub mod progress;
+pub mod raster;
+pub mod threads;
 pub mod timing;
 
+use crate::bake::input::{BakeGroupInput, BakeMeshInput, BakeSettings};
+use crate::bake::job::{BakeJob, BakeResult, averaged_normals, bvh_cache_size, clear_bvh_cache};
 use crate::pack::input::{PackMesh, PackSettings, SolveSettings, automatic_padding};
 use crate::pack::job::{IslandSelection, PackJob, PackResult, SolveCandidate, SolveJob, SolveResult, island_selection};
 
@@ -24,8 +31,8 @@ fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-// Why this machine cannot bake, or `None` if it can. Python calls this at UI redraw rate, so the
-// survey runs once and is kept, and no logical device is created until a job first needs one.
+// Why this machine cannot bake, or `None` if it can. Python calls this at UI redraw rate, so
+// the survey runs once and is kept, and no logical device is created until the first bake.
 #[pyfunction]
 fn gpu_problem() -> Option<&'static str> {
     crate::gpu::device::problem()
@@ -38,13 +45,24 @@ fn gpu_compute_problem() -> Option<&'static str> {
     crate::gpu::device::compute_problem()
 }
 
+// The generated ID colour for one slot, so the legend stored on a baked
+// ID map uses the bake's own palette and not a Python copy of it.
+#[pyfunction]
+fn hue_colour(slot: usize) -> [f32; 3] {
+    crate::bake::maps::hue_colour(slot)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
+    m.add_function(wrap_pyfunction!(hue_colour, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_problem, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_compute_problem, m)?)?;
     m.add_function(wrap_pyfunction!(island_selection, m)?)?;
     m.add_function(wrap_pyfunction!(automatic_padding, m)?)?;
+    m.add_function(wrap_pyfunction!(averaged_normals, m)?)?;
+    m.add_function(wrap_pyfunction!(clear_bvh_cache, m)?)?;
+    m.add_function(wrap_pyfunction!(bvh_cache_size, m)?)?;
     m.add_class::<PackMesh>()?;
     m.add_class::<PackSettings>()?;
     m.add_class::<SolveSettings>()?;
@@ -54,6 +72,11 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<SolveResult>()?;
     m.add_class::<SolveCandidate>()?;
     m.add_class::<IslandSelection>()?;
+    m.add_class::<BakeMeshInput>()?;
+    m.add_class::<BakeGroupInput>()?;
+    m.add_class::<BakeSettings>()?;
+    m.add_class::<BakeJob>()?;
+    m.add_class::<BakeResult>()?;
 
     m.add("ROTATION_NONE", crate::pack::input::ROTATION_NONE)?;
     m.add("ROTATION_AXIS_ALIGNED", crate::pack::input::ROTATION_AXIS_ALIGNED)?;
@@ -71,6 +94,34 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("LOCK_SELECTED", crate::pack::input::LOCK_SELECTED)?;
     m.add("PADDING_MANUAL", crate::pack::input::PADDING_MANUAL)?;
     m.add("PADDING_AUTOMATIC", crate::pack::input::PADDING_AUTOMATIC)?;
+
+    m.add("HIT_CLOSEST", crate::bake::input::HIT_CLOSEST)?;
+    m.add("HIT_FRONT_FACING", crate::bake::input::HIT_FRONT_FACING)?;
+    m.add("HIT_BEST_ALIGNED", crate::bake::input::HIT_BEST_ALIGNED)?;
+    m.add("HIT_MATCH_ID", crate::bake::input::HIT_MATCH_ID)?;
+    m.add("MAXIMUM_RESOLUTION", crate::bake::input::MAXIMUM_RESOLUTION)?;
+    m.add("AXIS_Z_UP", crate::bake::input::AXIS_Z_UP)?;
+    m.add("AXIS_Y_UP", crate::bake::input::AXIS_Y_UP)?;
+    m.add("SPACE_WORLD", crate::bake::input::SPACE_WORLD)?;
+    m.add("SPACE_OBJECT", crate::bake::input::SPACE_OBJECT)?;
+    m.add("ID_SOURCE_SLOT", crate::bake::input::ID_SOURCE_SLOT)?;
+    m.add("ID_SOURCE_VIEWPORT", crate::bake::input::ID_SOURCE_VIEWPORT)?;
+
+    m.add("MAP_NORMAL", crate::bake::maps::MAP_NORMAL)?;
+    m.add("MAP_NORMAL_OBJECT", crate::bake::maps::MAP_NORMAL_OBJECT)?;
+    m.add("MAP_POSITION", crate::bake::maps::MAP_POSITION)?;
+    m.add("MAP_HEIGHT", crate::bake::maps::MAP_HEIGHT)?;
+    m.add("MAP_MATERIAL_ID", crate::bake::maps::MAP_MATERIAL_ID)?;
+    m.add("MAP_WIREFRAME", crate::bake::maps::MAP_WIREFRAME)?;
+    m.add("MAP_AMBIENT_OCCLUSION", crate::bake::maps::MAP_AMBIENT_OCCLUSION)?;
+    m.add("MAP_THICKNESS", crate::bake::maps::MAP_THICKNESS)?;
+    m.add("MAP_BENT_NORMAL", crate::bake::maps::MAP_BENT_NORMAL)?;
+    m.add("MAP_CURVATURE", crate::bake::maps::MAP_CURVATURE)?;
+    m.add("MAP_CONVEXITY", crate::bake::maps::MAP_CONVEXITY)?;
+    m.add("MAP_CONCAVITY", crate::bake::maps::MAP_CONCAVITY)?;
+    m.add("MAP_DERIVATIVE", crate::bake::maps::MAP_DERIVATIVE)?;
+    m.add("MAP_TRANSFER", crate::bake::maps::MAP_TRANSFER)?;
+    m.add("MAP_OBJECT_ID", crate::bake::maps::MAP_OBJECT_ID)?;
 
     Ok(())
 }

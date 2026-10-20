@@ -12,14 +12,17 @@
 import numpy as np
 
 from mathutils import Matrix
-from typing import Any, cast
 from collections.abc import Sequence
+from typing import Any, Optional, cast
 from bpy.types import Mesh, MeshUVLoopLayer, Object
 
 from .. import native
 from ...common.meshes import resolve_uv_layer
 from ...common.objects import has_non_uniform_scale
-from ...common.mesh_arrays import corner_pins, corner_uvs, loop_triangles, world_positions, corner_selection
+from ...common.mesh_arrays import (
+    corner_pins, corner_uvs, loop_triangles, world_normals, world_tangents, world_positions, corner_selection,
+    reversed_winding, read_attribute_rgba,
+)
 
 
 # Which islands share a footprint is the user's choice and cannot be detected from the UVs, so it is marked on each
@@ -141,3 +144,54 @@ def collect_pack_targets(objects: Sequence[Object], uv_map_name: str) -> list[Pa
 def write_uvs(target: PackTarget, uvs: Any) -> None:
     target.uv_layer.uv.foreach_set("vector", uvs)
     target.mesh.update()
+
+
+# `uv_layer` is the low-poly's. A high-poly is traced and not rasterised,
+# so it has no UVs and no tangents, and Rust reads those as empty arrays.
+def marshal_bake_mesh(
+    mesh: Mesh,
+    matrix_world: Matrix,
+    uv_layer: Optional[MeshUVLoopLayer] = None,
+    attribute: str = "",
+    material_remap: Optional[Any] = None,
+) -> Any:
+    triangle_loops, triangle_vertices, triangle_polygons = loop_triangles(mesh)
+
+    material_indices = np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("material_index", material_indices)
+
+    # Slot indices are per object, so two objects in one bake set that both use slot 0 would
+    # get the same ID colour. `material_remap` maps them onto the set's own material table.
+    if material_remap is not None and len(material_indices):
+        material_indices = material_remap[np.clip(material_indices, 0, len(material_remap) - 1)]
+
+    # A mirrored object reverses the winding of every triangle in world space. Then the geometric
+    # normal that the tracer derives would point against the shading normal, which the skew blend
+    # and front-facing hit selection read. Swapping two corners makes the two normals agree again.
+    if matrix_world.is_negative:
+        triangle_loops = reversed_winding(triangle_loops)
+        triangle_vertices = reversed_winding(triangle_vertices)
+
+    uvs = None
+    corner_tangents = None
+    bitangent_signs = None
+
+    if uv_layer is not None:
+        uvs = corner_uvs(uv_layer)
+        corner_tangents, bitangent_signs = world_tangents(mesh, matrix_world, uv_layer.name)
+
+    values, corners = read_attribute_rgba(mesh, attribute)
+
+    return native.BakeMesh(
+        triangle_loops,
+        triangle_vertices,
+        triangle_polygons,
+        world_positions(mesh, matrix_world),
+        world_normals(mesh, matrix_world),
+        corner_uvs=uvs,
+        corner_tangents=corner_tangents,
+        bitangent_signs=bitangent_signs,
+        polygon_materials=material_indices,
+        attribute=values,
+        attribute_corners=corners,
+    )

@@ -56,6 +56,67 @@
       "bl_space_type": "IMAGE_EDITOR",
       "properties": {}
     },
+    "OBJECT_OT_uven_bake": {
+      "bl_description": "Bake the selected maps from each group's high-poly onto its low-poly",
+      "bl_idname": "object.uven_bake",
+      "bl_label": "Bake Maps",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "OBJECT_OT_uven_clear_bake_set": {
+      "bl_description": "Remove all groups from the bake set. Keeps the cage and skew maps",
+      "bl_idname": "object.uven_clear_bake_set",
+      "bl_label": "Clear Bake Set",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "OBJECT_OT_uven_create_bake_set": {
+      "bl_description": "Build the bake set from the selected meshes, grouped by name",
+      "bl_idname": "object.uven_create_bake_set",
+      "bl_label": "Create Bake Set",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "OBJECT_OT_uven_paint_cage": {
+      "bl_description": "Paint the cage map on the active group's low-poly",
+      "bl_idname": "object.uven_paint_cage",
+      "bl_label": "Paint Cage",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "OBJECT_OT_uven_paint_skew": {
+      "bl_description": "Paint the skew map on the active group's low-poly",
+      "bl_idname": "object.uven_paint_skew",
+      "bl_label": "Paint Skew",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
+    "OBJECT_OT_uven_set_resolution": {
+      "bl_description": "Set the bake width and height to this size",
+      "bl_idname": "object.uven_set_resolution",
+      "bl_label": "Set Resolution",
+      "bl_options": [
+        "INTERNAL",
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {}
+    },
     "UV_OT_uven_clear_solve": {
       "bl_description": "Clear the texture size results",
       "bl_idname": "uv.uven_clear_solve",
@@ -161,17 +222,97 @@
         "UNDO"
       ],
       "properties": {}
+    },
+    "VIEW3D_PT_uven_bake": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake",
+      "bl_label": "Map Baker",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
+    "VIEW3D_PT_uven_bake_dilation": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake_dilation",
+      "bl_label": "Dilation",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "VIEW3D_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
+    "VIEW3D_PT_uven_bake_info": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake_info",
+      "bl_label": "Info",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "VIEW3D_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
+    "VIEW3D_PT_uven_bake_maps": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake_maps",
+      "bl_label": "Map Options",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "VIEW3D_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
+    "VIEW3D_PT_uven_bake_rays": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake_rays",
+      "bl_label": "Rays",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "VIEW3D_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
+    "VIEW3D_PT_uven_bake_set": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake_set",
+      "bl_label": "Bake Set",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "VIEW3D_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
+    "VIEW3D_UL_uven_bake_groups": {
+      "properties": {}
     }
   },
   "handlers": {
     "depsgraph_update_post": [
+      "modules.lib.bake_cache._depsgraph_handler",
+      "modules.ui.overlays._depsgraph_handler",
       "modules.ui.stack_overlay._depsgraph_handler"
     ],
     "load_post": [
+      "modules.lib.bake_cache._load_handler",
+      "modules.ui.overlays._load_handler",
       "modules.ui.stack_overlay._load_handler"
     ]
   },
   "preferences": {
+    "debug_timings": {
+      "default": false,
+      "name": "Bake Profile",
+      "type": "BOOLEAN"
+    },
     "tab": {
       "default": "GENERAL",
       "items": [
@@ -180,9 +321,664 @@
       ],
       "name": "Tab",
       "type": "ENUM"
+    },
+    "thread_count": {
+      "default": 0,
+      "name": "Thread Count",
+      "range": [
+        0,
+        2147483647
+      ],
+      "subtype": "NONE",
+      "type": "INT"
     }
   },
   "scene": {
+    "bake_set": {
+      "name": "bake_set",
+      "properties": {
+        "active_group_index": {
+          "default": 0,
+          "name": "Active Group",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "average_sources": {
+          "default": false,
+          "name": "Average Across Sources",
+          "type": "BOOLEAN"
+        },
+        "axis": {
+          "default": "Z_UP",
+          "items": [
+            "Z_UP",
+            "Y_UP"
+          ],
+          "name": "Axes",
+          "type": "ENUM"
+        },
+        "baked_maps": {
+          "default": [],
+          "items": [
+            "NORMAL",
+            "NORMAL_OBJECT",
+            "POSITION",
+            "HEIGHT",
+            "MATERIAL_ID",
+            "OBJECT_ID",
+            "WIREFRAME",
+            "AMBIENT_OCCLUSION",
+            "THICKNESS",
+            "BENT_NORMAL",
+            "CURVATURE",
+            "CONVEXITY",
+            "CONCAVITY",
+            "DERIVATIVE",
+            "TRANSFER"
+          ],
+          "name": "Baked Maps",
+          "type": "ENUM"
+        },
+        "bent_hemisphere": {
+          "default": true,
+          "name": "Full Hemisphere",
+          "type": "BOOLEAN"
+        },
+        "bent_space": {
+          "default": "TANGENT",
+          "items": [
+            "TANGENT",
+            "OBJECT"
+          ],
+          "name": "Bent Space",
+          "type": "ENUM"
+        },
+        "bit_depth": {
+          "default": "16",
+          "items": [
+            "8",
+            "16"
+          ],
+          "name": "Depth",
+          "type": "ENUM"
+        },
+        "cage_map": {
+          "name": "Cage Map",
+          "target": "Image",
+          "type": "POINTER"
+        },
+        "cull_backfaces": {
+          "default": false,
+          "name": "Ignore Backfaces",
+          "type": "BOOLEAN"
+        },
+        "curvature_scale": {
+          "default": 1.0,
+          "name": "Curvature Scale",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "curvature_scale_mode": {
+          "default": "AUTO",
+          "items": [
+            "AUTO",
+            "MANUAL"
+          ],
+          "name": "Scale",
+          "type": "ENUM"
+        },
+        "derivative_scale": {
+          "default": 1.0,
+          "name": "Derivative Scale",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "flip_x": {
+          "default": false,
+          "name": "Flip X",
+          "type": "BOOLEAN"
+        },
+        "flip_y": {
+          "default": false,
+          "name": "Flip Y",
+          "type": "BOOLEAN"
+        },
+        "flip_z": {
+          "default": false,
+          "name": "Flip Z",
+          "type": "BOOLEAN"
+        },
+        "follow_pack_resolution": {
+          "default": true,
+          "name": "Follow UV Packer Resolution",
+          "type": "BOOLEAN"
+        },
+        "groups": {
+          "name": "groups",
+          "properties": {
+            "bevel_convex_only": {
+              "default": false,
+              "name": "Convex Only",
+              "type": "BOOLEAN"
+            },
+            "bevel_radius": {
+              "default": 0.0,
+              "name": "Bevel Radius",
+              "range": [
+                0.0,
+                3.4028234663852886e+38
+              ],
+              "subtype": "",
+              "type": "FLOAT"
+            },
+            "bevel_samples": {
+              "default": 4,
+              "name": "Bevel Samples",
+              "range": [
+                1,
+                2147483647
+              ],
+              "subtype": "NONE",
+              "type": "INT"
+            },
+            "cage_inward": {
+              "default": 0.1,
+              "name": "Inward",
+              "range": [
+                0.0,
+                3.4028234663852886e+38
+              ],
+              "subtype": "",
+              "type": "FLOAT"
+            },
+            "cage_maximum": {
+              "default": 0.1,
+              "name": "Maximum",
+              "range": [
+                0.0,
+                3.4028234663852886e+38
+              ],
+              "subtype": "",
+              "type": "FLOAT"
+            },
+            "cage_minimum": {
+              "default": 0.0,
+              "name": "Minimum",
+              "range": [
+                0.0,
+                3.4028234663852886e+38
+              ],
+              "subtype": "",
+              "type": "FLOAT"
+            },
+            "enabled": {
+              "default": true,
+              "name": "Include",
+              "type": "BOOLEAN"
+            },
+            "highs": {
+              "name": "highs",
+              "properties": {
+                "object": {
+                  "name": "Object",
+                  "target": "Object",
+                  "type": "POINTER"
+                }
+              },
+              "target": "UvenBakeSource",
+              "type": "COLLECTION"
+            },
+            "isolate": {
+              "default": false,
+              "name": "Isolate Group",
+              "type": "BOOLEAN"
+            },
+            "low": {
+              "name": "Low",
+              "target": "Object",
+              "type": "POINTER"
+            }
+          },
+          "target": "UvenBakeGroup",
+          "type": "COLLECTION"
+        },
+        "height_extent": {
+          "default": 0.05,
+          "name": "Extent",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "height_range_mode": {
+          "default": "AUTO",
+          "items": [
+            "AUTO",
+            "MANUAL"
+          ],
+          "name": "Range",
+          "type": "ENUM"
+        },
+        "high_suffix": {
+          "default": "_high",
+          "name": "High Suffix",
+          "type": "STRING"
+        },
+        "hit_policy": {
+          "default": "FRONT_FACING",
+          "items": [
+            "CLOSEST",
+            "FRONT_FACING",
+            "BEST_ALIGNED",
+            "MATCH_ID"
+          ],
+          "name": "Hit",
+          "type": "ENUM"
+        },
+        "id_source": {
+          "default": "SLOT",
+          "items": [
+            "SLOT",
+            "VIEWPORT"
+          ],
+          "name": "Colors",
+          "type": "ENUM"
+        },
+        "last_dilated": {
+          "default": 0,
+          "name": "Dilated Texels",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_duration_ms": {
+          "default": 0.0,
+          "name": "Duration",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_height_extent": {
+          "default": 0.0,
+          "name": "Height Extent",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "last_maps": {
+          "default": 0,
+          "name": "Maps Baked",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_misses": {
+          "default": 0,
+          "name": "Misses",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_nearest": {
+          "default": 0,
+          "name": "Nearest",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_overlaps": {
+          "default": 0,
+          "name": "Overlaps",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_path": {
+          "default": "",
+          "name": "Path",
+          "type": "STRING"
+        },
+        "last_recovered": {
+          "default": 0,
+          "name": "Recovered",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_shared": {
+          "default": 0,
+          "name": "Shared Texels",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_skipped": {
+          "default": 0,
+          "name": "Skipped Triangles",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "last_valid_texels": {
+          "default": 0,
+          "name": "Valid Texels",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "link_resolution": {
+          "default": true,
+          "name": "Link Resolution",
+          "type": "BOOLEAN"
+        },
+        "low_suffix": {
+          "default": "_low",
+          "name": "Low Suffix",
+          "type": "STRING"
+        },
+        "maps": {
+          "default": [
+            "NORMAL"
+          ],
+          "items": [
+            "NORMAL",
+            "NORMAL_OBJECT",
+            "POSITION",
+            "HEIGHT",
+            "MATERIAL_ID",
+            "OBJECT_ID",
+            "WIREFRAME",
+            "AMBIENT_OCCLUSION",
+            "THICKNESS",
+            "BENT_NORMAL",
+            "CURVATURE",
+            "CONVEXITY",
+            "CONCAVITY",
+            "DERIVATIVE",
+            "TRANSFER"
+          ],
+          "name": "Maps",
+          "type": "ENUM"
+        },
+        "max_hit_angle": {
+          "default": 3.141593,
+          "name": "Max Angle",
+          "range": [
+            0.0,
+            3.141593
+          ],
+          "subtype": "ANGLE",
+          "type": "FLOAT"
+        },
+        "max_ray_distance": {
+          "default": 0.0,
+          "name": "Max Ray Distance",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "normal_preset": {
+          "default": "OPEN_GL",
+          "items": [
+            "OPEN_GL",
+            "DIRECT_X",
+            "CUSTOM"
+          ],
+          "name": "Convention",
+          "type": "ENUM"
+        },
+        "normal_space": {
+          "default": "OBJECT",
+          "items": [
+            "OBJECT",
+            "WORLD"
+          ],
+          "name": "Normal Space",
+          "type": "ENUM"
+        },
+        "occluders": {
+          "name": "Occluders",
+          "target": "Collection",
+          "type": "POINTER"
+        },
+        "occlusion_bias": {
+          "default": 0.001,
+          "name": "Bias",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "occlusion_cone": {
+          "default": 1.570796,
+          "name": "Spread",
+          "range": [
+            0.017453,
+            1.570796
+          ],
+          "subtype": "ANGLE",
+          "type": "FLOAT"
+        },
+        "occlusion_cull_backfaces": {
+          "default": false,
+          "name": "Ignore Backfaces",
+          "type": "BOOLEAN"
+        },
+        "occlusion_distance": {
+          "default": 0.0,
+          "name": "Distance",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "occlusion_rays": {
+          "default": 64,
+          "name": "Rays",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "output_directory": {
+          "default": "//textures/",
+          "name": "Directory",
+          "type": "STRING"
+        },
+        "paint_map_resolution_x": {
+          "default": 512,
+          "name": "Paint Resolution X",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "paint_map_resolution_y": {
+          "default": 512,
+          "name": "Paint Resolution Y",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "position_scale": {
+          "default": 1.0,
+          "name": "Position Scale",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "position_scale_mode": {
+          "default": "AUTO",
+          "items": [
+            "AUTO",
+            "MANUAL"
+          ],
+          "name": "Scale",
+          "type": "ENUM"
+        },
+        "position_space": {
+          "default": "OBJECT",
+          "items": [
+            "OBJECT",
+            "WORLD"
+          ],
+          "name": "Position Space",
+          "type": "ENUM"
+        },
+        "prefix": {
+          "default": "bake",
+          "name": "Prefix",
+          "type": "STRING"
+        },
+        "resolution_x": {
+          "default": 1024,
+          "name": "Resolution X",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "resolution_y": {
+          "default": 1024,
+          "name": "Resolution Y",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "seam_dilation": {
+          "default": true,
+          "name": "Seam Aware",
+          "type": "BOOLEAN"
+        },
+        "show_cage": {
+          "default": false,
+          "name": "Show Cage",
+          "type": "BOOLEAN"
+        },
+        "skew_map": {
+          "name": "Skew Map",
+          "target": "Image",
+          "type": "POINTER"
+        },
+        "smooth_dilation": {
+          "default": false,
+          "name": "Smooth Fill",
+          "type": "BOOLEAN"
+        },
+        "ssaa": {
+          "default": "2",
+          "items": [
+            "1",
+            "2",
+            "4",
+            "8"
+          ],
+          "name": "SSAA",
+          "type": "ENUM"
+        },
+        "thickness_distance": {
+          "default": 0.0,
+          "name": "Thickness Distance",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "transfer_attribute": {
+          "default": "",
+          "name": "Attribute",
+          "type": "STRING"
+        },
+        "uv_map": {
+          "default": "",
+          "name": "UV Map",
+          "type": "STRING"
+        },
+        "wireframe_thickness": {
+          "default": 0.005,
+          "name": "Line Width",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        }
+      },
+      "target": "UvenBakeSet",
+      "type": "POINTER"
+    },
     "pack": {
       "name": "pack",
       "properties": {

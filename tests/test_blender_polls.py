@@ -74,15 +74,27 @@ pack.link_resolution = False
 pack.resolution_y = pack.resolution_x // 2
 capture("oblong resolution")
 
+bpy.ops.mesh.primitive_plane_add()
+low = bpy.context.object
+low.name = "panel_low"
+bpy.ops.mesh.primitive_plane_add()
+high = bpy.context.object
+high.name = "panel_high"
+scenes.make_active([low, high])
+scenes.call("object.uven_create_bake_set")
+capture("bake set")
+capture_in_edit_mode("bake set, edit mode", [low])
+
 with patched("NATIVE_AVAILABLE", False):
     capture("no native module")
 
 native = scenes.addon("modules.native")
-gpu_compute_problem = native.gpu_compute_problem
+gpu_problem, gpu_compute_problem = native.gpu_problem, native.gpu_compute_problem
+native.gpu_problem = lambda: "No GPU can bake"
 native.gpu_compute_problem = lambda: "No GPU can pack"
 capture("no GPU")
 capture_in_edit_mode("no GPU, edit mode", [grid])
-native.gpu_compute_problem = gpu_compute_problem
+native.gpu_problem, native.gpu_compute_problem = gpu_problem, gpu_compute_problem
 
 scenes.record("states", states)
 scenes.record("disagreements", disagreements)
