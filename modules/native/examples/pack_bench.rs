@@ -982,7 +982,7 @@ fn main() {
     let uvs: Vec<Vec2> = improvement
         .uvs
         .iter()
-        .flat_map(|flat| flat.chunks_exact(2).map(|pair| Vec2::new(pair[0], pair[1])))
+        .flat_map(|flat| flat.as_chunks::<2>().0.iter().map(|pair| Vec2::new(pair[0], pair[1])))
         .collect();
 
     println!(

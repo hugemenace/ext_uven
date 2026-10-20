@@ -75,8 +75,10 @@ struct Module {
 impl Module {
     fn read(spirv: &[u8]) -> Module {
         let words: Vec<u32> = spirv
-            .chunks_exact(size_of::<u32>())
-            .map(|chunk| u32::from_le_bytes(chunk.try_into().expect("a word is four bytes")))
+            .as_chunks::<{ size_of::<u32>() }>()
+            .0
+            .iter()
+            .map(|&chunk| u32::from_le_bytes(chunk))
             .collect();
 
         assert_eq!(words.first(), Some(&MAGIC), "not SPIR-V");

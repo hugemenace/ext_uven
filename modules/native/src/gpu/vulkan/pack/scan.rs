@@ -417,8 +417,10 @@ pub fn column_map(atlas: &Atlas) -> Vec<u32> {
     }
 
     bytes
-        .chunks_exact(CELLS_PER_WORD as usize)
-        .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+        .as_chunks::<{ CELLS_PER_WORD as usize }>()
+        .0
+        .iter()
+        .map(|&chunk| u32::from_le_bytes(chunk))
         .collect()
 }
 

@@ -84,9 +84,9 @@ pub fn write_png(
     );
 
     for row in (0..height as usize).rev() {
-        let texels = pixels[row * stride..(row + 1) * stride].chunks_exact(CHANNELS);
+        let (texels, _) = pixels[row * stride..(row + 1) * stride].as_chunks::<CHANNELS>();
 
-        for (column, texel) in texels.enumerate() {
+        for (column, texel) in texels.iter().enumerate() {
             for &channel in kept {
                 let value = match (space, channel) {
                     (ColourSpace::Srgb, 0..=2) => srgb(texel[channel]),
@@ -389,7 +389,7 @@ mod tests {
     fn the_validity_mask_is_never_dithered() {
         let mut pixels = flat(0.5, 0.5, 0.5);
 
-        for texel in pixels.chunks_exact_mut(CHANNELS) {
+        for texel in pixels.as_chunks_mut::<CHANNELS>().0 {
             texel[3] = 100.5 / 255.0;
         }
 

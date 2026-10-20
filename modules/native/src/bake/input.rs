@@ -191,7 +191,7 @@ pub(crate) fn triples(values: &[i32], name: &str) -> PyResult<Vec<[u32; 3]>> {
 
     let mut output = Vec::with_capacity(values.len() / 3);
 
-    for triple in values.chunks_exact(3) {
+    for triple in values.as_chunks::<3>().0 {
         if triple.iter().any(|&value| value < 0) {
             return Err(PyValueError::new_err(format!("{name} contains a negative index")));
         }
@@ -232,8 +232,8 @@ fn affine(values: Option<PyReadonlyArray1<f32>>, name: &str) -> PyResult<Affine>
 
     let mut rows = [[0.0f32; 4]; 3];
 
-    for (row, chunk) in values.chunks_exact(4).enumerate() {
-        rows[row].copy_from_slice(chunk);
+    for (row, chunk) in values.as_chunks::<4>().0.iter().enumerate() {
+        rows[row] = *chunk;
     }
 
     let transform = Affine { rows };
@@ -251,7 +251,9 @@ pub(crate) fn vectors(values: &[f32], name: &str) -> PyResult<Vec<Vec3>> {
     }
 
     Ok(values
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|xyz| Vec3::new(xyz[0], xyz[1], xyz[2]))
         .collect())
 }
@@ -391,16 +393,18 @@ impl BakeMeshInput {
                 triangle_vertices,
                 triangle_loops,
                 triangle_polygons,
-                corner_uvs: uvs.chunks_exact(2).map(|pair| Vec2::new(pair[0], pair[1])).collect(),
+                corner_uvs: uvs
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|pair| Vec2::new(pair[0], pair[1]))
+                    .collect(),
                 corner_normals: normals,
                 vertex_averaged_normals,
                 corner_tangents: vectors(tangents, "corner_tangents")?,
                 bitangent_signs: signs.to_vec(),
                 polygon_materials: materials.to_vec(),
-                attribute: attribute
-                    .chunks_exact(4)
-                    .map(|rgba| [rgba[0], rgba[1], rgba[2], rgba[3]])
-                    .collect(),
+                attribute: attribute.as_chunks::<4>().0.to_vec(),
                 attribute_corners,
             }),
         })
@@ -685,7 +689,7 @@ impl BakeSettings {
             position_scale,
             derivative_scale: derivative_scale.max(0.0),
             id_source,
-            material_colours: colours.chunks_exact(3).map(|rgb| [rgb[0], rgb[1], rgb[2]]).collect(),
+            material_colours: colours.as_chunks::<3>().0.to_vec(),
             object_from_world: affine(object_from_world, "object_from_world")?,
             object_normals_from_world: affine(object_normals_from_world, "object_normals_from_world")?,
             bent_tangent_space,

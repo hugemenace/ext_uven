@@ -243,7 +243,7 @@ pub fn flatten(set: &IslandSet, meshes: &[Vec<f32>]) -> Vec<Vec2> {
     let mut uvs = Vec::with_capacity(set.uvs.len());
 
     for mesh in meshes {
-        for pair in mesh.chunks_exact(2) {
+        for pair in mesh.as_chunks::<2>().0 {
             uvs.push(Vec2::new(pair[0], pair[1]));
         }
     }

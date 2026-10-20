@@ -78,7 +78,7 @@ fn triples(values: &[i32], name: &str) -> PyResult<Vec<[u32; 3]>> {
 
     let mut output = Vec::with_capacity(values.len() / 3);
 
-    for triple in values.chunks_exact(3) {
+    for triple in values.as_chunks::<3>().0 {
         if triple.iter().any(|&value| value < 0) {
             return Err(PyValueError::new_err(format!("{name} contains a negative index")));
         }
@@ -143,8 +143,13 @@ impl PackMesh {
             return Err(PyValueError::new_err("polygon_stack_group must be one entry per face"));
         }
 
-        let corner_uvs: Vec<Vec2> = uvs.chunks_exact(2).map(|pair| Vec2::new(pair[0], pair[1])).collect();
-        let vertex_positions: Vec<[f32; 3]> = positions.chunks_exact(3).map(|xyz| [xyz[0], xyz[1], xyz[2]]).collect();
+        let corner_uvs: Vec<Vec2> = uvs
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| Vec2::new(pair[0], pair[1]))
+            .collect();
+        let vertex_positions: Vec<[f32; 3]> = positions.as_chunks::<3>().0.to_vec();
 
         for triple in &triangle_loops {
             if triple.iter().any(|&index| index as usize >= corner_count) {

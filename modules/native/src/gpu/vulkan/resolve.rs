@@ -467,7 +467,7 @@ pub fn resolve(
     let valid = flags.iter().map(|flag| *flag != 0).collect();
 
     if kind == MapKind::Derivative {
-        for texel in pixels.chunks_exact_mut(CHANNELS) {
+        for texel in pixels.as_chunks_mut::<CHANNELS>().0 {
             let slope = normal::slope_from_normal([texel[0], texel[1], texel[2]], options.derivative_scale);
 
             texel[..3].copy_from_slice(&slope);
@@ -503,7 +503,9 @@ pub fn guide(
     // The shader writes the chart plus one, so that zero can still mean nothing resolved here: a texel with no chart
     // and a texel with no hit are the same texel. It sets the top bit where the island covers only part of the texel.
     let guides = values
-        .chunks_exact(GUIDE_FLOATS)
+        .as_chunks::<GUIDE_FLOATS>()
+        .0
+        .iter()
         .zip(&flags)
         .map(|(texel, flag)| Guide {
             normal: Vec3::new(texel[0], texel[1], texel[2]),

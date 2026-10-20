@@ -152,7 +152,7 @@ pub fn flip(image: &mut BakeImage, channels: &[Channel; CHANNELS], key: &str, co
         return;
     }
 
-    for texel in image.pixels.chunks_exact_mut(CHANNELS) {
+    for texel in image.pixels.as_chunks_mut::<CHANNELS>().0 {
         for (value, flip) in texel.iter_mut().zip(flipped) {
             if flip {
                 *value = 1.0 - *value;

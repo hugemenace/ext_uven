@@ -135,10 +135,7 @@ fn triples(flat: Vec<u32>) -> io::Result<Vec<[u32; 3]>> {
         ));
     }
 
-    Ok(flat
-        .chunks_exact(3)
-        .map(|chunk| [chunk[0], chunk[1], chunk[2]])
-        .collect())
+    Ok(flat.as_chunks::<3>().0.to_vec())
 }
 
 pub fn write_to(output: impl Write, meshes: &[PackMesh], settings: &PackSettings) -> io::Result<()> {
@@ -236,14 +233,12 @@ pub fn read_from(input: impl Read) -> io::Result<(Vec<PackMesh>, PackSettings)> 
         let triangle_polygons = reader.u32s()?;
         let corner_uvs = reader
             .f32s()?
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| Vec2::new(pair[0], pair[1]))
             .collect();
-        let vertex_positions = reader
-            .f32s()?
-            .chunks_exact(3)
-            .map(|xyz| [xyz[0], xyz[1], xyz[2]])
-            .collect();
+        let vertex_positions = reader.f32s()?.as_chunks::<3>().0.to_vec();
 
         meshes.push(PackMesh {
             triangle_loops,
