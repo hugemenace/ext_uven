@@ -9,15 +9,9 @@
 # ~~~
 
 
-import os
-import json
-
 from pathlib import Path
-from tests.test_blender_registration import UPDATE_VARIABLE
-from tests.blender_session import NEEDS_BLENDER, Session, run
+from tooling.lib.blender_session import Session, run, snapshot
 
-
-pytestmark = NEEDS_BLENDER
 
 SNAPSHOT = Path(__file__).resolve().parent / "snapshots" / "polls.json"
 
@@ -55,16 +49,16 @@ def patched(attribute, value):
         for loaded, original in zip(modules, originals):
             setattr(loaded, attribute, original)
 
-scenes.fake_gpu()
+uven_scenes.fake_gpu()
 scenes.clear_scene()
 capture("nothing selected")
 
-grid = scenes.quad_grid("Grid", 2, 2, 0.05)
+grid = uven_scenes.quad_grid("Grid", 2, 2, 0.05)
 scenes.make_active([grid])
 capture("mesh selected")
 capture_in_edit_mode("edit mode", [grid])
 
-pack = scenes.pack_settings()
+pack = uven_scenes.pack_settings()
 pack.texel_density_mode = "SET"
 capture_in_edit_mode("edit mode, set density", [grid])
 density = pack.density_px_per_meter
@@ -102,10 +96,10 @@ for output in shader.outputs:
 with patched("NATIVE_AVAILABLE", False):
     capture("no native module")
 
-scenes.fake_gpu("No GPU can bake", "No GPU can pack")
+uven_scenes.fake_gpu("No GPU can bake", "No GPU can pack")
 capture("no GPU")
 capture_in_edit_mode("no GPU, edit mode", [grid])
-scenes.fake_gpu()
+uven_scenes.fake_gpu()
 
 material = bpy.data.materials.new("Panel")
 material.use_nodes = True
@@ -132,8 +126,5 @@ def test_every_poll_message_matches_the_snapshot(blender: Session, tmp_path: Pat
     results = run(blender, SCRIPT, tmp_path).results
     states = results["states"]
 
-    if os.environ.get(UPDATE_VARIABLE):
-        SNAPSHOT.write_text(json.dumps(states, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
     assert results["disagreements"] == []
-    assert states == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    assert states == snapshot(SNAPSHOT, states)

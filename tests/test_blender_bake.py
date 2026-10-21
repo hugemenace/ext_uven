@@ -11,10 +11,8 @@
 
 from pathlib import Path
 from tests.native_module import NEEDS_GPU
-from tests.blender_session import NEEDS_BLENDER, Session, run
+from tooling.lib.blender_session import Session, run
 
-
-pytestmark = NEEDS_BLENDER
 
 # Each map's file is named `{prefix}_{suffix}.png`, so a changed suffix renames the user's files.
 MAP_SUFFIXES = {
@@ -51,7 +49,7 @@ high.name = "panel_high"
 for name in ("Red", "Blue"):
     high.data.materials.append(bpy.data.materials.new(name))
 high.data.polygons[0].material_index = 1
-settings = scenes.bake_settings()
+settings = uven_scenes.bake_settings()
 # If Follow Pack Resolution is turned off, the packer's size is copied in, so the size is set afterwards.
 settings.follow_pack_resolution = False
 settings.resolution_x = 64
@@ -70,7 +68,7 @@ def test_every_map_keeps_its_file_name_and_is_written_as_data(blender: Session, 
 maps = scenes.addon("modules.lib.bake_maps")
 scenes.record("suffixes", {entry.identifier: entry.suffix for entry in maps.MAPS})
 scenes.record("srgb", sorted(entry.identifier for entry in maps.MAPS if entry.srgb))
-scenes.record("path", scenes.bake_settings().resolve_output_path("normal"))
+scenes.record("path", uven_scenes.bake_settings().resolve_output_path("normal"))
 """
     results = run(blender, script, tmp_path).results
 
@@ -137,7 +135,7 @@ scenes.record("empty", scenes.polls("object.uven_clear_bake_set"))
 
 def test_bake_needs_object_mode_and_a_bake_set(blender: Session, tmp_path: Path) -> None:
     script = bake_scene(tmp_path) + """
-scenes.fake_gpu()
+uven_scenes.fake_gpu()
 scenes.record("no set", scenes.polls("object.uven_bake"))
 scenes.call("object.uven_create_bake_set")
 scenes.record("object", scenes.polls("object.uven_bake"))
@@ -284,7 +282,7 @@ def test_debug_timings_print_and_save_the_bake_profile(blender: Session, tmp_pat
     script = bake_scene(tmp_path) + """
 import os
 import json
-module = os.environ["UVEN_TEST_MODULE"]
+module = scenes.module_name()
 preferences = bpy.context.preferences.addons[module].preferences
 preferences.debug_timings = True
 scenes.call("object.uven_create_bake_set")

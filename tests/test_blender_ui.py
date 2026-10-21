@@ -9,21 +9,25 @@
 # ~~~
 
 
-# Background Blender cannot draw, so these tests draw every panel, menu and preference tab into a
-# recorder that checks each property, operator, menu and list the draw names against what is registered.
-
-
 from pathlib import Path
 from tests.test_blender_bake import bake_scene
+from tooling.lib.blender_session import Session, run
 from tests.test_blender_pack import SCENE as PACK_SCENE
-from tests.blender_session import NEEDS_BLENDER, Session, run
 
 
-pytestmark = NEEDS_BLENDER
+# Background Blender cannot draw, so these tests draw every panel, menu and preference tab into a recorder that
+# checks each property, operator, menu and list the draw names against what is registered. The menus and the
+# entry UVen adds to the Add menu belong to the Shader Editor, so they are drawn as if in the Shader Editor.
+DRAW_EVERYTHING = """
+import bpy
+def draw_everything():
+    return scenes.draw_everything("NODE_EDITOR", [bpy.types.NODE_MT_add])
+"""
 
 
 def test_every_panel_draws_in_a_new_scene(blender: Session, tmp_path: Path) -> None:
-    results = run(blender, 'scenes.record("ui", scenes.draw_everything())\n', tmp_path).results["ui"]
+    script = DRAW_EVERYTHING + 'scenes.record("ui", draw_everything())\n'
+    results = run(blender, script, tmp_path).results["ui"]
 
     assert results["problems"] == []
     assert {name: state for name, state in results["drawn"].items() if state not in ("drawn", "hidden")} == {}
@@ -32,8 +36,8 @@ def test_every_panel_draws_in_a_new_scene(blender: Session, tmp_path: Path) -> N
 # With a mesh in Edit Mode, a bake set, results from each tool and every output
 # preset, each panel draws the parts that only appear once there is something to show.
 def test_every_panel_draws_with_results_to_show(blender: Session, tmp_path: Path) -> None:
-    script = bake_scene(tmp_path) + PACK_SCENE.replace("scenes.clear_scene()\n", "") + """
-pack = scenes.pack_settings()
+    script = DRAW_EVERYTHING + bake_scene(tmp_path) + PACK_SCENE.replace("scenes.clear_scene()\n", "") + """
+pack = uven_scenes.pack_settings()
 pack.last_island_count = 9
 pack.last_fill = 0.8
 pack.last_stacked_count = 2
@@ -56,7 +60,7 @@ shader.target_object = low
 for preset in ("albedo", "normal", "mixmap", "EMPTY"):
     scenes.call("node.uven_add_output", preset=preset)
 shader.last_outputs = 3
-scenes.record("ui", scenes.in_edit_mode([grid], scenes.draw_everything))
+scenes.record("ui", scenes.in_edit_mode([grid], draw_everything))
 """
     results = run(blender, script, tmp_path).results["ui"]
 
@@ -68,7 +72,7 @@ def test_the_recorder_reports_names_that_are_not_registered(blender: Session, tm
     script = """
 problems = []
 layout = scenes.LayoutRecorder(None, problems, "check")
-settings = scenes.pack_settings()
+settings = uven_scenes.pack_settings()
 layout.prop(settings, "resolution_x")
 layout.prop(settings, "not_a_setting")
 layout.operator("uv.uven_pack_islands")

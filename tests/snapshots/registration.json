@@ -64,7 +64,34 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "targets": {
+          "name": "targets",
+          "properties": {
+            "color": {
+              "default": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "name": "Color",
+              "range": [
+                0.0,
+                1.0
+              ],
+              "subtype": "COLOR",
+              "type": "FLOAT"
+            },
+            "selected": {
+              "default": false,
+              "name": "Selected",
+              "type": "BOOLEAN"
+            }
+          },
+          "target": "UvenIdMaskTarget",
+          "type": "COLLECTION"
+        }
+      }
     },
     "NODE_OT_uven_add_output": {
       "bl_description": "Add an output texture to the list",
@@ -75,7 +102,19 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "preset": {
+          "default": "EMPTY",
+          "items": [
+            "EMPTY",
+            "albedo",
+            "normal",
+            "mixmap"
+          ],
+          "name": "Preset",
+          "type": "ENUM"
+        }
+      }
     },
     "NODE_OT_uven_move_output": {
       "bl_description": "Move the active output texture up or down the list",
@@ -86,7 +125,18 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "offset": {
+          "default": -1,
+          "name": "Offset",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        }
+      }
     },
     "NODE_OT_uven_remove_output": {
       "bl_description": "Remove the active output texture",
@@ -108,7 +158,18 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "value": {
+          "default": 1024,
+          "name": "Resolution",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        }
+      }
     },
     "NODE_PT_uven_bake": {
       "bl_category": "UVen",
@@ -226,7 +287,18 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "value": {
+          "default": 1024,
+          "name": "Resolution",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        }
+      }
     },
     "UVEN_MT_shader": {
       "bl_idname": "UVEN_MT_shader",
@@ -253,7 +325,18 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "index": {
+          "default": 0,
+          "name": "Index",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        }
+      }
     },
     "UV_OT_uven_pack_islands": {
       "bl_description": "Pack the selected faces by UV island. Press Esc to stop early and keep the best pack so far",
@@ -285,7 +368,18 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "value": {
+          "default": 20.48,
+          "name": "Target Density",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        }
+      }
     },
     "UV_OT_uven_set_resolution": {
       "bl_description": "Set the texture width and height to this size",
@@ -296,7 +390,18 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "value": {
+          "default": 2048,
+          "name": "Resolution",
+          "range": [
+            1,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        }
+      }
     },
     "UV_OT_uven_solve_texture_size": {
       "bl_description": "Find the smallest texture sizes that fit the selected faces at the target texel density",
@@ -337,7 +442,13 @@
         "REGISTER",
         "UNDO"
       ],
-      "properties": {}
+      "properties": {
+        "all_groups": {
+          "default": false,
+          "name": "All Stacks",
+          "type": "BOOLEAN"
+        }
+      }
     },
     "VIEW3D_PT_uven_bake": {
       "bl_category": "UVen",

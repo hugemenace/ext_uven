@@ -12,10 +12,7 @@
 import pytest
 
 from pathlib import Path
-from tests.blender_session import NEEDS_BLENDER, Session, run
-
-
-pytestmark = NEEDS_BLENDER
+from tooling.lib.blender_session import Session, run
 
 
 # Each preset sets a square size, so it links the two axes again.
@@ -44,7 +41,7 @@ scenes.record("state", [settings.resolution_x, settings.resolution_y, settings.l
 
 def test_swap_resolution_swaps_the_axes_only_when_they_differ(blender: Session, tmp_path: Path) -> None:
     script = """
-settings = scenes.pack_settings()
+settings = uven_scenes.pack_settings()
 settings.link_resolution = False
 settings.resolution_x = 1024
 settings.resolution_y = 1024
@@ -80,8 +77,8 @@ scenes.record("unlinked", [settings.resolution_x, settings.resolution_y])
 # packer's size is copied in, so the bake keeps the same size until it is changed.
 def test_the_map_baker_follows_the_packer_until_told_not_to(blender: Session, tmp_path: Path) -> None:
     script = """
-pack = scenes.pack_settings()
-settings = scenes.bake_settings()
+pack = uven_scenes.pack_settings()
+settings = uven_scenes.bake_settings()
 pack.link_resolution = False
 pack.resolution_x = 2048
 pack.resolution_y = 512
@@ -101,8 +98,8 @@ scenes.record("copied", [settings.resolution_x, settings.resolution_y, settings.
 def test_the_shader_bake_follows_the_map_baker(blender: Session, tmp_path: Path) -> None:
     script = """
 import bpy
-pack = scenes.pack_settings()
-baker = scenes.bake_settings()
+pack = uven_scenes.pack_settings()
+baker = uven_scenes.bake_settings()
 shader = bpy.context.scene.uven.shader_bake
 pack.link_resolution = False
 pack.resolution_x = 2048

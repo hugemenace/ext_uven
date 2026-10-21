@@ -18,19 +18,16 @@ import pytest
 from pathlib import Path
 from tests.native_module import NEEDS_GPU
 from tests.test_blender_bake import bake_scene
+from tooling.lib.blender_session import Session, run
 from tests.test_blender_pack import SCENE as PACK_SCENE
-from tests.blender_session import NEEDS_BLENDER, Session, run
-
-
-pytestmark = NEEDS_BLENDER
 
 
 # Each stacked island is labelled with its group at the centre of its UVs, and unstacked islands get no label.
 def test_the_stack_overlay_labels_each_stacked_island_at_its_centre(blender: Session, tmp_path: Path) -> None:
     script = PACK_SCENE + """
-scenes.select_quads(grid, [0, 2])
+uven_scenes.select_quads(grid, [0, 2])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
-scenes.select_quads(grid, [4, 5])
+uven_scenes.select_quads(grid, [4, 5])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
 overlay = scenes.addon("modules.ui.stack_overlay")
 meshes = scenes.addon("common.meshes")

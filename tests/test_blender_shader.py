@@ -11,11 +11,9 @@
 
 from pathlib import Path
 from tests.png_files import read_png
+from tooling.lib.blender_session import Session, run
 from tests.bake_scenes import EIGHT_BIT_MAXIMUM, texel_values
-from tests.blender_session import NEEDS_BLENDER, Session, run
 
-
-pytestmark = NEEDS_BLENDER
 
 COLOUR = (0.2, 0.4, 0.6)
 
@@ -174,7 +172,7 @@ scenes.record("copies removed", sorted(material.name for material in bpy.data.ma
 def test_a_baked_map_source_reads_the_map_bakers_file(blender: Session, tmp_path: Path) -> None:
     script = shader_scene(tmp_path) + """
 import numpy as np
-baker = scenes.bake_settings()
+baker = uven_scenes.bake_settings()
 baker.output_directory = OUTPUT
 occlusion = bpy.data.images.new("occlusion", 16, 16)
 occlusion.pixels.foreach_set(np.tile(np.array([0.25, 0.25, 0.25, 1.0], dtype=np.float32), 16 * 16))
@@ -197,7 +195,7 @@ scenes.record("result", scenes.call("object.uven_bake_shader"))
 
 def test_an_output_whose_map_is_not_baked_is_skipped(blender: Session, tmp_path: Path) -> None:
     script = shader_scene(tmp_path) + """
-scenes.bake_settings().output_directory = OUTPUT
+uven_scenes.bake_settings().output_directory = OUTPUT
 scenes.call("node.uven_add_output", preset="mixmap")
 scenes.record("result", scenes.call("object.uven_bake_shader"))
 scenes.record("outputs", settings.last_outputs)

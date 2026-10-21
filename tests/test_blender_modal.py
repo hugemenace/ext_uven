@@ -16,12 +16,10 @@
 from pathlib import Path
 from tests.test_blender_bake import bake_scene
 from tests.test_blender_shader import shader_scene
+from tooling.lib.blender_session import Session, run
 from tests.test_blender_pack import SCENE as PACK_SCENE
 from tests.native_module import NEEDS_GPU, NEEDS_GPU_COMPUTE
-from tests.blender_session import NEEDS_BLENDER, Session, run
 
-
-pytestmark = NEEDS_BLENDER
 
 # The window manager calls of a modal operator that started, showed progress, then removed its timer and progress bar.
 MODAL_CALLS = [
@@ -37,12 +35,12 @@ MODAL_CALLS = [
 @NEEDS_GPU_COMPUTE
 def test_a_modal_pack_writes_its_best_layout_and_cleans_up(blender: Session, tmp_path: Path) -> None:
     script = PACK_SCENE + """
-scenes.select_quads(grid, range(9))
-before = scenes.read_uvs(grid)
+uven_scenes.select_quads(grid, range(9))
+before = uven_scenes.read_uvs(grid)
 cls = scenes.addon("modules.pack.pack_islands").UV_OT_uven_pack_islands
 outcome = scenes.in_edit_mode([grid], lambda: scenes.drive_modal(cls))
 scenes.record("outcome", outcome)
-scenes.record("changed", scenes.read_uvs(grid) != before)
+scenes.record("changed", uven_scenes.read_uvs(grid) != before)
 """
     results = run(blender, script, tmp_path).results
 
@@ -58,7 +56,7 @@ def test_esc_stops_a_modal_pack_and_keeps_the_best_layout(blender: Session, tmp_
     script = PACK_SCENE + """
 settings.search_seconds = 600.0
 settings.stall_seconds = 600.0
-scenes.select_quads(grid, range(9))
+uven_scenes.select_quads(grid, range(9))
 cls = scenes.addon("modules.pack.pack_islands").UV_OT_uven_pack_islands
 def has_a_layout(operator):
     return operator._best is not None
@@ -80,7 +78,7 @@ settings.density_px_per_meter = 48.0
 settings.padding_mode = "MANUAL"
 settings.solve_minimum_size = 64
 settings.solve_maximum_size = 1024
-scenes.select_quads(grid, range(9))
+uven_scenes.select_quads(grid, range(9))
 cls = scenes.addon("modules.pack.solve_texture_size").UV_OT_uven_solve_texture_size
 outcome = scenes.in_edit_mode([grid], lambda: scenes.drive_modal(cls))
 scenes.record("outcome", outcome)

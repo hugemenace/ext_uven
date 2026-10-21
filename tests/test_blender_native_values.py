@@ -10,10 +10,8 @@
 
 
 from pathlib import Path
-from tests.blender_session import NEEDS_BLENDER, Session, run
+from tooling.lib.blender_session import Session, run
 
-
-pytestmark = NEEDS_BLENDER
 
 # Each Python table of values that are passed to the native module, and the native constant each value stands for.
 NATIVE_TABLES = {

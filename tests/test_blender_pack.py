@@ -11,15 +11,13 @@
 
 from pathlib import Path
 from tests.native_module import NEEDS_GPU_COMPUTE
-from tests.blender_session import NEEDS_BLENDER, Session, run
+from tooling.lib.blender_session import Session, run
 
-
-pytestmark = NEEDS_BLENDER
 
 SCENE = """
 scenes.clear_scene()
-grid = scenes.quad_grid("Grid", 3, 3, 0.05)
-settings = scenes.pack_settings()
+grid = uven_scenes.quad_grid("Grid", 3, 3, 0.05)
+settings = uven_scenes.pack_settings()
 settings.resolution_x = 512
 settings.resolution_y = 512
 # The operator has no round limit, so with both clocks at zero only Esc would stop the search. The clocks are long
@@ -31,7 +29,7 @@ settings.stall_seconds = 1.0
 
 def test_the_pack_operators_need_edit_mode(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-scenes.fake_gpu()
+uven_scenes.fake_gpu()
 for idname in ("uv.uven_pack_islands", "uv.uven_stack_islands", "uv.uven_unstack_islands"):
     scenes.make_active([grid])
     scenes.record(f"object {idname}", scenes.polls(idname))
@@ -48,7 +46,7 @@ for idname in ("uv.uven_pack_islands", "uv.uven_stack_islands", "uv.uven_unstack
 # density mode, the islands scale with the sheet, so every size gives the same fill.
 def test_solve_texture_size_needs_a_fixed_target_density(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-scenes.fake_gpu()
+uven_scenes.fake_gpu()
 scenes.make_active([grid])
 scenes.record("object", scenes.polls("uv.uven_solve_texture_size"))
 for mode in ("KEEP", "SET"):
@@ -65,10 +63,10 @@ scenes.record("zero", scenes.in_edit_mode([grid], lambda: scenes.polls("uv.uven_
 @NEEDS_GPU_COMPUTE
 def test_pack_islands_moves_every_selected_island_into_the_tile(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-before = scenes.read_uvs(grid)
-scenes.select_quads(grid, range(9))
+before = uven_scenes.read_uvs(grid)
+uven_scenes.select_quads(grid, range(9))
 scenes.record("result", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_pack_islands")))
-after = scenes.read_uvs(grid)
+after = uven_scenes.read_uvs(grid)
 scenes.record("changed", before != after)
 scenes.record("range", [min(after), max(after)])
 scenes.record("islands", settings.last_island_count)
@@ -90,11 +88,11 @@ scenes.record("mode", grid.mode)
 @NEEDS_GPU_COMPUTE
 def test_pack_islands_leaves_unselected_faces_where_they_were(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-before = scenes.read_uvs(grid)
-scenes.select_quads(grid, [0, 1])
+before = uven_scenes.read_uvs(grid)
+uven_scenes.select_quads(grid, [0, 1])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_pack_islands"))
-after = scenes.read_uvs(grid)
-corners = 2 * scenes.CORNERS_PER_QUAD * 2
+after = uven_scenes.read_uvs(grid)
+corners = 2 * uven_scenes.CORNERS_PER_QUAD * 2
 scenes.record("selected changed", before[:corners] != after[:corners])
 scenes.record("others kept", before[corners:] == after[corners:])
 scenes.record("islands", settings.last_island_count)
@@ -108,12 +106,12 @@ scenes.record("islands", settings.last_island_count)
 def test_pack_islands_keeps_pinned_islands_when_locking_pins(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
 settings.lock_mode = "PINNED"
-scenes.pin_quads(grid, [4])
-before = scenes.read_uvs(grid)
-scenes.select_quads(grid, range(9))
+uven_scenes.pin_quads(grid, [4])
+before = uven_scenes.read_uvs(grid)
+uven_scenes.select_quads(grid, range(9))
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_pack_islands"))
-after = scenes.read_uvs(grid)
-pinned = slice(4 * scenes.CORNERS_PER_QUAD * 2, 5 * scenes.CORNERS_PER_QUAD * 2)
+after = uven_scenes.read_uvs(grid)
+pinned = slice(4 * uven_scenes.CORNERS_PER_QUAD * 2, 5 * uven_scenes.CORNERS_PER_QUAD * 2)
 scenes.record("pinned kept", before[pinned] == after[pinned])
 scenes.record("locked", settings.last_locked_count)
 """
@@ -124,12 +122,12 @@ scenes.record("locked", settings.last_locked_count)
 
 def test_stack_islands_marks_the_selected_islands_with_one_group(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-scenes.select_quads(grid, [0, 2])
+uven_scenes.select_quads(grid, [0, 2])
 scenes.record("result", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands")))
-scenes.record("groups", scenes.read_face_attribute(grid, "uven_stack"))
-scenes.select_quads(grid, [3, 4])
+scenes.record("groups", uven_scenes.read_face_attribute(grid, "uven_stack"))
+uven_scenes.select_quads(grid, [3, 4])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
-scenes.record("second", scenes.read_face_attribute(grid, "uven_stack"))
+scenes.record("second", uven_scenes.read_face_attribute(grid, "uven_stack"))
 """
     outcome = run(blender, script, tmp_path)
     results = outcome.results
@@ -142,9 +140,9 @@ scenes.record("second", scenes.read_face_attribute(grid, "uven_stack"))
 
 def test_stack_islands_needs_two_whole_islands(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-scenes.select_quads(grid, [0])
+uven_scenes.select_quads(grid, [0])
 scenes.record("result", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands")))
-scenes.record("groups", scenes.read_face_attribute(grid, "uven_stack"))
+scenes.record("groups", uven_scenes.read_face_attribute(grid, "uven_stack"))
 """
     outcome = run(blender, script, tmp_path)
 
@@ -155,13 +153,13 @@ scenes.record("groups", scenes.read_face_attribute(grid, "uven_stack"))
 # If unstacking leaves a group with one island, that group is cleared too, since a stack needs two islands.
 def test_unstack_islands_clears_the_selection_and_any_group_left_with_one(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-scenes.select_quads(grid, [0, 1, 2])
+uven_scenes.select_quads(grid, [0, 1, 2])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
-scenes.select_quads(grid, [3, 4])
+uven_scenes.select_quads(grid, [3, 4])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
-scenes.select_quads(grid, [0, 3])
+uven_scenes.select_quads(grid, [0, 3])
 scenes.record("result", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_unstack_islands")))
-scenes.record("groups", scenes.read_face_attribute(grid, "uven_stack"))
+scenes.record("groups", uven_scenes.read_face_attribute(grid, "uven_stack"))
 """
     outcome = run(blender, script, tmp_path)
 
@@ -172,11 +170,11 @@ scenes.record("groups", scenes.read_face_attribute(grid, "uven_stack"))
 
 def test_unstack_all_groups_removes_the_attribute(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
-scenes.select_quads(grid, [0, 1])
+uven_scenes.select_quads(grid, [0, 1])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
-scenes.select_quads(grid, [])
+uven_scenes.select_quads(grid, [])
 scenes.record("result", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_unstack_islands", all_groups=True)))
-scenes.record("groups", scenes.read_face_attribute(grid, "uven_stack"))
+scenes.record("groups", uven_scenes.read_face_attribute(grid, "uven_stack"))
 scenes.record("again", scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_unstack_islands", all_groups=True)))
 """
     outcome = run(blender, script, tmp_path)
@@ -223,7 +221,7 @@ settings.border_px = 4
 settings.solve_minimum_size = 64
 settings.solve_maximum_size = 1024
 settings.solve_seconds = 0.0
-scenes.select_quads(grid, range(9))
+uven_scenes.select_quads(grid, range(9))
 """
 
 

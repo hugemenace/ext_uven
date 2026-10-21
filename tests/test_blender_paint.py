@@ -13,10 +13,7 @@ import pytest
 
 from pathlib import Path
 from tests.test_blender_bake import bake_scene
-from tests.blender_session import NEEDS_BLENDER, Session, run
-
-
-pytestmark = NEEDS_BLENDER
+from tooling.lib.blender_session import Session, run
 
 
 def test_a_new_cage_map_is_mid_grey_and_a_new_skew_map_is_white(blender: Session, tmp_path: Path) -> None:
