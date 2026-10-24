@@ -15,20 +15,21 @@ GPU UV packing and hardware ray-traced texture baking
 This is the recommended way to install, because Blender then keeps UVen up to date.
 
 1. In Blender, open **Edit › Preferences › Get Extensions**.
-2. Open the **Repositories** menu at the top right, choose **+ › Add Remote Repository**, and enter:
+2. Open the **Repositories** menu, choose **+**, then **Add Remote Repository**.
+3. Enter this URL, turn on **Check for Updates on Startup**, and choose **Create**:
 
    ```
-   https://blender-repo.hugemenace.co/index.json
+   https://extensions.hugemenace.co/index.json
    ```
 
-3. Search for **UVen** and select **Install**.
+4. Search for **UVen** and choose **Install**.
 
-[extensions.hugemenace.co](https://extensions.hugemenace.co) has the same steps with screenshots, and lists every Huge Menace extension.
+[UVen's page](https://extensions.hugemenace.co/uven) has the same steps, and [extensions.hugemenace.co](https://extensions.hugemenace.co) lists every Huge Menace extension.
 
 ### Offline, from GitHub Releases
 
-1. Download `uven-<version>-<platform>.zip` for your platform from the [latest release](https://github.com/hugemenace/ext_uven/releases/latest).
-2. In Blender, open **Edit › Preferences › Get Extensions**, open the menu at the top right, and choose **Install from Disk**.
+1. Download `uven-<version>-<platform>.zip` for your platform from the [latest release](https://github.com/hugemenace/ext_uven/releases/latest), or from [UVen's page](https://extensions.hugemenace.co/uven).
+2. In Blender, open **Edit › Preferences › Get Extensions**, open the menu beside **Repositories**, and choose **Install from Disk**.
 3. Select the zip you downloaded.
 
 Blender doesn't update an extension installed from disk. Install the next release the same way, or switch to the extension repository.
@@ -36,6 +37,10 @@ Blender doesn't update an extension installed from disk. Install the next releas
 ### Your Settings
 
 UVen saves its preferences to `uven_preferences.json` in Blender's config folder, and restores them when it is installed again. Settings carry over when you reinstall, update, or move between the two install methods.
+
+## Using It
+
+The full documentation is at [extensions.hugemenace.co/uven/docs](https://extensions.hugemenace.co/uven/docs).
 
 ## Reporting Issues
 
