@@ -22,7 +22,7 @@
 //
 // A machine with no capable card skips with a printed reason, as in `gpu_device.rs`.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use _native::bake::bevel::Bevel;
 use _native::bake::cage::Cage;
@@ -103,6 +103,11 @@ fn trace(
     trace_bevelled(low, highs, cage, selection, max_ray_distance, cage_map, &Bevel::none())
 }
 
+// Each test opens its own device and builds acceleration structures on it. If several tests
+// build them at once, the driver can report "Out of memory" even for a small structure. The
+// harness runs these tests in parallel, so every trace takes this lock first.
+static TRACING: Mutex<()> = Mutex::new(());
+
 #[allow(clippy::too_many_arguments)]
 fn trace_bevelled(
     low: &BakeMesh,
@@ -113,6 +118,8 @@ fn trace_bevelled(
     cage_map: Option<&PaintMap>,
     bevel: &Bevel,
 ) -> Option<(Vec<Projection>, [u32; 4])> {
+    let _held = TRACING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+
     let Ok(_) = device::survey() else {
         println!("skipped — {}", device::problem().unwrap_or("no capable device"));
 
