@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-10-24
+
+### Bug Fixes
+
+- Stop four tracebacks printing when UVen is enabled
+
 ## 1.0.0 — 2026-10-20
 
 ### Features
