@@ -23,8 +23,9 @@ METADATA: Metadata = {
 HOST = Host(
     name="UVen",
     metadata=METADATA,
-    support_url="https://www.hugemenace.co/discord",
+    support_url="https://extensions.hugemenace.co/uven/docs/support",
     links=(
+        Link("Documentation", "HELP", "https://extensions.hugemenace.co/uven/docs"),
         Link("YouTube", "URL", "https://www.hugemenace.co/youtube"),
         Link("Discord", "COMMUNITY", "https://www.hugemenace.co/discord"),
         Link("Patreon", "FUND", "https://www.hugemenace.co/patreon"),
