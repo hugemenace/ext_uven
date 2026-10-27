@@ -23,7 +23,7 @@ ext_uven/
 ├── modules/
 │   ├── native/               the Rust crate, the typed stubs for its module, and the loader for its binary
 │   ├── config/               the panels' tab, layout values and resolution presets, and the paint maps' resolution
-│   ├── preferences/          UvenPreferences, with its General and About tabs
+│   ├── preferences/          UvenPreferences, with its General and About tabs, and the usage stats setting
 │   ├── properties/           scene.uven (pack settings, bake set, shader bake settings) and its typed accessors
 │   ├── lib/                  marshalling, bake groups and maps, BVH cache, ID masks, output textures, paint maps, polls
 │   ├── core/                 the operator base and the Set Resolution operators each editor shares

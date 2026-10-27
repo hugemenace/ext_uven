@@ -543,6 +543,11 @@
       "name": "Bake Profile",
       "type": "BOOLEAN"
     },
+    "send_usage_stats": {
+      "default": true,
+      "name": "Send anonymous usage stats",
+      "type": "BOOLEAN"
+    },
     "tab": {
       "default": "GENERAL",
       "items": [

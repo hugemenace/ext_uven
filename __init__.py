@@ -18,6 +18,7 @@ METADATA: Metadata = {
     "version": (1, 0, 2),
     "hash": None,
     "rev": None,
+    "formal_release": False,
 }
 
 HOST = Host(

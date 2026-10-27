@@ -19,9 +19,10 @@ from .tabs import TABS
 from ...common import ui
 from ...common.host import package
 from ...common.preference_store import PreferenceStore
+from ...common.usage_stats import UsageStatsPreferences
 
 
-class UvenPreferences(bpy.types.AddonPreferences):
+class UvenPreferences(UsageStatsPreferences, bpy.types.AddonPreferences):
     bl_idname = package()
 
     tab: ui.tab_property(TABS)

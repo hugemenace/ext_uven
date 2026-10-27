@@ -19,3 +19,4 @@ copyright = ["2026 Tristan S. & Ian J. (Huge Menace)"]
 
 [permissions]
 files = "Write baked texture maps to disk"
+network = "Send anonymous usage stats"
