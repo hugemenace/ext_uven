@@ -19,7 +19,7 @@ The shared conventions in `tooling/agents/conventions.md` apply here too. Read t
 ext_uven/
 ├── __init__.py               METADATA and HOST, then the common.bootstrap call
 ├── blender_manifest.toml
-├── ext.toml                  banner, year, crate, platforms, shader compile, slangc version, the files the zip includes
+├── ext.toml                  year, crate, platforms, shader compile, slangc version, the files the zip includes
 ├── modules/
 │   ├── native/               the Rust crate, the typed stubs for its module, and the loader for its binary
 │   ├── config/               the panels' tab, layout values and resolution presets, and the paint maps' resolution
