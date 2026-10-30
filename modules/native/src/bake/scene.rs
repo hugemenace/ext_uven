@@ -130,6 +130,8 @@ impl Residency {
         loop {
             match build_chunks(device, positions, triangles, count) {
                 Ok(chunks) => {
+                    // A retry that succeeded leaves no failure for the bake to report.
+                    device.take_out_of_memory();
                     self.resident.insert(
                         key,
                         Resident {

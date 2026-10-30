@@ -51,6 +51,10 @@ ERROR_MESSAGES: dict[str, str] = {
     "no_tangents": "Could not read the low-poly's tangents. Check its UV map",
     "no_maps": "No maps are selected",
     "write_failed": "Could not save the images to the output folder",
+    "out_of_memory": (
+        "The GPU ran out of memory. Lower the anti-aliasing, isolate groups that bake occlusion or thickness, "
+        "or close other programs using the GPU. The console names what did not fit"
+    ),
 }
 
 LISTED_NAMES = 4

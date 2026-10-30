@@ -92,3 +92,31 @@ fn a_device_can_be_opened_and_torn_down_repeatedly() {
         drop(device);
     }
 }
+
+// What tells the bake that the card is full and not broken in some other way. A buffer far larger than any
+// card's memory must fail, be noted as the card running out, and leave no note behind once the note is taken.
+#[test]
+fn an_allocation_larger_than_the_card_is_noted_as_running_out_of_memory() {
+    if let Some(problem) = unavailable() {
+        println!("skipped — {problem}");
+
+        return;
+    }
+
+    let mut device = Device::open().expect("the survey said this card is capable");
+    let terabyte = 1u64 << 40;
+    let made = device.buffer(
+        "too-large",
+        terabyte,
+        ash::vk::BufferUsageFlags::STORAGE_BUFFER,
+        gpu_allocator::MemoryLocation::GpuOnly,
+    );
+
+    assert!(made.is_err(), "a terabyte buffer was allocated");
+    assert!(
+        device.take_out_of_memory(),
+        "the failure was not noted: {:?}",
+        made.err()
+    );
+    assert!(!device.take_out_of_memory(), "taking the note leaves none");
+}

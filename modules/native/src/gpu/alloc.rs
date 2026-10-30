@@ -17,6 +17,7 @@
 // ~~~
 
 use ash::vk;
+use gpu_allocator::AllocationError;
 use gpu_allocator::MemoryLocation;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
 
@@ -80,7 +81,7 @@ impl Device {
             let buffer = self
                 .device
                 .create_buffer(&info, None)
-                .map_err(|error| format!("{name}: {error}"))?;
+                .map_err(|error| format!("{name}: {}", self.noted(error)))?;
             let requirements = self.device.get_buffer_memory_requirements(buffer);
 
             let allocator = self.allocator.as_mut().expect("the allocator outlives every buffer");
@@ -93,6 +94,10 @@ impl Device {
             }) {
                 Ok(allocation) => allocation,
                 Err(error) => {
+                    if matches!(error, AllocationError::OutOfMemory) {
+                        self.note_out_of_memory();
+                    }
+
                     self.device.destroy_buffer(buffer, None);
 
                     return Err(format!("{name} ({:.2} GB): {error}", size as f64 / 1e9));
@@ -106,7 +111,7 @@ impl Device {
                 let _ = self.allocator.as_mut().expect("the allocator").free(allocation);
                 self.device.destroy_buffer(buffer, None);
 
-                return Err(format!("{name}: {error}"));
+                return Err(format!("{name}: {}", self.noted(error)));
             }
 
             // Only the buffers a build reads need an address, but asking for one costs

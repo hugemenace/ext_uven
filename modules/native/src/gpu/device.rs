@@ -16,6 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use std::cell::Cell;
 use std::ffi::{CStr, CString, c_void};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -187,6 +188,9 @@ pub struct Device {
     // If `VK_EXT_memory_budget` is not enabled, reading the budget is
     // invalid, and a driver that allows it anyway reports every heap as full.
     has_memory_budget: bool,
+    // Whether an allocation or a submit failed for want of video memory since this was last taken. Every
+    // failure reaches the bake as a message, so this is how it tells a full card from any other failure.
+    out_of_memory: Cell<bool>,
     physical: vk::PhysicalDevice,
     messenger: Option<(ash::ext::debug_utils::Instance, vk::DebugUtilsMessengerEXT)>,
     instance: ash::Instance,
@@ -342,6 +346,7 @@ impl Device {
                 pool,
                 scratch_alignment: u64::from(structure_properties.min_acceleration_structure_scratch_offset_alignment),
                 has_memory_budget: is_supported(ash::ext::memory_budget::NAME),
+                out_of_memory: Cell::new(false),
                 physical,
                 messenger,
                 instance,
@@ -360,6 +365,23 @@ impl Device {
 
         // SAFETY: `physical` and `instance` are this device's own and outlive the call, and the extension is enabled.
         unsafe { memory_budget(&self.instance, self.physical) }
+    }
+
+    // Notes `error` if it is the card running out of memory, and returns it unchanged.
+    pub fn noted(&self, error: vk::Result) -> vk::Result {
+        if error == vk::Result::ERROR_OUT_OF_DEVICE_MEMORY {
+            self.note_out_of_memory();
+        }
+
+        error
+    }
+
+    pub fn note_out_of_memory(&self) {
+        self.out_of_memory.set(true);
+    }
+
+    pub fn take_out_of_memory(&self) -> bool {
+        self.out_of_memory.replace(false)
     }
 
     // One command buffer, recorded, submitted and waited on. Every submit in the engine is a barrier between two phases
@@ -404,7 +426,7 @@ impl Device {
             self.device.destroy_fence(fence, None);
             self.device.free_command_buffers(self.pool, &commands);
 
-            waited.map_err(|error| format!("submit: {error}"))
+            waited.map_err(|error| format!("submit: {}", self.noted(error)))
         }
     }
 }

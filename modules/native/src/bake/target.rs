@@ -34,6 +34,7 @@ pub enum BakeError {
     NoMaps,
     MissingSource,
     WriteFailed,
+    OutOfMemory,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

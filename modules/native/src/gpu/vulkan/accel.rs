@@ -76,7 +76,7 @@ impl Structure {
             Err(error) => {
                 device.free(buffer);
 
-                Err(format!("{name}: {error}"))
+                Err(format!("{name}: {}", device.noted(error)))
             }
         }
     }

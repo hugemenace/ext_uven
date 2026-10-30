@@ -75,6 +75,7 @@ fn error_code(error: BakeError) -> &'static str {
         BakeError::NoMaps => "no_maps",
         BakeError::MissingSource => "missing_source",
         BakeError::WriteFailed => "write_failed",
+        BakeError::OutOfMemory => "out_of_memory",
     }
 }
 
@@ -879,7 +880,23 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
             .then(|| Field::new(&grid)),
     };
 
-    engine::with_engine(|engine| trace_set(engine, &inputs, &mut sheets, &mut stats, progress))?;
+    engine::with_engine(|engine| {
+        // A note left by an earlier bake or a pack would make this bake's other failures read as a full card.
+        engine.device.take_out_of_memory();
+
+        let traced = trace_set(engine, &inputs, &mut sheets, &mut stats, progress);
+
+        // A full card gets a code that Python has advice for, and the message is printed, because it names the
+        // buffer that did not fit, which the advice cannot. Any other failure is reported as it was written.
+        traced.map_err(|message| match engine.device.take_out_of_memory() {
+            true => {
+                eprintln!("uven: {message}");
+
+                failure(BakeError::OutOfMemory)
+            }
+            false => message,
+        })
+    })?;
 
     let field = sheets.field;
 
