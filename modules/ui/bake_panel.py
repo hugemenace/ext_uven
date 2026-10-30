@@ -22,9 +22,11 @@ import bpy
 from typing import Any, Optional, cast
 from bpy.types import Context, Panel, UILayout, UIList
 
-from ..lib import bake_maps
 from ..native import NATIVE_AVAILABLE
+from ..lib import bake_cache, bake_maps
 from ..properties.bake_set import UvenBakeSet
+from ...common.preferences import get_preferences
+from ..preferences.preferences import UvenPreferences
 from ..properties.accessors import get_bake_set, get_pack_settings
 from ..config.panels import PANEL_CATEGORY, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 
@@ -34,6 +36,10 @@ from ..config.panels import PANEL_CATEGORY, RESOLUTION_PRESETS, ACTION_BUTTON_SC
 HEADING_INDENT = 1.0
 
 OBJECT_INDENT = 2.5
+
+BYTES_PER_MEGABYTE = 1 << 20
+
+BYTES_PER_GIGABYTE = 1 << 30
 
 
 def _selected(settings: UvenBakeSet) -> set[str]:
@@ -483,6 +489,7 @@ class VIEW3D_PT_uven_bake_info(Panel):
 
         if not settings.last_path:
             layout.label(text="Nothing baked yet")
+            self._draw_memory(layout)
 
             return
 
@@ -530,6 +537,35 @@ class VIEW3D_PT_uven_bake_info(Panel):
 
         if settings.last_skipped:
             col.label(text=f"{settings.last_skipped} triangles skipped", icon="ERROR")
+
+        self._draw_memory(layout)
+
+    # The structures stay on the GPU between bakes, so a bake of an unchanged scene skips their builds. With Free
+    # GPU Memory After Baking on, nothing is kept once a bake ends, so there is nothing to show and nothing to free.
+    def _draw_memory(self, layout: UILayout) -> None:
+        if get_preferences(UvenPreferences).free_bake_memory:
+            return
+
+        usage = bake_cache.usage()
+        col = layout.box().column(align=True)
+
+        if usage is None:
+            col.label(text="A bake is using the GPU", icon="MEMORY")
+        else:
+            count, byte_count = usage
+            col.label(
+                text=f"{count} high-poly{'' if count == 1 else 's'} kept on the GPU, {_size(byte_count)}",
+                icon="MEMORY",
+            )
+
+        col.operator("object.uven_free_gpu_memory", icon="TRASH")
+
+
+def _size(byte_count: int) -> str:
+    if byte_count >= BYTES_PER_GIGABYTE:
+        return f"{byte_count / BYTES_PER_GIGABYTE:.1f} GB"
+
+    return f"{byte_count / BYTES_PER_MEGABYTE:.0f} MB"
 
 
 # Panels are drawn in the order they register, so this tuple sets the layout of the sidebar. The

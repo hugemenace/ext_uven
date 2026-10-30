@@ -25,6 +25,7 @@ from bpy.types import Context, Event, Image, Operator
 
 from ... import HOST
 from .. import native
+from ..lib import bake_cache
 from ...common.host import log
 from ..lib.polling import BAKE
 from ..lib.id_masks import Legend
@@ -113,7 +114,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
             return {"CANCELLED"}
         finally:
-            self._cleanup(context)
+            self._finish(context)
 
     # Scripts and the redo panel call `execute`, so the bake runs synchronously.
     # `take_result` releases the GIL while it waits for the bake thread.
@@ -130,7 +131,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
             return {"CANCELLED"}
         finally:
-            self._cleanup(context)
+            self._finish(context)
 
     def _prepare(self, context: Context) -> bool:
         settings = get_bake_set(context.scene)
@@ -487,6 +488,14 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
         cast(Any, image.colorspace_settings).name = "sRGB" if entry.srgb else "Non-Color"
 
         return image
+
+    # Only once the job's result is taken: the job holds the cache until it ends, so
+    # clearing it any earlier would wait for the bake with Blender's interface frozen.
+    def _finish(self, context: Context) -> None:
+        if get_preferences(UvenPreferences).free_bake_memory:
+            bake_cache.clear()
+
+        self._cleanup(context)
 
     def _cleanup(self, context: Context) -> None:
         self.end_progress(context)

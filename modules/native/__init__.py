@@ -397,6 +397,9 @@ if TYPE_CHECKING:
 
     def bvh_cache_size() -> int: ...
 
+    # The structures held and their bytes on the card, or `None` while a bake holds the cache.
+    def bvh_cache_usage() -> Optional[tuple[int, int]]: ...
+
     def hue_colour(slot: int) -> list[float]: ...
 
     # Why this machine cannot bake, or `None` if it can. The survey runs once and is

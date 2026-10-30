@@ -16,7 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use crate::bake::scene::Residency;
 use crate::gpu::device::{self, Device};
@@ -61,6 +61,18 @@ pub fn resident() -> usize {
     };
 
     held.as_ref().map_or(0, Residency::len)
+}
+
+// The structures held and their compacted bytes, without waiting: a bake holds the lock until it ends, and the
+// panels that show this redraw while it runs. `None` while a bake holds it, or if an earlier failure left it.
+pub fn usage() -> Option<(usize, u64)> {
+    match RESIDENCY.try_lock() {
+        Ok(held) => Some(
+            held.as_ref()
+                .map_or((0, 0), |residency| (residency.len(), residency.bytes())),
+        ),
+        Err(TryLockError::WouldBlock | TryLockError::Poisoned(_)) => None,
+    }
 }
 
 fn lock() -> Result<MutexGuard<'static, Option<Residency>>, String> {

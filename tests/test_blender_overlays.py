@@ -163,3 +163,46 @@ scenes.record("after change", native.bvh_cache_size())
     results = run(blender, script, tmp_path).results
 
     assert results == {"after bake": 1, "after change": 0}
+
+
+@NEEDS_GPU
+def test_a_bake_frees_the_gpu_memory_it_kept_with_the_preference_on(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+native = scenes.addon("modules.native")
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"NORMAL"}
+scenes.call("object.uven_bake")
+scenes.record("off", native.bvh_cache_size())
+scenes.preferences().free_bake_memory = True
+scenes.call("object.uven_bake")
+scenes.record("on", native.bvh_cache_size())
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"off": 1, "on": 0}
+
+
+@NEEDS_GPU
+def test_free_gpu_memory_frees_what_a_bake_kept_and_then_has_nothing_to_free(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+native = scenes.addon("modules.native")
+operator = scenes.operator_classes()["object.uven_free_gpu_memory"]
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"NORMAL"}
+scenes.call("object.uven_bake")
+count, byte_count = native.bvh_cache_usage()
+scenes.record("kept", [count, byte_count > 0])
+scenes.record("poll before", scenes.poll_message(operator))
+scenes.record("result", scenes.call("object.uven_free_gpu_memory"))
+scenes.record("freed", list(native.bvh_cache_usage()))
+scenes.record("poll after", scenes.poll_message(operator))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {
+        "kept": [1, True],
+        "poll before": None,
+        "result": ["FINISHED"],
+        "freed": [0, 0],
+        "poll after": "UVen is keeping nothing on the GPU",
+    }

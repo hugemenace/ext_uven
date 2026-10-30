@@ -258,6 +258,15 @@
       ],
       "properties": {}
     },
+    "OBJECT_OT_uven_free_gpu_memory": {
+      "bl_description": "Free the high-polys' acceleration structures that UVen keeps on the GPU between bakes. The next bake builds them again",
+      "bl_idname": "object.uven_free_gpu_memory",
+      "bl_label": "Free GPU Memory",
+      "bl_options": [
+        "REGISTER"
+      ],
+      "properties": {}
+    },
     "OBJECT_OT_uven_paint_cage": {
       "bl_description": "Paint the cage map on the active group's low-poly",
       "bl_idname": "object.uven_paint_cage",
@@ -541,6 +550,11 @@
     "debug_timings": {
       "default": false,
       "name": "Bake Profile",
+      "type": "BOOLEAN"
+    },
+    "free_bake_memory": {
+      "default": false,
+      "name": "Free GPU Memory After Baking",
       "type": "BOOLEAN"
     },
     "send_usage_stats": {

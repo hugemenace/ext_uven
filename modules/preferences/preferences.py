@@ -43,6 +43,15 @@ class UvenPreferences(UsageStatsPreferences, bpy.types.AddonPreferences):
         soft_max=256,
     )
 
+    free_bake_memory: BoolProperty(
+        name="Free GPU Memory After Baking",
+        description=(
+            "Free the high-polys' acceleration structures from the GPU after every bake, leaving the memory to "
+            "Blender. The next bake builds them again, which takes a few seconds on a dense high-poly"
+        ),
+        default=False,
+    )
+
     debug_timings: BoolProperty(
         name="Bake Profile",
         description=(

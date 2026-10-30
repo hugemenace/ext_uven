@@ -759,6 +759,11 @@ pub fn bvh_cache_size() -> usize {
     engine::resident()
 }
 
+#[pyfunction]
+pub fn bvh_cache_usage() -> Option<(usize, u64)> {
+    engine::usage()
+}
+
 // The raytraced bake: two loops and an ownership rule. Everything per bake is uploaded once. Everything per
 // tile is allocated, resolved and freed inside the loop, because a full-resolution float target per map would
 // take gigabytes of video memory across a large set, where a tile's buffers take tens of megabytes on the host.

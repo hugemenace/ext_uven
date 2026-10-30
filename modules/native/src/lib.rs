@@ -30,7 +30,9 @@ pub mod threads;
 pub mod timing;
 
 use crate::bake::input::{BakeGroupInput, BakeMeshInput, BakeSettings, OutputChannel, ShadeSettings};
-use crate::bake::job::{BakeJob, BakeResult, OutputBake, averaged_normals, bvh_cache_size, clear_bvh_cache};
+use crate::bake::job::{
+    BakeJob, BakeResult, OutputBake, averaged_normals, bvh_cache_size, bvh_cache_usage, clear_bvh_cache,
+};
 use crate::pack::input::{PackMesh, PackSettings, SolveSettings, automatic_padding};
 use crate::pack::job::{IslandSelection, PackJob, PackResult, SolveCandidate, SolveJob, SolveResult, island_selection};
 
@@ -71,6 +73,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(averaged_normals, m)?)?;
     m.add_function(wrap_pyfunction!(clear_bvh_cache, m)?)?;
     m.add_function(wrap_pyfunction!(bvh_cache_size, m)?)?;
+    m.add_function(wrap_pyfunction!(bvh_cache_usage, m)?)?;
     m.add_class::<PackMesh>()?;
     m.add_class::<PackSettings>()?;
     m.add_class::<SolveSettings>()?;

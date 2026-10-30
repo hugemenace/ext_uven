@@ -19,6 +19,7 @@
 
 import bpy
 
+from typing import Optional
 from bpy.types import Depsgraph, Object, Scene
 
 from .. import native
@@ -29,6 +30,14 @@ def clear() -> int:
         return 0
 
     return native.clear_bvh_cache()
+
+
+# The structures held and their bytes on the GPU, or `None` while a bake holds the cache.
+def usage() -> Optional[tuple[int, int]]:
+    if not native.NATIVE_AVAILABLE:
+        return 0, 0
+
+    return native.bvh_cache_usage()
 
 
 # If a mesh changes, its structure gets a new key, and the old structure stays in the cache. So the

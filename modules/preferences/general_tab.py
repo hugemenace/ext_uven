@@ -55,6 +55,7 @@ def draw_performance(layout: UILayout, preferences: AddonPreferences) -> None:
     column = layout.box().column()
     column.prop(preferences, "thread_count")
     column.separator()
+    column.prop(preferences, "free_bake_memory")
     column.prop(preferences, "debug_timings")
 
 
