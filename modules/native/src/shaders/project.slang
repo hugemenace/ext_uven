@@ -287,7 +287,7 @@ bool trace(RayDesc desc, int low_material, out Projection answer, out HitSurface
         answer.position = desc.Origin + desc.Direction * distance;
         surface.bary = bary;
         surface.material = high_materials[triangle];
-        surface.object = query.CandidateInstanceIndex();
+        surface.object = query.CandidateInstanceID();
         surface.triangle = triangle;
     }
 
@@ -389,7 +389,7 @@ bool nearest_surface(
         answer.height = dot(answer.position - origin, axis);
         surface.bary = bary;
         surface.material = high_materials[triangle];
-        surface.object = query.CommittedInstanceIndex();
+        surface.object = query.CommittedInstanceID();
         surface.triangle = triangle;
     }
 
