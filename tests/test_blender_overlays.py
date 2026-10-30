@@ -206,3 +206,29 @@ scenes.record("poll after", scenes.poll_message(operator))
         "freed": [0, 0],
         "poll after": "UVen is keeping nothing on the GPU",
     }
+
+
+# Loading a bake's maps back sends a shading update to every object whose material uses them, so a cache cleared on
+# shading would be empty after every bake. Background Blender sends no such update, so the handler is given one.
+@NEEDS_GPU
+def test_the_bvh_cache_survives_a_shading_update_and_not_a_geometry_one(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+from types import SimpleNamespace
+native = scenes.addon("modules.native")
+bake_cache = scenes.addon("modules.lib.bake_cache")
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"NORMAL"}
+scenes.call("object.uven_bake")
+def update(geometry=False, shading=False):
+    change = SimpleNamespace(
+        id=high, is_updated_geometry=geometry, is_updated_transform=False, is_updated_shading=shading
+    )
+    bake_cache._depsgraph_handler(bpy.context.scene, SimpleNamespace(updates=[change]))
+update(shading=True)
+scenes.record("after shading", native.bvh_cache_size())
+update(geometry=True)
+scenes.record("after geometry", native.bvh_cache_size())
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"after shading": 1, "after geometry": 0}

@@ -44,13 +44,12 @@ def usage() -> Optional[tuple[int, int]]:
 # cache is cleared if an object's geometry or transform changes, to free the structures that no longer
 # match a mesh. The whole cache is cleared, because finding the structures for one object would mean
 # reading the bake sets on every depsgraph update. The next bake rebuilds the structures of the meshes
-# that did not change. A shading change also clears the cache, although it changes no structure.
+# that did not change. A shading change does not clear it, because it changes no structure, and loading
+# a bake's maps back sends one to every object whose material uses them, which would clear every bake.
 @bpy.app.handlers.persistent
 def _depsgraph_handler(scene: Scene, depsgraph: Depsgraph) -> None:
     for update in depsgraph.updates:
-        if isinstance(update.id, Object) and (
-            update.is_updated_geometry or update.is_updated_transform or update.is_updated_shading
-        ):
+        if isinstance(update.id, Object) and (update.is_updated_geometry or update.is_updated_transform):
             clear()
 
             return
