@@ -78,6 +78,10 @@ const PROBE_ATTEMPTS: u32 = 3;
 const SCALE_RECENTRE: f32 = 0.002;
 const SCALE_RESCALES: u32 = 24;
 
+// How many of a round's candidates are replayed on the host before the round is given up as having found nothing.
+// A correct card's best candidate always replays, so this only bounds the cost on a card that gets layouts wrong.
+const VERIFIED_CANDIDATES: usize = 4;
+
 // A trial's candidate count. A wider trial gains very little: a size that fits is nearly always
 // found in the first few orders, and a size that does not fit is being proved and not searched.
 const CANDIDATE_TRIAL: u32 = 64;
@@ -147,6 +151,8 @@ pub struct SearchState {
     pub improvements: AtomicUsize,
     pub elapsed_ms: AtomicU64,
     pub time_to_best_ms: AtomicU64,
+    // Layouts from the card that broke the host's map and were not used.
+    pub rejected: AtomicUsize,
     // The best layout's values, stored as bits, so the status line can
     // show them without taking the lock that holds the improvement.
     pub best_fill: AtomicU64,
@@ -183,6 +189,7 @@ pub struct Outcome {
     pub locked_count: usize,
     pub packs_tried: usize,
     pub time_to_best_ms: f64,
+    pub rejected_layouts: usize,
 }
 
 // SplitMix64. A few lines are better than a dependency for something only used
@@ -668,15 +675,11 @@ fn search(device: &mut Device, pipelines: &Pipelines, context: &Context<'_>) -> 
             wanted = ((count as f64 * ROUND_TARGET / spent) as u32).clamp(CANDIDATE_MINIMUM, CANDIDATE_MAXIMUM);
         }
 
-        let mut best: Option<(usize, f32)> = None;
+        let mut ranked: Vec<(usize, f32)> = Vec::new();
 
         for (candidate, outcome) in answers.outcomes.iter().enumerate() {
             let Some(island) = outcome.failed else {
-                let measured = tightness(held, outcome);
-
-                if best.is_none_or(|(_, held)| measured < held) {
-                    best = Some((candidate, measured));
-                }
+                ranked.push((candidate, tightness(held, outcome)));
 
                 continue;
             };
@@ -684,7 +687,23 @@ fn search(device: &mut Device, pipelines: &Pipelines, context: &Context<'_>) -> 
             failure.get_or_insert(PackError::OutOfTime(Some(island)));
         }
 
-        let Some((candidate, measured)) = best else {
+        ranked.sort_by(|first, second| first.1.total_cmp(&second.1));
+
+        let chosen = legal(
+            device,
+            held,
+            population.as_ref().expect("the population was opened above"),
+            &batch,
+            &answers,
+            &ranked,
+            context.state,
+        );
+        let chosen = match chosen {
+            Ok(chosen) => chosen,
+            Err(problem) => break Err(PackError::Device(problem)),
+        };
+
+        let Some((candidate, measured, placed)) = chosen else {
             // If the whole image keeps finding nothing, the scale itself does not fit. Anything tighter
             // is one batch of orders finding nothing, which only moves the soft end of the bracket.
             if fitting && bracket.probe {
@@ -711,18 +730,6 @@ fn search(device: &mut Device, pipelines: &Pipelines, context: &Context<'_>) -> 
         };
 
         if better(incumbent.as_ref(), fitting, scale * boost, measured) {
-            let read = population::placements(
-                device,
-                held,
-                population.as_ref().expect("the population was opened above"),
-                &batch,
-                &answers,
-                candidate,
-            );
-            let placed = match read {
-                Ok(placed) => placed,
-                Err(problem) => break Err(PackError::Device(problem)),
-            };
             let slots = held.slots() as usize;
 
             incumbent = Some(Incumbent {
@@ -794,7 +801,32 @@ fn search(device: &mut Device, pipelines: &Pipelines, context: &Context<'_>) -> 
         locked_count: context.blueprint.locked_count,
         packs_tried: packs,
         time_to_best_ms: time_to_best,
+        rejected_layouts: context.state.rejected.load(Ordering::Relaxed),
     })
+}
+
+// The tightest of the round's candidates whose layout replays legally on the host's map, trying at most
+// `VERIFIED_CANDIDATES` of them, which `ranked` holds tightest first. Each refusal is counted, because a
+// card that runs the shaders correctly never has one, so the count is the only sign that a card does not.
+fn legal(
+    device: &mut Device,
+    prepared: &Prepared,
+    population: &Population,
+    batch: &Batch,
+    answers: &population::Answers,
+    ranked: &[(usize, f32)],
+    state: &SearchState,
+) -> Result<Option<(usize, f32, Vec<Placed>)>, String> {
+    for &(candidate, measured) in ranked.iter().take(VERIFIED_CANDIDATES) {
+        match population::placements(device, prepared, population, batch, answers, candidate)? {
+            Some(placed) => return Ok(Some((candidate, measured, placed))),
+            None => {
+                state.rejected.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    Ok(None)
 }
 
 fn over_budget(settings: &PackSettings, started: Instant, last_improvement: Instant, round: u32) -> bool {

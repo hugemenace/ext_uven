@@ -135,6 +135,10 @@ pub struct PackResult {
     packs_tried: usize,
     #[pyo3(get)]
     time_to_best_ms: f64,
+    // Layouts from the card that would have overlapped, and were not used. A card that runs the shaders
+    // correctly never returns one, so the operator reports any, and that report is what finds the card.
+    #[pyo3(get)]
+    rejected_layouts: usize,
     #[pyo3(get)]
     duration_ms: f64,
 }
@@ -485,6 +489,7 @@ impl PackJob {
                 locked_count: outcome.locked_count,
                 packs_tried: outcome.packs_tried,
                 time_to_best_ms: outcome.time_to_best_ms,
+                rejected_layouts: outcome.rejected_layouts,
                 duration_ms,
             },
             Err(error) => PackResult {
@@ -496,6 +501,7 @@ impl PackJob {
                 locked_count: 0,
                 packs_tried: self.state.packs.load(Ordering::Relaxed),
                 time_to_best_ms: 0.0,
+                rejected_layouts: self.state.rejected.load(Ordering::Relaxed),
                 duration_ms,
             },
         })

@@ -17,6 +17,7 @@
 // ~~~
 
 use std::cmp::Reverse;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::gpu::device::Device;
 use crate::gpu::vulkan::pack::NONE;
@@ -444,7 +445,15 @@ pub fn run(
     Ok(Answers { outcomes, shelved })
 }
 
-// A candidate's layout, read back while the maps still hold it.
+static REFUSAL_REPORTED: AtomicBool = AtomicBool::new(false);
+
+// A candidate's layout, read back while the maps still hold it, or `None` if the layout breaks the map.
+//
+// The layout is replayed on the host's own map before it is used: every island's core must be on cells that the locked
+// islands and the islands placed before it left free. The GPU's maps are built to give the same answer, so this never
+// refuses a layout from a card that runs the shaders correctly. A layout it refuses would overlap, and below the texel
+// grid nothing else would catch it, because only a settled layout is measured before it is used. Each island blocks
+// its core grown by a symmetric disc, so a pair collides in either order, and the order of the replay does not matter.
 pub fn placements(
     device: &mut Device,
     prepared: &Prepared,
@@ -452,41 +461,64 @@ pub fn placements(
     batch: &Batch,
     answers: &Answers,
     candidate: usize,
-) -> Result<Vec<Placed>, String> {
+) -> Result<Option<Vec<Placed>>, String> {
     let slots = prepared.slots() as usize;
     let steps = population.arena.read_steps(device, candidate as u32)?;
     let order = &batch.orders[candidate * slots..(candidate + 1) * slots];
-    let mut placed = Vec::with_capacity(slots + prepared.items.len());
-    let as_placed = |choice: &Choice, index: usize, x: u32, y: u32| Placed {
-        island: choice.island,
-        orientation: choice.orientations[index],
-        scale: choice.scale,
-        origin_x: choice.shapes[index].origin_x,
-        origin_y: choice.shapes[index].origin_y,
-        x,
-        y,
-    };
-
-    for (step, found) in steps.iter().enumerate() {
-        let choice = &prepared.scanned[order[step] as usize];
-
-        placed.push(as_placed(choice, found.orientation as usize, found.x, found.y));
-    }
-
     let items = prepared.items.len();
-
-    for (position, &item) in prepared.items.iter().enumerate() {
+    let mut placed = Vec::with_capacity(slots + items);
+    let mut atlas = prepared.base.clone();
+    let scanned = steps.iter().enumerate().map(|(step, found)| {
+        (
+            "scan",
+            &prepared.scanned[order[step] as usize],
+            found.orientation as usize,
+            found.x,
+            found.y,
+        )
+    });
+    let shelved = prepared.items.iter().enumerate().map(|(position, &item)| {
         let at = (candidate * items + position) * 2;
 
-        placed.push(as_placed(
+        (
+            "shelf",
             &prepared.boxed[item],
             prepared.flat[item],
             answers.shelved[at],
             answers.shelved[at + 1],
-        ));
+        )
+    });
+
+    for (pass, choice, index, x, y) in scanned.chain(shelved) {
+        let shape = &choice.shapes[index];
+
+        if !atlas.fits(shape, x, y) {
+            // The first refusal only, which is enough for a report to say which pass placed the island
+            // wrongly, and a search that refuses every round would otherwise print a line each time.
+            if !REFUSAL_REPORTED.swap(true, Ordering::Relaxed) {
+                eprintln!(
+                    "uven: the {pass} pass placed island {} at ({x}, {y}) in orientation {index} on blocked cells \
+                     of a {} × {} grid",
+                    choice.island, prepared.grid.width, prepared.grid.height
+                );
+            }
+
+            return Ok(None);
+        }
+
+        atlas.commit(shape, x, y);
+        placed.push(Placed {
+            island: choice.island,
+            orientation: choice.orientations[index],
+            scale: choice.scale,
+            origin_x: shape.origin_x,
+            origin_y: shape.origin_y,
+            x,
+            y,
+        });
     }
 
-    Ok(placed)
+    Ok(Some(placed))
 }
 
 #[cfg(test)]

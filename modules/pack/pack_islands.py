@@ -233,6 +233,15 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
     def _finish(self, context: Context, result: Any) -> OperatorResult:
         settings = get_pack_settings(context.scene)
 
+        # A card that runs the packer's shaders correctly never returns an overlapping layout, so one is a driver
+        # or packer bug. Those layouts were discarded and the UVs are correct, so this only asks for the report.
+        if result.rejected_layouts:
+            self.report(
+                {"WARNING"},
+                f"The GPU returned {result.rejected_layouts} overlapping layouts, which were discarded. "
+                "Please report this, with your GPU and driver version",
+            )
+
         # If the search never wrote a layout, the error says why,
         # and names the island if one is too large for the texture.
         if self._best is None:

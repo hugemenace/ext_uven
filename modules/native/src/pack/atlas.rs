@@ -218,6 +218,20 @@ impl Atlas {
         None
     }
 
+    // Whether the core fits the map at exactly `(x, y)`.
+    pub fn fits(&self, shape: &Shape, x: u32, y: u32) -> bool {
+        if x + shape.core_width > self.width || y + shape.core_height > self.height {
+            return false;
+        }
+
+        shape.order.iter().all(|&row| {
+            shape
+                .core_row(row)
+                .iter()
+                .all(|run| self.next_fit(y + row, x + run.start, run.length) == Some(x + run.start))
+        })
+    }
+
     // The first free core position in `(y, x)` order inside the limits, starting from `cursor`.
     pub fn bottom_left(&self, shape: &Shape, limits: &Limits, cursor: (u32, u32)) -> Option<(u32, u32)> {
         let (last_x, last_y) = limits.last(shape.core_width, shape.core_height)?;
@@ -533,5 +547,45 @@ mod tests {
                 assert_eq!(word & (1 << (x % u32::BITS)) != 0, atlas.get(x, y), "({x}, {y})");
             }
         }
+    }
+
+    // What the host's replay of a GPU layout reads: a core may not sit on another core's padding,
+    // so a placement next to a committed one is refused until it is the padding radius away.
+    #[test]
+    fn a_core_fits_only_clear_of_another_core_and_its_padding() {
+        let mut atlas = Atlas::sized(64, 64);
+        let shape = Shape::rectangle(8, 8, 2, 0, 0);
+
+        assert!(atlas.fits(&shape, 10, 10));
+
+        atlas.commit(&shape, 10, 10);
+
+        assert!(!atlas.fits(&shape, 10, 10), "on top of the committed core");
+        assert!(!atlas.fits(&shape, 19, 10), "inside its padding");
+        assert!(atlas.fits(&shape, 20, 10), "the padding radius clear of it");
+
+        let limits = Limits {
+            low_x: 0,
+            low_y: 0,
+            high_x: 64,
+            high_y: 64,
+        };
+
+        // The two tests must agree, or the replay would refuse what the bottom-left search returns.
+        assert!(
+            atlas
+                .bottom_left(&shape, &limits, (0, 0))
+                .is_some_and(|(x, y)| atlas.fits(&shape, x, y))
+        );
+    }
+
+    #[test]
+    fn a_core_past_the_edge_of_the_map_does_not_fit() {
+        let atlas = Atlas::sized(64, 64);
+        let shape = Shape::rectangle(8, 8, 2, 0, 0);
+
+        assert!(atlas.fits(&shape, 56, 56));
+        assert!(!atlas.fits(&shape, 57, 0));
+        assert!(!atlas.fits(&shape, 0, 57));
     }
 }

@@ -171,6 +171,7 @@ if TYPE_CHECKING:
         locked_count: int
         packs_tried: int
         time_to_best_ms: float
+        rejected_layouts: int
         duration_ms: float
 
     class IslandSelection:

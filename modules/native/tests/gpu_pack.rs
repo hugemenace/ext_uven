@@ -25,6 +25,8 @@
 
 mod support;
 
+use std::sync::atomic::Ordering;
+
 use _native::gpu::device;
 use _native::math::vec2::Vec2;
 use _native::pack::input::{
@@ -49,7 +51,17 @@ fn unavailable() -> Option<&'static str> {
 fn pack(set: &IslandSet, options: &PackSettings) -> Result<Improvement, PackError> {
     let state = SearchState::default();
 
-    search::run(set, options, &state)?;
+    let outcome = search::run(set, options, &state);
+
+    // A card that runs the shaders correctly never returns a layout that the host's replay refuses.
+    // A refused layout is discarded without an error, so it would be hidden here without this.
+    assert_eq!(
+        state.rejected.load(Ordering::Relaxed),
+        0,
+        "the host refused layouts from this card"
+    );
+
+    outcome?;
 
     Ok(state.take().expect("a search that placed something publishes it"))
 }
