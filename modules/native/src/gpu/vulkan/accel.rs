@@ -32,6 +32,16 @@ const BUILD_INPUT: vk::BufferUsageFlags = vk::BufferUsageFlags::from_raw(
 // Each vertex is three `f32`s, matching `R32G32B32_SFLOAT`.
 const VERTEX_STRIDE: usize = size_of::<[f32; 3]>();
 
+const TRIANGLE_STRIDE: usize = size_of::<[u32; 3]>();
+
+// The structure is built once and traced billions of times, which is the case
+// `PREFER_FAST_TRACE` is for. `ALLOW_COMPACTION` costs a fraction of the build and
+// roughly halves the structure's size, which decides whether it fits on the card.
+const BOTTOM_FLAGS: vk::BuildAccelerationStructureFlagsKHR = vk::BuildAccelerationStructureFlagsKHR::from_raw(
+    vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE.as_raw()
+        | vk::BuildAccelerationStructureFlagsKHR::ALLOW_COMPACTION.as_raw(),
+);
+
 // A structure and the buffer it lives in. Compaction makes a second structure and gives
 // the first back, so the two are kept together, and only `destroy` separates them.
 pub struct Structure {
@@ -100,7 +110,7 @@ impl Structure {
 // `positions` and `triangles` are the marshalled mesh's own buffers, cast and not copied.
 pub fn build_blas(device: &mut Device, positions: &[u8], triangles: &[u8]) -> Result<Structure, String> {
     let vertex_count = positions.len() / VERTEX_STRIDE;
-    let triangle_count = triangles.len() / size_of::<[u32; 3]>();
+    let triangle_count = triangles.len() / TRIANGLE_STRIDE;
 
     if vertex_count == 0 || triangle_count == 0 {
         return Err("a bottom-level structure needs at least one triangle".to_string());
@@ -126,6 +136,79 @@ pub fn build_blas(device: &mut Device, positions: &[u8], triangles: &[u8]) -> Re
     compact(device, built?)
 }
 
+// The most memory one `build_blas` holds at once, from the driver's own sizes, which differ by vendor by more than an
+// estimate could allow for. The build holds the geometry, the structure and its scratch together, and compaction then
+// holds the structure and its copy, which is never the larger of the two, so twice the structure bounds that step.
+pub fn build_peak(device: &Device, vertex_count: usize, triangle_count: usize) -> u64 {
+    if vertex_count == 0 || triangle_count == 0 {
+        return 0;
+    }
+
+    // The addresses are ignored by the size query, and only the counts and the flags decide the sizes.
+    let geometries = [bottom_geometry(0, 0, vertex_count as u32)];
+    let sizes = bottom_sizes(device, &geometries, triangle_count as u32);
+    let geometry = (vertex_count * VERTEX_STRIDE + triangle_count * TRIANGLE_STRIDE) as u64;
+    let building = geometry + sizes.acceleration_structure_size + sizes.build_scratch_size + device.scratch_alignment;
+
+    building.max(2 * sizes.acceleration_structure_size)
+}
+
+fn bottom_geometry(
+    vertices: vk::DeviceAddress,
+    indices: vk::DeviceAddress,
+    vertex_count: u32,
+) -> vk::AccelerationStructureGeometryKHR<'static> {
+    let data = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
+        .vertex_format(vk::Format::R32G32B32_SFLOAT)
+        .vertex_data(vk::DeviceOrHostAddressConstKHR {
+            device_address: vertices,
+        })
+        .vertex_stride(VERTEX_STRIDE as u64)
+        .max_vertex(vertex_count - 1)
+        .index_type(vk::IndexType::UINT32)
+        .index_data(vk::DeviceOrHostAddressConstKHR {
+            device_address: indices,
+        });
+
+    vk::AccelerationStructureGeometryKHR::default()
+        .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
+        .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: data })
+        // Required, and not a hint: an any-hit invocation that the shader does not provide would
+        // leave the traversal with nothing to commit, which gives a very fast and completely
+        // wrong result. All geometry is opaque, and alpha-tested high-polys are not supported.
+        .flags(vk::GeometryFlagsKHR::OPAQUE)
+}
+
+fn bottom_build<'a>(
+    geometries: &'a [vk::AccelerationStructureGeometryKHR<'a>],
+) -> vk::AccelerationStructureBuildGeometryInfoKHR<'a> {
+    vk::AccelerationStructureBuildGeometryInfoKHR::default()
+        .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)
+        .flags(BOTTOM_FLAGS)
+        .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+        .geometries(geometries)
+}
+
+fn bottom_sizes(
+    device: &Device,
+    geometries: &[vk::AccelerationStructureGeometryKHR<'_>],
+    triangle_count: u32,
+) -> vk::AccelerationStructureBuildSizesInfoKHR<'static> {
+    let mut sizes = vk::AccelerationStructureBuildSizesInfoKHR::default();
+
+    // SAFETY: the build info and its geometry outlive the call.
+    unsafe {
+        device.acceleration.get_acceleration_structure_build_sizes(
+            vk::AccelerationStructureBuildTypeKHR::DEVICE,
+            &bottom_build(geometries),
+            &[triangle_count],
+            &mut sizes,
+        );
+    }
+
+    sizes
+}
+
 fn build_one(
     device: &mut Device,
     vertices: &Buffer,
@@ -133,49 +216,9 @@ fn build_one(
     vertex_count: u32,
     triangle_count: u32,
 ) -> Result<Structure, String> {
-    let data = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
-        .vertex_format(vk::Format::R32G32B32_SFLOAT)
-        .vertex_data(vk::DeviceOrHostAddressConstKHR {
-            device_address: vertices.address,
-        })
-        .vertex_stride(VERTEX_STRIDE as u64)
-        .max_vertex(vertex_count - 1)
-        .index_type(vk::IndexType::UINT32)
-        .index_data(vk::DeviceOrHostAddressConstKHR {
-            device_address: indices.address,
-        });
-
-    let geometries = [vk::AccelerationStructureGeometryKHR::default()
-        .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
-        .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: data })
-        // Required, and not a hint: an any-hit invocation that the shader does not provide would
-        // leave the traversal with nothing to commit, which gives a very fast and completely
-        // wrong result. All geometry is opaque, and alpha-tested high-polys are not supported.
-        .flags(vk::GeometryFlagsKHR::OPAQUE)];
-
-    // The structure is built once and traced billions of times, which is the case
-    // `PREFER_FAST_TRACE` is for. `ALLOW_COMPACTION` costs a fraction of the build and
-    // roughly halves the structure's size, which decides whether it fits on the card.
-    let flags = vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE
-        | vk::BuildAccelerationStructureFlagsKHR::ALLOW_COMPACTION;
-
-    let mut build = vk::AccelerationStructureBuildGeometryInfoKHR::default()
-        .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)
-        .flags(flags)
-        .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
-        .geometries(&geometries);
-
-    let mut sizes = vk::AccelerationStructureBuildSizesInfoKHR::default();
-
-    // SAFETY: the build info and its geometry outlive the call.
-    unsafe {
-        device.acceleration.get_acceleration_structure_build_sizes(
-            vk::AccelerationStructureBuildTypeKHR::DEVICE,
-            &build,
-            &[triangle_count],
-            &mut sizes,
-        );
-    }
+    let geometries = [bottom_geometry(vertices.address, indices.address, vertex_count)];
+    let mut build = bottom_build(&geometries);
+    let sizes = bottom_sizes(device, &geometries, triangle_count);
 
     let blas = Structure::create(
         device,

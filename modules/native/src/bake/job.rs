@@ -51,7 +51,7 @@ use crate::gpu::vulkan::accel::Structure;
 use crate::gpu::vulkan::bevel as bevel_pass;
 use crate::gpu::vulkan::occlude::{self, Occlusions, Thicknesses};
 use crate::gpu::vulkan::project::{
-    self, HighAttributes, LowSurface, PaintSurfaces, Projection, RayCounts, RaySettings,
+    self, HighAttributes, LowSurface, PaintSurfaces, Placement, Projection, RayCounts, RaySettings,
 };
 use crate::gpu::vulkan::raster::{self, RasterSample, UvTriangles, Visibility};
 use crate::gpu::vulkan::resolve::{self, Accumulators, GuideTile, Palettes, ResolvedTile};
@@ -363,21 +363,26 @@ pub fn averaged_normals<'py>(
     Ok(PyArray1::from_slice(py, &normals))
 }
 
-// One group's high-polys as a top-level structure over one bottom-level structure per object. The bottom-level
-// structures stay in the session's residency cache, so a later bake of an unchanged scene does not build them again.
+// One group's high-polys as a top-level structure over the bottom-level structures of each object, and the objects'
+// keys. The bottom-level structures stay in the session's residency cache, so a later bake of an unchanged scene
+// does not build them again. `keep` holds the keys of a structure the caller still traces, which no build may evict.
 fn group_scene(
     device: &mut Device,
     residency: &mut Residency,
     highs: &[&BakeMesh],
     object_base: u32,
-) -> Result<Structure, String> {
+    keep: &[u64],
+) -> Result<(Structure, Vec<u64>), String> {
     let mut keys = Vec::with_capacity(highs.len());
 
     {
         let _timed = timing::scope(Phase::BlasBuild);
 
         for high in highs {
-            keys.push(residency.structure(device, &high.vertex_positions, &high.triangle_vertices)?);
+            // This group's own structures as well, because the top-level structure below is built over all of them.
+            let held: Vec<u64> = keep.iter().chain(&keys).copied().collect();
+
+            keys.push(residency.structure(device, &high.vertex_positions, &high.triangle_vertices, &held)?);
         }
     }
 
@@ -390,8 +395,9 @@ fn group_scene(
     // attribute lookup goes through the instance's slot in this structure instead.
     let indices: Vec<u32> = (0..keys.len() as u32).map(|index| object_base + index).collect();
     let _timed = timing::scope(Phase::TlasBuild);
+    let scene = residency.top_level(device, &keys, &indices)?;
 
-    residency.top_level(device, &keys, &indices)
+    Ok((scene, keys))
 }
 
 // One colour per slot in the table that Python numbered the materials against. It is sized
@@ -954,6 +960,8 @@ struct Pass<'a> {
     occluders: &'a Structure,
     low: &'a BakeMesh,
     highs: &'a [&'a BakeMesh],
+    // The instances of `scene`, in its order, which the high-polys' shading attributes are uploaded in.
+    placements: &'a [Placement],
     // Which UV chart each of this group's low-poly triangles belongs to, numbered across the whole set
     // and not within the group. One image holds every group's islands, so two groups whose islands are
     // side by side must not share a chart ID, or the curvature pass would differentiate across the join.
@@ -1014,7 +1022,7 @@ impl Uploads {
                 return Err(error);
             }
         };
-        let attributes = match project::upload_high(device, pass.highs, pass.attributes) {
+        let attributes = match project::upload_high(device, pass.highs, pass.placements, pass.attributes) {
             Ok(attributes) => attributes,
             Err(error) => {
                 surface.free(device);
@@ -1078,9 +1086,13 @@ fn trace_set(
         shared.extend(inputs.settings.occluders.iter().map(|occluder| occluder.mesh.as_ref()));
     }
 
-    let global = match (inputs.occlusion.is_some() || inputs.thickness.is_some()) && !shared.is_empty() {
-        true => Some(group_scene(engine.device, engine.residency, &shared, 0)?),
-        false => None,
+    let (global, global_keys) = match (inputs.occlusion.is_some() || inputs.thickness.is_some()) && !shared.is_empty() {
+        true => {
+            let (global, keys) = group_scene(engine.device, engine.residency, &shared, 0, &[])?;
+
+            (Some(global), keys)
+        }
+        false => (None, Vec::new()),
     };
 
     // Both painted maps, once for the whole bake: one bake set has one UV layout, and so one of each map.
@@ -1124,6 +1136,7 @@ fn trace_set(
         engine,
         inputs,
         global.as_ref(),
+        &global_keys,
         &painted,
         &palettes,
         sheets,
@@ -1146,6 +1159,7 @@ fn trace_groups(
     engine: &mut Engine<'_>,
     inputs: &BakeInputs,
     global: Option<&Structure>,
+    global_keys: &[u64],
     painted: &PaintSurfaces,
     palettes: &Palettes,
     sheets: &mut Sheets,
@@ -1160,7 +1174,15 @@ fn trace_groups(
 
     for (group, low) in inputs.groups.iter().zip(inputs.lows) {
         let highs: Vec<&BakeMesh> = group.highs.iter().map(|high| high.mesh.as_ref()).collect();
-        let scene = group_scene(engine.device, engine.residency, &highs, object_base)?;
+        let (scene, keys) = group_scene(engine.device, engine.residency, &highs, object_base, global_keys)?;
+        let placements = match engine.residency.placements(&keys) {
+            Ok(placements) => placements,
+            Err(error) => {
+                scene.destroy(engine.device);
+
+                return Err(error);
+            }
+        };
         let occluders = match group.isolate {
             true => &scene,
             false => global.unwrap_or(&scene),
@@ -1182,6 +1204,7 @@ fn trace_groups(
             occluders,
             low,
             highs: &highs,
+            placements: &placements,
             charts: &charts,
             occlusion: inputs.occlusion.map(|settings| reached(settings, &highs)),
             bent: inputs.bent.map(|settings| reached(settings, &highs)),

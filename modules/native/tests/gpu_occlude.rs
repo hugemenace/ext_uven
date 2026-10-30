@@ -155,7 +155,12 @@ fn bake(
     for mesh in highs {
         group_keys.push(
             residency
-                .structure(&mut device, &mesh.vertex_positions, &mesh.triangle_vertices)
+                .structure(
+                    &mut device,
+                    &mesh.vertex_positions,
+                    &mesh.triangle_vertices,
+                    &group_keys,
+                )
                 .expect("the bottom-level structure"),
         );
     }
@@ -166,7 +171,12 @@ fn bake(
     for mesh in occluders {
         global_keys.push(
             residency
-                .structure(&mut device, &mesh.vertex_positions, &mesh.triangle_vertices)
+                .structure(
+                    &mut device,
+                    &mesh.vertex_positions,
+                    &mesh.triangle_vertices,
+                    &global_keys,
+                )
                 .expect("the occluder's bottom-level structure"),
         );
     }
@@ -179,12 +189,13 @@ fn bake(
     let global = residency
         .top_level(&mut device, &global_keys, &global_indices)
         .expect("the global top-level structure");
+    let placements = residency.placements(&group_keys).expect("the group's placements");
 
     let tile = Tile::full(settings.width, settings.height);
     let uv = raster::upload(&mut device, &low.corner_uvs, &low.triangle_loops, settings).expect("the UV triangles");
     let visibility = raster::rasterise(&mut device, &uv, tile).expect("the visibility buffer");
     let surface = project::upload_low(&mut device, low).expect("the low poly");
-    let attributes = project::upload_high(&mut device, highs, false).expect("the high poly");
+    let attributes = project::upload_high(&mut device, highs, &placements, false).expect("the high poly");
     let painted = PaintSurfaces::open(&mut device, None, None).expect("the neutral paint maps");
     let counts = RayCounts::open(&mut device).expect("the ray counters");
     let cage = Cage::uniform(FRONTAL, REAR);

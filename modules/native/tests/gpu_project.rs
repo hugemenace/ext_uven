@@ -126,6 +126,29 @@ fn trace_bevelled(
     cage_map: Option<&PaintMap>,
     bevel: &Bevel,
 ) -> Option<(Vec<Projection>, [u32; 4])> {
+    trace_in(
+        Residency::default(),
+        low,
+        highs,
+        cage,
+        selection,
+        max_ray_distance,
+        cage_map,
+        bevel,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn trace_in(
+    mut residency: Residency,
+    low: &BakeMesh,
+    highs: &[&BakeMesh],
+    cage: &Cage,
+    selection: &HitSelection,
+    max_ray_distance: f32,
+    cage_map: Option<&PaintMap>,
+    bevel: &Bevel,
+) -> Option<(Vec<Projection>, [u32; 4])> {
     let _held = TRACING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let Ok(_) = device::survey() else {
@@ -136,13 +159,12 @@ fn trace_bevelled(
 
     let grid = RasterSettings::new(SIDE, SIDE, 1);
     let mut device = Device::open().expect("the survey said this card is capable");
-    let mut residency = Residency::default();
     let mut keys = Vec::new();
 
     for high in highs {
         keys.push(
             residency
-                .structure(&mut device, &high.vertex_positions, &high.triangle_vertices)
+                .structure(&mut device, &high.vertex_positions, &high.triangle_vertices, &keys)
                 .expect("the bottom-level structure"),
         );
     }
@@ -151,11 +173,12 @@ fn trace_bevelled(
     let scene = residency
         .top_level(&mut device, &keys, &indices)
         .expect("the top-level structure");
+    let placements = residency.placements(&keys).expect("the placements");
 
     let uv = raster::upload(&mut device, &low.corner_uvs, &low.triangle_loops, &grid).expect("the UV triangles");
     let visibility = raster::rasterise(&mut device, &uv, Tile::full(SIDE, SIDE)).expect("the visibility buffer");
     let surface = project::upload_low(&mut device, low).expect("the low poly");
-    let attributes = project::upload_high(&mut device, highs, false).expect("the high poly");
+    let attributes = project::upload_high(&mut device, highs, &placements, false).expect("the high poly");
     let painted = PaintSurfaces::open(&mut device, cage_map, None).expect("the paint maps");
     let counts = RayCounts::open(&mut device).expect("the ray counters");
     let projections = project::project(
@@ -805,5 +828,129 @@ fn restricting_the_bevel_to_convex_edges_keeps_a_convex_one() {
             moved < 1e-5,
             "texel {texel} lost {moved} of its rounding on a convex edge"
         );
+    }
+}
+
+// The faceted grid's quads along each side. Odd, so no texel centre of the 8 × 8 image is on a quad's edge,
+// where the two triangles beside it tie, and a tie broken differently would fail the test for no reason.
+const DIVISIONS: u32 = 13;
+
+// Small enough to split each of the two objects below into several chunks.
+const CHUNK_TRIANGLES: usize = 40;
+
+// Columns `columns` of a flat grid of `DIVISIONS` × `DIVISIONS` quads over the unit square at height `z`, with each
+// triangle shaded flat with a normal of its own. A ray that read another triangle's normal reads a different value,
+// so the normal shows which triangle the attributes were looked up for, and not only that something was hit.
+fn faceted(columns: std::ops::Range<u32>, z: f32, salt: u32) -> BakeMesh {
+    let side = DIVISIONS as f32;
+    let width = columns.end - columns.start;
+    let vertex = |column: u32, row: u32| row * (width + 1) + column - columns.start;
+    let vertex_positions = (0..=DIVISIONS)
+        .flat_map(|row| {
+            (columns.start..=columns.end).map(move |column| Vec3::new(column as f32 / side, row as f32 / side, z))
+        })
+        .collect();
+    let triangle_vertices: Vec<[u32; 3]> = (0..DIVISIONS)
+        .flat_map(|row| {
+            columns.clone().flat_map(move |column| {
+                let corners = [
+                    vertex(column, row),
+                    vertex(column + 1, row),
+                    vertex(column + 1, row + 1),
+                    vertex(column, row + 1),
+                ];
+
+                [
+                    [corners[0], corners[1], corners[2]],
+                    [corners[0], corners[2], corners[3]],
+                ]
+            })
+        })
+        .collect();
+    let count = triangle_vertices.len() as u32;
+    // A golden-angle turn per triangle, tilted about 11°, so no two triangles nearby share a normal.
+    let corner_normals = (0..count)
+        .flat_map(|triangle| {
+            let angle = (triangle + salt * count) as f32 * 2.399_963;
+
+            [Vec3::new(0.2 * angle.cos(), 0.2 * angle.sin(), 1.0).normalised(); 3]
+        })
+        .collect();
+
+    BakeMesh {
+        vertex_positions,
+        triangle_loops: (0..count)
+            .map(|triangle| [triangle * 3, triangle * 3 + 1, triangle * 3 + 2])
+            .collect(),
+        triangle_polygons: (0..count).collect(),
+        triangle_vertices,
+        corner_normals,
+        ..Default::default()
+    }
+}
+
+// Each chunk is an instance of its own, and a wrong base for any of them reads another triangle's normal. There
+// are two objects, so the second object's bases start after all of the first object's chunks and not after one.
+#[test]
+fn a_high_poly_built_in_chunks_projects_exactly_as_it_does_whole() {
+    let depth = 0.25;
+    let left = faceted(0..7, -depth, 0);
+    let right = faceted(7..DIVISIONS, -depth, 1);
+    let cage = Cage::uniform(OUTWARD, OUTWARD);
+    let policy = selection(HitPolicy::Closest);
+    let highs = [&left, &right];
+
+    let Some((whole, _)) = trace_in(
+        Residency::default(),
+        &low(-1),
+        &highs,
+        &cage,
+        &policy,
+        0.0,
+        None,
+        &Bevel::none(),
+    ) else {
+        return;
+    };
+    let (chunked, _) = trace_in(
+        Residency::chunked(CHUNK_TRIANGLES),
+        &low(-1),
+        &highs,
+        &cage,
+        &policy,
+        0.0,
+        None,
+        &Bevel::none(),
+    )
+    .expect("the card traced once already");
+
+    every_ray_landed_at(&whole, OUTWARD + depth);
+
+    // Without this, a fixture whose normals were all the same would pass whatever the bases were.
+    let normals: std::collections::HashSet<[u32; 3]> = whole
+        .iter()
+        .map(|answer| {
+            [
+                answer.normal.x.to_bits(),
+                answer.normal.y.to_bits(),
+                answer.normal.z.to_bits(),
+            ]
+        })
+        .collect();
+
+    assert!(
+        normals.len() > RAYS as usize / 2,
+        "only {} distinct normals",
+        normals.len()
+    );
+
+    for (index, (whole, chunked)) in whole.iter().zip(&chunked).enumerate() {
+        assert!(
+            identical(whole.normal, chunked.normal),
+            "ray {index} read {:?} whole and {:?} in chunks",
+            whole.normal,
+            chunked.normal
+        );
+        assert_eq!(whole.distance.to_bits(), chunked.distance.to_bits(), "ray {index}");
     }
 }

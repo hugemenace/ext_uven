@@ -16,6 +16,8 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use std::sync::Arc;
+
 use ash::vk;
 use gpu_allocator::MemoryLocation;
 
@@ -189,6 +191,13 @@ impl HighAttributes {
         device.free(self.bases);
         device.free(self.normals);
     }
+}
+
+// One instance of a group's top-level structure: which of the group's high-polys it is, and which of that
+// mesh's triangles its structure holds, in their primitive order. `None` is every triangle in the mesh's order.
+pub struct Placement {
+    pub mesh: usize,
+    pub triangles: Option<Arc<[u32]>>,
 }
 
 // Both painted maps on the card, at their own resolutions. They belong to the set and not to a group, because one
@@ -384,26 +393,43 @@ pub fn upload_low(device: &mut Device, mesh: &BakeMesh) -> Result<LowSurface, St
     Ok(LowSurface { buffer })
 }
 
-// The high-poly's shading normals, nine floats per triangle, in the order the instances were
-// given to `Residency::top_level`: a hit's instance slot indexes `bases`, and
-// `bases + primitiveIndex` is the triangle. Nine flat floats and not three `Vec3`, because std430
-// gives a `float3` a stride of 16, and the padding alone would cost gigabytes on a dense asset.
-pub fn upload_high(device: &mut Device, meshes: &[&BakeMesh], wants_transfer: bool) -> Result<HighAttributes, String> {
+// The high-poly's shading normals, nine floats per triangle, in the order of `placements`, which is
+// `Residency::placements` for the instances given to `Residency::top_level`: a hit's instance slot indexes
+// `bases`, and `bases + primitiveIndex` is the triangle. Nine flat floats and not three `Vec3`, because
+// std430 gives a `float3` a stride of 16, and the padding alone would cost gigabytes on a dense asset.
+pub fn upload_high(
+    device: &mut Device,
+    meshes: &[&BakeMesh],
+    placements: &[Placement],
+    wants_transfer: bool,
+) -> Result<HighAttributes, String> {
     let mut values = Vec::new();
     let mut materials = Vec::new();
     let mut attributes = Vec::new();
-    let mut bases = Vec::with_capacity(meshes.len());
+    let mut bases = Vec::with_capacity(placements.len());
     let mut triangles = 0u32;
 
-    for mesh in meshes {
+    for placement in placements {
+        let mesh = meshes[placement.mesh];
+
         if mesh.corner_normals.is_empty() || mesh.triangle_loops.is_empty() {
             return Err("a high poly was marshalled without corner normals, so it has no surface to read".into());
         }
 
+        let count = placement
+            .triangles
+            .as_ref()
+            .map_or(mesh.triangle_count(), |order| order.len());
+
         bases.push(triangles);
 
-        for (triangle, loops) in mesh.triangle_loops.iter().enumerate() {
-            for corner in loops {
+        for position in 0..count {
+            let triangle = placement
+                .triangles
+                .as_ref()
+                .map_or(position, |order| order[position] as usize);
+
+            for corner in &mesh.triangle_loops[triangle] {
                 let normal = mesh.corner_normals[*corner as usize];
 
                 values.extend_from_slice(&[normal.x, normal.y, normal.z]);
@@ -425,7 +451,7 @@ pub fn upload_high(device: &mut Device, meshes: &[&BakeMesh], wants_transfer: bo
             }
         }
 
-        triangles += mesh.triangle_vertices.len() as u32;
+        triangles += count as u32;
     }
 
     if attributes.is_empty() {

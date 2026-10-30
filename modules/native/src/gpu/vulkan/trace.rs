@@ -78,7 +78,9 @@ impl TraceRay {
 pub struct TraceHit {
     pub bary: [f32; 2],
     pub distance: f32,
+    // Within the instance's own structure, and so within the chunk on a mesh built in chunks.
     pub triangle: u32,
+    // The instance's custom index, which every chunk of one object shares, and not its slot.
     pub instance: u32,
     pub front_facing: u32,
 }

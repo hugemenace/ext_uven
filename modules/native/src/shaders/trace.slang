@@ -48,6 +48,7 @@ struct TraceHit {
     float2 bary;
     float distance;
     uint triangle;
+    // `instanceCustomIndex`, which every chunk of one object shares, and not the instance's slot.
     uint instance;
     uint front_facing;
 };
@@ -111,7 +112,7 @@ void main(uint3 id: SV_DispatchThreadID) {
         hit.bary = query.CommittedTriangleBarycentrics();
         hit.distance = query.CommittedRayT();
         hit.triangle = query.CommittedPrimitiveIndex();
-        hit.instance = query.CommittedInstanceIndex();
+        hit.instance = query.CommittedInstanceID();
         hit.front_facing = query.CommittedTriangleFrontFace() ? 1 : 0;
     }
 

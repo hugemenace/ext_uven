@@ -141,7 +141,7 @@ fn bake_map(
     for high in highs {
         keys.push(
             residency
-                .structure(&mut device, &high.vertex_positions, &high.triangle_vertices)
+                .structure(&mut device, &high.vertex_positions, &high.triangle_vertices, &keys)
                 .expect("the bottom-level structure"),
         );
     }
@@ -150,12 +150,14 @@ fn bake_map(
     let scene = residency
         .top_level(&mut device, &keys, &indices)
         .expect("the group's top-level structure");
+    let placements = residency.placements(&keys).expect("the placements");
 
     let tile = Tile::full(settings.width, settings.height);
     let uv = raster::upload(&mut device, &low.corner_uvs, &low.triangle_loops, settings).expect("the UV triangles");
     let visibility = raster::rasterise(&mut device, &uv, tile).expect("the visibility buffer");
     let surface = project::upload_low(&mut device, low).expect("the low poly");
-    let attributes = project::upload_high(&mut device, highs, kind.needs_attribute()).expect("the high poly");
+    let attributes =
+        project::upload_high(&mut device, highs, &placements, kind.needs_attribute()).expect("the high poly");
     let painted = PaintSurfaces::open(&mut device, None, None).expect("the neutral paint maps");
     let counts = RayCounts::open(&mut device).expect("the ray counters");
     let cage = Cage::uniform(FRONTAL, REAR);

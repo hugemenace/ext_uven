@@ -78,7 +78,7 @@ fn a_structure_is_built_compacted_and_answers_a_ray() {
     let (positions, triangles) = quad();
 
     let key = residency
-        .structure(&mut device, &positions, &triangles)
+        .structure(&mut device, &positions, &triangles, &[])
         .expect("the bottom-level structure");
 
     assert_eq!(residency.len(), 1);
@@ -139,7 +139,7 @@ fn a_ray_that_misses_says_so_rather_than_returning_a_stale_hit() {
     let mut residency = Residency::default();
     let (positions, triangles) = quad();
     let key = residency
-        .structure(&mut device, &positions, &triangles)
+        .structure(&mut device, &positions, &triangles, &[])
         .expect("the bottom-level structure");
     let tlas = residency
         .top_level(&mut device, &[key], &[0])
@@ -181,10 +181,10 @@ fn the_two_top_level_tiers_see_different_geometry() {
     let (lid_positions, lid_triangles) = raised_quad(1.0);
 
     let floor = residency
-        .structure(&mut device, &floor_positions, &floor_triangles)
+        .structure(&mut device, &floor_positions, &floor_triangles, &[])
         .expect("the floor");
     let lid = residency
-        .structure(&mut device, &lid_positions, &lid_triangles)
+        .structure(&mut device, &lid_positions, &lid_triangles, &[floor])
         .expect("the lid");
 
     assert_eq!(residency.len(), 2, "two different meshes are two structures");
@@ -233,10 +233,10 @@ fn an_unchanged_mesh_is_not_rebuilt_and_a_changed_one_is() {
     let (positions, triangles) = quad();
 
     let first = residency
-        .structure(&mut device, &positions, &triangles)
+        .structure(&mut device, &positions, &triangles, &[])
         .expect("the first build");
     let again = residency
-        .structure(&mut device, &positions, &triangles)
+        .structure(&mut device, &positions, &triangles, &[])
         .expect("the second ask");
 
     assert_eq!(first, again, "the same mesh keys the same structure");
@@ -250,7 +250,7 @@ fn an_unchanged_mesh_is_not_rebuilt_and_a_changed_one_is() {
     sculpted[2].z = 1e-6;
 
     let moved = residency
-        .structure(&mut device, &sculpted, &triangles)
+        .structure(&mut device, &sculpted, &triangles, &[first])
         .expect("the rebuild");
 
     assert_ne!(first, moved);
@@ -259,4 +259,105 @@ fn an_unchanged_mesh_is_not_rebuilt_and_a_changed_one_is() {
 
     assert_eq!(residency.clear(&mut device), 2, "and both are freed together");
     assert!(residency.is_empty());
+}
+
+// A row of unit quads along x at z = 0, two triangles each, sharing the vertices along their joins.
+fn strip(quads: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    let positions = (0..=quads)
+        .flat_map(|column| [Vec3::new(column as f32, 0.0, 0.0), Vec3::new(column as f32, 1.0, 0.0)])
+        .collect();
+    let triangles = (0..quads)
+        .flat_map(|quad| {
+            let corner = quad * 2;
+
+            [[corner, corner + 2, corner + 3], [corner, corner + 3, corner + 1]]
+        })
+        .collect();
+
+    (positions, triangles)
+}
+
+// Every chunk is an instance of its own, and each must answer as the object and not as its slot, or
+// an object ID map would give each chunk of one object its own colour. The quads' centres are off the
+// diagonals and the joins, so no ray depends on how the driver breaks a tie between two triangles.
+#[test]
+fn a_mesh_built_in_chunks_answers_every_ray_as_one_object() {
+    let Ok(_) = device::survey() else {
+        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+
+        return;
+    };
+
+    let mut device = Device::open().expect("the survey said this card is capable");
+    let mut residency = Residency::chunked(4);
+    let (positions, triangles) = strip(8);
+    let key = residency
+        .structure(&mut device, &positions, &triangles, &[])
+        .expect("the chunked structure");
+
+    assert_eq!(residency.get(key).map(|resident| resident.chunk_count()), Some(4));
+    assert_eq!(residency.placements(&[key]).expect("the placements").len(), 4);
+
+    let tlas = residency
+        .top_level(&mut device, &[key], &[7])
+        .expect("the top-level structure");
+    let rays: Vec<TraceRay> = (0..8)
+        .flat_map(|quad| {
+            [
+                down_at(quad as f32 + 0.7, 0.2, 1.0),
+                down_at(quad as f32 + 0.2, 0.7, 1.0),
+            ]
+        })
+        .collect();
+    let hits = trace::trace(&mut device, &tlas, &rays).expect("the trace");
+
+    for (index, hit) in hits.iter().enumerate() {
+        assert!(hit.is_hit(), "ray {index} is over the strip");
+        assert!((hit.distance - 1.0).abs() < 1e-5, "ray {index} at {}", hit.distance);
+        assert_eq!(
+            hit.instance, 7,
+            "ray {index} hit a chunk that did not answer as its object"
+        );
+    }
+
+    tlas.destroy(&mut device);
+    residency.clear(&mut device);
+}
+
+// What a build that does not fit does first. A structure the caller named must survive it, or
+// the top-level structure about to be built over it would point at memory that was given back.
+#[test]
+fn evicting_keeps_the_structures_named_and_frees_the_rest() {
+    let Ok(_) = device::survey() else {
+        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+
+        return;
+    };
+
+    let mut device = Device::open().expect("the survey said this card is capable");
+    let mut residency = Residency::default();
+    let (floor_positions, floor_triangles) = quad();
+    let (lid_positions, lid_triangles) = raised_quad(1.0);
+    let floor = residency
+        .structure(&mut device, &floor_positions, &floor_triangles, &[])
+        .expect("the floor");
+    let lid = residency
+        .structure(&mut device, &lid_positions, &lid_triangles, &[floor])
+        .expect("the lid");
+
+    assert_eq!(residency.evict(&mut device, &[lid]), 1);
+    assert!(residency.get(floor).is_none(), "the floor was not kept");
+    assert!(residency.get(lid).is_some(), "the lid was kept");
+
+    // The evicted mesh is built again on the next ask, and the kept one is not.
+    residency
+        .structure(&mut device, &floor_positions, &floor_triangles, &[lid])
+        .expect("the floor again");
+    residency
+        .structure(&mut device, &lid_positions, &lid_triangles, &[floor])
+        .expect("the lid again");
+
+    assert_eq!(residency.tally(), (1, 3));
+
+    residency.clear(&mut device);
 }
