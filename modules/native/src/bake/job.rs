@@ -842,13 +842,17 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
     // widened. If an occlusion map shares the gather, the two cannot agree, so the bent normal takes a second set
     // of rays. A full hemisphere has a cone cosine of zero, so any value above zero is a narrowed cone.
     let widen = settings.bent_hemisphere && settings.occlusion().cone_cosine > 0.0;
+    let tiles = schedule::tiles(grid.width, grid.height);
     let inputs = BakeInputs {
         groups,
         lows: &lows,
         settings,
         options: &options,
         grid,
-        tiles: schedule::tiles(grid.width, grid.height),
+        reached: lows
+            .iter()
+            .map(|low| schedule::reached(&tiles, &low.corner_uvs, &low.triangle_loops, &grid))
+            .collect(),
         // Resolved per group below, because a distance of zero is derived from the
         // group's own high-polys. The same applies to the two settings beside it.
         occlusion: (wants_occlusion || wants_bent).then(|| {
@@ -872,7 +876,7 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
         surfaces: settings.maps.iter().any(|kind| kind.needs_surface()),
     };
 
-    progress.set_total(inputs.tiles.len() * groups.len());
+    progress.set_total(inputs.reached.iter().map(Vec::len).sum());
     progress.set_done(0);
 
     let mut images: Vec<BakeImage> = settings.maps.iter().map(|_| blank(&grid)).collect();
@@ -935,7 +939,8 @@ struct BakeInputs<'a> {
     settings: &'a BakeSettings,
     options: &'a MapOptions,
     grid: RasterSettings,
-    tiles: Vec<Tile>,
+    // The tiles each group's low-poly reaches, in step with `lows`.
+    reached: Vec<Vec<Tile>>,
     // `None` for a set that needs no gather, so a bake without one skips the pass. `distance` can still be zero here.
     occlusion: Option<OcclusionSettings>,
     // A second outward gather, only if the bent normal and an occlusion map cannot share one.
@@ -984,6 +989,8 @@ struct Pass<'a> {
     highs: &'a [&'a BakeMesh],
     // The instances of `scene`, in its order, which the high-polys' shading attributes are uploaded in.
     placements: &'a [Placement],
+    // The tiles this group's low-poly reaches. The others have nothing of this group's to trace.
+    tiles: &'a [Tile],
     // Which UV chart each of this group's low-poly triangles belongs to, numbered across the whole set
     // and not within the group. One image holds every group's islands, so two groups whose islands are
     // side by side must not share a chart ID, or the curvature pass would differentiate across the join.
@@ -1194,7 +1201,7 @@ fn trace_groups(
     // The same, for the UV charts that the curvature pass differentiates within.
     let mut chart_base = 0u32;
 
-    for (group, low) in inputs.groups.iter().zip(inputs.lows) {
+    for ((group, low), group_tiles) in inputs.groups.iter().zip(inputs.lows).zip(&inputs.reached) {
         let highs: Vec<&BakeMesh> = group.highs.iter().map(|high| high.mesh.as_ref()).collect();
         let (scene, keys) = group_scene(engine.device, engine.residency, &highs, object_base, global_keys)?;
         let placements = match engine.residency.placements(&keys) {
@@ -1227,6 +1234,7 @@ fn trace_groups(
             low,
             highs: &highs,
             placements: &placements,
+            tiles: group_tiles,
             charts: &charts,
             occlusion: inputs.occlusion.map(|settings| reached(settings, &highs)),
             bent: inputs.bent.map(|settings| reached(settings, &highs)),
@@ -1296,7 +1304,7 @@ fn trace_tiles(
     stats: &mut BakeStats,
     progress: &Progress,
 ) -> Result<(), String> {
-    for tile in &inputs.tiles {
+    for tile in pass.tiles {
         if progress.is_cancelled() {
             return Err(failure(BakeError::Cancelled));
         }
