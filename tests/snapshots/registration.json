@@ -626,6 +626,7 @@
             "CURVATURE",
             "CONVEXITY",
             "CONCAVITY",
+            "EXPOSURE",
             "DERIVATIVE",
             "TRANSFER"
           ],
@@ -692,6 +693,35 @@
             3.4028234663852886e+38
           ],
           "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "exposure_falloff": {
+          "default": 0.0,
+          "name": "Falloff",
+          "range": [
+            0.0,
+            3.4028234663852886e+38
+          ],
+          "subtype": "",
+          "type": "FLOAT"
+        },
+        "exposure_mode": {
+          "default": "CONTACT",
+          "items": [
+            "CONTACT",
+            "DISTANCE"
+          ],
+          "name": "Mode",
+          "type": "ENUM"
+        },
+        "exposure_spread": {
+          "default": 0.261799,
+          "name": "Spread",
+          "range": [
+            0.017453,
+            1.570796
+          ],
+          "subtype": "ANGLE",
           "type": "FLOAT"
         },
         "flip_x": {
@@ -990,6 +1020,7 @@
             "CURVATURE",
             "CONVEXITY",
             "CONCAVITY",
+            "EXPOSURE",
             "DERIVATIVE",
             "TRANSFER"
           ],
@@ -1917,6 +1948,7 @@
                     "CURVATURE",
                     "CONVEXITY",
                     "CONCAVITY",
+                    "EXPOSURE",
                     "DERIVATIVE",
                     "TRANSFER"
                   ],

@@ -62,6 +62,9 @@ pub const RESOLVE_NORMAL_OBJECT: &[u8] = include_bytes!("../shaders/resolve_norm
 pub const RESOLVE_HEIGHT: &[u8] = include_bytes!("../shaders/resolve_height.spv");
 pub const RESOLVE_POSITION: &[u8] = include_bytes!("../shaders/resolve_position.spv");
 
+// Exposure reads the hit position too, and measures it against the hull the host built from the high-polys.
+pub const RESOLVE_EXPOSURE: &[u8] = include_bytes!("../shaders/resolve_exposure.spv");
+
 // Not a map: curvature is a pass over the resolved normals, and this shader resolves them. It writes six floats per
 // texel, read back unencoded and differentiated across the whole image by `bake/curvature.rs` once every tile is done.
 pub const RESOLVE_GUIDE: &[u8] = include_bytes!("../shaders/resolve_guide.spv");

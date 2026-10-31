@@ -120,13 +120,15 @@ class UvenBakeGroup(PropertyGroup):
         default=False,
     )
 
-    # Ambient Occlusion, Thickness and the Bent Normal are gathered against the whole set. So a part
-    # that moves at run time casts a shadow onto its neighbours and receives theirs, and both shadows
-    # are wrong once it moves. Isolating the group removes it from the gathers in both directions.
+    # Ambient Occlusion, Thickness and the Bent Normal are gathered against the whole set. So a part that
+    # moves at run time casts a shadow onto its neighbours and receives theirs, and both shadows are wrong
+    # once it moves. Isolating the group removes it from the gathers in both directions. Exposure is
+    # measured against the set's hull for the same reason, and an isolated group has a hull of its own.
     isolate: BoolProperty(
         name="Isolate Group",
         description=(
-            "Bake Ambient Occlusion, Thickness and Bent Normal as if this group were alone. Use it for parts that move"
+            "Bake Ambient Occlusion, Thickness, Bent Normal and Exposure "
+            "as if this group were alone. Use it for parts that move"
         ),
         default=False,
     )

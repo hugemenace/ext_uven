@@ -22,6 +22,7 @@ pub mod compose;
 pub mod curvature;
 pub mod dilate;
 pub mod engine;
+pub mod exposure;
 pub mod input;
 pub mod job;
 pub mod maps;

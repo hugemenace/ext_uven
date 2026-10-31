@@ -63,6 +63,7 @@ settings.last_maps = 4
 settings.last_valid_texels = 100
 settings.last_misses = 3
 settings.baked_maps = {"NORMAL", "MATERIAL_ID"}
+settings.maps = {entry.identifier for entry in scenes.addon("modules.lib.bake_maps").MAPS}
 shader = bpy.context.scene.uven.shader_bake
 shader.target_object = low
 for preset in ("albedo", "normal", "mixmap", "EMPTY"):

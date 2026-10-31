@@ -37,6 +37,7 @@ MAP_SUFFIXES = {
     "CURVATURE": "curvature",
     "CONVEXITY": "convexity",
     "CONCAVITY": "concavity",
+    "EXPOSURE": "exposure",
     "DERIVATIVE": "derivative",
     "TRANSFER": "transfer",
 }

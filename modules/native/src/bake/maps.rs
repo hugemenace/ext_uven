@@ -17,6 +17,8 @@
 // ~~~
 
 use crate::bake::dilate::SeamFill;
+use crate::bake::exposure::ExposureMode;
+use crate::bake::input::DEFAULT_EXPOSURE_SPREAD;
 use crate::bake::normal::NormalConvention;
 use crate::geom::mesh::BakeMesh;
 use crate::image::encode::{ColourSpace, Layout};
@@ -41,6 +43,7 @@ pub const MAP_CONCAVITY: u8 = 11;
 pub const MAP_DERIVATIVE: u8 = 12;
 pub const MAP_TRANSFER: u8 = 13;
 pub const MAP_OBJECT_ID: u8 = 14;
+pub const MAP_EXPOSURE: u8 = 15;
 
 // The golden ratio conjugate. Stepping a hue by it spreads any number of materials
 // around the wheel, and two adjacent slots never get neighbouring colours.
@@ -82,6 +85,7 @@ pub enum MapKind {
     Concavity,
     Derivative,
     Transfer,
+    Exposure,
 }
 
 // Averaging two material colours across a texel gives a third colour that belongs to
@@ -153,6 +157,13 @@ pub struct MapOptions {
     // `None` takes the cube from those bounds. `Some` is a manual side
     // length, which makes two bakes of the same asset comparable.
     pub position_scale: Option<f32>,
+    pub exposure_mode: ExposureMode,
+    // The bake fills this in from the high-polys' bounds if the caller passed zero.
+    pub exposure_falloff: f32,
+    // The angle the contact count lets the object tip through, in radians.
+    pub exposure_spread: f32,
+    // The bake fills this in: the contact count at a box's corner, which the contact count is divided by.
+    pub exposure_corner: f32,
 }
 
 impl Default for MapOptions {
@@ -173,6 +184,10 @@ impl Default for MapOptions {
             bent_tangent_space: true,
             position_bounds: Aabb3::empty(),
             position_scale: None,
+            exposure_mode: ExposureMode::Contact,
+            exposure_falloff: 0.0,
+            exposure_spread: DEFAULT_EXPOSURE_SPREAD,
+            exposure_corner: 1.0,
         }
     }
 }
@@ -194,6 +209,7 @@ impl MapKind {
             MAP_CONCAVITY => Some(MapKind::Concavity),
             MAP_DERIVATIVE => Some(MapKind::Derivative),
             MAP_TRANSFER => Some(MapKind::Transfer),
+            MAP_EXPOSURE => Some(MapKind::Exposure),
             _ => None,
         }
     }
@@ -241,7 +257,8 @@ impl MapKind {
             | MapKind::Thickness
             | MapKind::Curvature
             | MapKind::Convexity
-            | MapKind::Concavity => Layout::GreyAlpha,
+            | MapKind::Concavity
+            | MapKind::Exposure => Layout::GreyAlpha,
             _ => Layout::Rgba,
         }
     }
@@ -467,6 +484,7 @@ mod tests {
             (MAP_AMBIENT_OCCLUSION, MapKind::AmbientOcclusion),
             (MAP_THICKNESS, MapKind::Thickness),
             (MAP_BENT_NORMAL, MapKind::BentNormal),
+            (MAP_EXPOSURE, MapKind::Exposure),
         ] {
             assert_eq!(MapKind::from_id(id), Some(kind));
         }

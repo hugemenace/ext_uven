@@ -33,6 +33,7 @@ use crate::bake::cage::Cage;
 use crate::bake::curvature::Guide;
 use crate::bake::dilate;
 use crate::bake::engine::Engine;
+use crate::bake::exposure::{self, Hull};
 use crate::bake::input::{
     BakeGroupInput, BakeMeshInput, BakeSettings, OutputChannel, SOURCE_NONE, ShadeSettings, triples, vectors,
 };
@@ -54,7 +55,7 @@ use crate::gpu::vulkan::project::{
     self, HighAttributes, LowSurface, PaintSurfaces, Placement, Projection, RayCounts, RaySettings,
 };
 use crate::gpu::vulkan::raster::{self, RasterSample, UvTriangles, Visibility};
-use crate::gpu::vulkan::resolve::{self, Accumulators, GuideTile, Palettes, ResolvedTile};
+use crate::gpu::vulkan::resolve::{self, Accumulators, GuideTile, HullBuffers, Palettes, ResolvedTile};
 use crate::image::dither::Dither;
 use crate::image::encode::{ColourSpace, EIGHT_BIT, Layout, SIXTEEN_BIT, write_png};
 use crate::math::aabb::Aabb3;
@@ -835,6 +836,25 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
         options.position_bounds = bounds;
     }
 
+    // One falloff for the whole set, so a depth reads the same in an isolated group as in the rest of the set.
+    let wants_exposure = settings.maps.contains(&MapKind::Exposure);
+
+    if wants_exposure {
+        let mut bounds = Aabb3::empty();
+
+        for group in groups {
+            for high in &group.highs {
+                bounds.merge(&high.mesh.bounds());
+            }
+        }
+
+        if options.exposure_falloff <= 0.0 {
+            options.exposure_falloff = exposure::automatic_falloff(&bounds);
+        }
+
+        options.exposure_corner = exposure::corner_contact(options.exposure_spread);
+    }
+
     let wants_bent = settings.maps.contains(&MapKind::BentNormal);
     let wants_occlusion = settings.maps.contains(&MapKind::AmbientOcclusion);
     // The bent normal is the mean direction over the whole cosine hemisphere, which is the distribution an engine
@@ -874,6 +894,16 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
             .any(|kind| kind.needs_thickness())
             .then(|| settings.occlusion()),
         surfaces: settings.maps.iter().any(|kind| kind.needs_surface()),
+        // The hull of every high-poly in groups that are not isolated. An isolated group builds its own.
+        hull: wants_exposure.then(|| {
+            let highs: Vec<&BakeMesh> = groups
+                .iter()
+                .filter(|group| !group.isolate)
+                .flat_map(|group| group.highs.iter().map(|high| high.mesh.as_ref()))
+                .collect();
+
+            Hull::of(&highs)
+        }),
     };
 
     progress.set_total(inputs.reached.iter().map(Vec::len).sum());
@@ -949,6 +979,8 @@ struct BakeInputs<'a> {
     thickness: Option<OcclusionSettings>,
     // Whether a transfer map is in the set, and so whether the projection keeps the hit surface with every result.
     surfaces: bool,
+    // `None` for a set with no exposure map.
+    hull: Option<Hull>,
 }
 
 // What the tile loops write: one entry in `images` for each map the set asked for, and the curvature
@@ -1008,6 +1040,8 @@ struct Pass<'a> {
     // Whether a transfer map is in the set, and so whether the group's
     // high-polys upload their marshalled attribute beside their normals.
     attributes: bool,
+    // The hull this group's exposure is measured against: the set's, or the group's own if the group is isolated.
+    hull: Option<&'a Hull>,
 }
 
 // What one group uploads once and all of its tiles read. It is freed with `free`
@@ -1023,6 +1057,7 @@ struct Uploads {
     // Hit and miss counters, per group because a group is the widest scope the
     // shader's counter covers. They are read back once the group's tiles are done.
     counts: RayCounts,
+    hull: Option<HullBuffers>,
 }
 
 impl Uploads {
@@ -1073,16 +1108,34 @@ impl Uploads {
             }
         };
 
+        let hull = match pass.hull.map(|hull| HullBuffers::open(device, hull)).transpose() {
+            Ok(hull) => hull,
+            Err(error) => {
+                counts.free(device);
+                attributes.free(device);
+                surface.free(device);
+                device.free(charts);
+                uv.free(device);
+
+                return Err(error);
+            }
+        };
+
         Ok(Uploads {
             uv,
             charts,
             surface,
             attributes,
             counts,
+            hull,
         })
     }
 
     fn free(self, device: &mut Device) {
+        if let Some(hull) = self.hull {
+            hull.free(device);
+        }
+
         self.counts.free(device);
         self.attributes.free(device);
         self.surface.free(device);
@@ -1223,6 +1276,11 @@ fn trace_groups(
             &low.corner_uvs,
         );
         let chart_count = charts.iter().max().map_or(0, |highest| highest + 1);
+        let own_hull = (inputs.hull.is_some() && group.isolate).then(|| Hull::of(&highs));
+        let hull = match group.isolate {
+            true => own_hull.as_ref(),
+            false => inputs.hull.as_ref(),
+        };
 
         for chart in &mut charts {
             *chart += chart_base;
@@ -1244,6 +1302,7 @@ fn trace_groups(
             painted,
             palettes,
             attributes: inputs.settings.maps.iter().any(|kind| kind.needs_attribute()),
+            hull,
         };
 
         let traced = trace_group(engine, inputs, &pass, sheets, stats, progress);
@@ -1461,6 +1520,7 @@ fn resolve_tile(
         occlusions: gathered.as_ref(),
         bent: widened.as_ref().or(gathered.as_ref()),
         thicknesses: crossed.as_ref(),
+        hull: held.hull.as_ref(),
     };
     let _timed = timing::scope(Phase::Resolve);
     let mut maps = Vec::with_capacity(inputs.settings.maps.len());

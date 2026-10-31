@@ -133,6 +133,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("SPACE_OBJECT", crate::bake::input::SPACE_OBJECT)?;
     m.add("ID_SOURCE_SLOT", crate::bake::input::ID_SOURCE_SLOT)?;
     m.add("ID_SOURCE_VIEWPORT", crate::bake::input::ID_SOURCE_VIEWPORT)?;
+    m.add("EXPOSURE_CONTACT", crate::bake::input::EXPOSURE_CONTACT)?;
+    m.add("EXPOSURE_DISTANCE", crate::bake::input::EXPOSURE_DISTANCE)?;
     m.add("SOURCE_NONE", crate::bake::input::SOURCE_NONE)?;
     m.add("SOURCE_CONSTANT", crate::bake::input::SOURCE_CONSTANT)?;
     m.add("SOURCE_BUFFER", crate::bake::input::SOURCE_BUFFER)?;
@@ -160,6 +162,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("MAP_DERIVATIVE", crate::bake::maps::MAP_DERIVATIVE)?;
     m.add("MAP_TRANSFER", crate::bake::maps::MAP_TRANSFER)?;
     m.add("MAP_OBJECT_ID", crate::bake::maps::MAP_OBJECT_ID)?;
+    m.add("MAP_EXPOSURE", crate::bake::maps::MAP_EXPOSURE)?;
 
     Ok(())
 }

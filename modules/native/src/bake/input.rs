@@ -27,6 +27,7 @@ use crate::bake::bevel::Bevel;
 use crate::bake::cage::Cage;
 use crate::bake::compose;
 use crate::bake::dilate::{DilationSettings, SeamFill};
+use crate::bake::exposure::ExposureMode;
 use crate::bake::maps::{AxisConvention, IdSource, MapKind, MapOptions, ResolveMode, Space};
 use crate::bake::normal::NormalConvention;
 use crate::bake::occlusion::OcclusionSettings;
@@ -54,6 +55,13 @@ pub const SPACE_OBJECT: u8 = 1;
 
 pub const ID_SOURCE_SLOT: u8 = 0;
 pub const ID_SOURCE_VIEWPORT: u8 = 1;
+
+pub const EXPOSURE_CONTACT: u8 = 0;
+pub const EXPOSURE_DISTANCE: u8 = 1;
+
+// The exposure spread's default, and its smallest value, which keeps the contact count from dividing by zero.
+pub const DEFAULT_EXPOSURE_SPREAD: f32 = 15.0 * PI / 180.0;
+pub const MINIMUM_EXPOSURE_SPREAD: f32 = PI / 180.0;
 
 // Where one channel of an output texture takes its value from. `NONE` leaves an
 // output's alpha out of the file, so that it is not present with no meaning.
@@ -489,6 +497,10 @@ pub struct BakeSettings {
     pub occlusion_bias: f32,
     pub occlusion_cull_backfaces: bool,
     pub thickness_distance: f32,
+    pub exposure_mode: u8,
+    // Zero is 1% of the high-polys' size, as `exposure::automatic_falloff` measures it.
+    pub exposure_falloff: f32,
+    pub exposure_spread: f32,
     pub seam_dilation: bool,
     pub smooth_dilation: bool,
     pub bit_depth: u8,
@@ -539,6 +551,9 @@ impl BakeSettings {
         occlusion_bias = 0.001,
         occlusion_cull_backfaces = false,
         thickness_distance = 0.0,
+        exposure_mode = 0,
+        exposure_falloff = 0.0,
+        exposure_spread = None,
         seam_dilation = true,
         smooth_dilation = false,
         bit_depth = 8,
@@ -584,6 +599,9 @@ impl BakeSettings {
         occlusion_bias: f32,
         occlusion_cull_backfaces: bool,
         thickness_distance: f32,
+        exposure_mode: u8,
+        exposure_falloff: f32,
+        exposure_spread: Option<f32>,
         seam_dilation: bool,
         smooth_dilation: bool,
         bit_depth: u8,
@@ -601,6 +619,10 @@ impl BakeSettings {
             return Err(PyValueError::new_err(format!(
                 "ssaa must be between 1 and {MAXIMUM_SSAA}"
             )));
+        }
+
+        if exposure_mode > EXPOSURE_DISTANCE {
+            return Err(PyValueError::new_err("unknown exposure_mode"));
         }
 
         if hit_policy > HIT_MATCH_ID {
@@ -710,6 +732,12 @@ impl BakeSettings {
             occlusion_bias: occlusion_bias.max(0.0),
             occlusion_cull_backfaces,
             thickness_distance: thickness_distance.max(0.0),
+            exposure_mode,
+            exposure_falloff: exposure_falloff.max(0.0),
+            // `None` is the default spread, for the same reason as `occlusion_cone`.
+            exposure_spread: exposure_spread
+                .unwrap_or(DEFAULT_EXPOSURE_SPREAD)
+                .clamp(MINIMUM_EXPOSURE_SPREAD, FRAC_PI_2),
             seam_dilation,
             smooth_dilation,
             bit_depth,
@@ -756,7 +784,10 @@ impl BakeSettings {
             id_source: id_source(self.id_source),
             material_colours: self.material_colours.clone(),
             bent_tangent_space: self.bent_tangent_space,
-            // The bake fills this in, because only the bake has the high-poly to measure.
+            exposure_mode: exposure_mode(self.exposure_mode),
+            exposure_falloff: self.exposure_falloff,
+            exposure_spread: self.exposure_spread,
+            // The bake fills these in, because only the bake has the high-poly to measure.
             ..MapOptions::default()
         }
     }
@@ -820,6 +851,13 @@ fn space(value: u8) -> Space {
     match value {
         SPACE_WORLD => Space::World,
         _ => Space::Object,
+    }
+}
+
+fn exposure_mode(value: u8) -> ExposureMode {
+    match value {
+        EXPOSURE_DISTANCE => ExposureMode::Distance,
+        _ => ExposureMode::Contact,
     }
 }
 

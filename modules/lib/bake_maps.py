@@ -69,6 +69,15 @@ POSITION_SCALE_ITEMS: list[tuple[str, str, str]] = [
     ("MANUAL", "Locked", "Use a fixed scale, so bakes stay consistent"),
 ]
 
+EXPOSURE_MODE_ITEMS: list[tuple[str, str, str]] = [
+    (
+        "CONTACT",
+        "Contact",
+        "How often the surface would touch the ground as the object is set down or tipped. Brightest on outer corners",
+    ),
+    ("DISTANCE", "Distance", "How far the surface is inside the high-poly's convex hull. White is on the hull"),
+]
+
 BENT_SPACE_ITEMS: list[tuple[str, str, str]] = [
     ("TANGENT", "Tangent", "Same space as the Normal map"),
     ("OBJECT", "Object / World", "Same space as the Normal (Object) map"),
@@ -85,6 +94,7 @@ CURVATURE_MAPS: set[str] = {"CURVATURE", "CONVEXITY", "CONCAVITY"}
 AXIS_VALUES: dict[str, int] = {"Z_UP": 0, "Y_UP": 1}
 SPACE_VALUES: dict[str, int] = {"WORLD": 0, "OBJECT": 1}
 ID_SOURCE_VALUES: dict[str, int] = {"SLOT": 0, "VIEWPORT": 1}
+EXPOSURE_MODE_VALUES: dict[str, int] = {"CONTACT": 0, "DISTANCE": 1}
 
 # `native_id` matches the native module's `MAP_*` constants.
 MAPS: tuple[BakeMap, ...] = (
@@ -190,6 +200,14 @@ MAPS: tuple[BakeMap, ...] = (
         "Concavity",
         "Concave curvature only, for dirt and cavity masks",
         "concavity",
+        srgb=False,
+    ),
+    BakeMap(
+        "EXPOSURE",
+        15,
+        "Exposure",
+        "How exposed the high-poly is to knocks, based on its convex hull",
+        "exposure",
         srgb=False,
     ),
     BakeMap(

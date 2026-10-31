@@ -32,8 +32,8 @@ from .accessors import get_pack_settings
 from ..config.paint_maps import PAINT_MAP_RESOLUTION
 from ..lib.bake_groups import DEFAULT_HIGH_SUFFIX, DEFAULT_LOW_SUFFIX
 from ..lib.bake_maps import (
-    AXIS_ITEMS, BENT_SPACE_ITEMS, CURVATURE_SCALE_ITEMS, DEFAULT_MAPS, HEIGHT_RANGE_ITEMS, ID_SOURCE_ITEMS, MAP_ITEMS,
-    POSITION_SCALE_ITEMS, SPACE_ITEMS,
+    AXIS_ITEMS, BENT_SPACE_ITEMS, CURVATURE_SCALE_ITEMS, DEFAULT_MAPS, EXPOSURE_MODE_ITEMS, HEIGHT_RANGE_ITEMS,
+    ID_SOURCE_ITEMS, MAP_ITEMS, POSITION_SCALE_ITEMS, SPACE_ITEMS,
 )
 
 
@@ -464,6 +464,31 @@ class UvenBakeSet(PropertyGroup):
         min=0.0,
         soft_max=10.0,
         unit="LENGTH",
+    )
+
+    exposure_mode: EnumProperty(
+        name="Mode",
+        description="What the Exposure map measures",
+        items=EXPOSURE_MODE_ITEMS,
+        default="CONTACT",
+    )
+
+    exposure_falloff: FloatProperty(
+        name="Falloff",
+        description="Depth inside the convex hull that fades to black. 0 uses 1% of the high-poly's size",
+        default=0.0,
+        min=0.0,
+        soft_max=0.1,
+        unit="LENGTH",
+    )
+
+    exposure_spread: FloatProperty(
+        name="Spread",
+        description="How far the object can tip as it is handled. Higher values brighten edges and faces",
+        default=radians(15.0),
+        min=radians(1.0),
+        max=radians(90.0),
+        subtype="ANGLE",
     )
 
     bent_space: EnumProperty(

@@ -41,8 +41,8 @@ from ...common.operators import ModalProgress, OperatorResult
 from ..lib import bake_maps, bake_profile, id_masks, paint_maps
 from ..properties.bake_set import HIT_POLICY_VALUES, UvenBakeSet
 from ...common.mesh_arrays import attribute_is_readable, corner_uvs
-from ..lib.bake_maps import AXIS_VALUES, ID_SOURCE_VALUES, SPACE_VALUES, BakeMap
 from ...common.meshes import resolve_uv_layer, temporary_mesh, untriangulated_names
+from ..lib.bake_maps import AXIS_VALUES, ID_SOURCE_VALUES, SPACE_VALUES, EXPOSURE_MODE_VALUES, BakeMap
 
 
 ERROR_MESSAGES: dict[str, str] = {
@@ -306,6 +306,9 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
                 occlusion_bias=settings.occlusion_bias,
                 occlusion_cull_backfaces=settings.occlusion_cull_backfaces,
                 thickness_distance=settings.thickness_distance,
+                exposure_mode=EXPOSURE_MODE_VALUES[settings.exposure_mode],
+                exposure_falloff=settings.exposure_falloff,
+                exposure_spread=settings.exposure_spread,
                 seam_dilation=settings.seam_dilation,
                 smooth_dilation=settings.smooth_dilation,
                 bit_depth=int(settings.bit_depth),

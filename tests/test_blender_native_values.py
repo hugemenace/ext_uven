@@ -26,6 +26,7 @@ NATIVE_TABLES = {
     "lib.bake_maps.AXIS_VALUES": {"Z_UP": "AXIS_Z_UP", "Y_UP": "AXIS_Y_UP"},
     "lib.bake_maps.SPACE_VALUES": {"WORLD": "SPACE_WORLD", "OBJECT": "SPACE_OBJECT"},
     "lib.bake_maps.ID_SOURCE_VALUES": {"SLOT": "ID_SOURCE_SLOT", "VIEWPORT": "ID_SOURCE_VIEWPORT"},
+    "lib.bake_maps.EXPOSURE_MODE_VALUES": {"CONTACT": "EXPOSURE_CONTACT", "DISTANCE": "EXPOSURE_DISTANCE"},
     "properties.pack_settings.ROTATION_MODE_VALUES": {
         "NONE": "ROTATION_NONE",
         "AXIS_ALIGNED": "ROTATION_AXIS_ALIGNED",

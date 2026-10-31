@@ -20,7 +20,8 @@ use ash::vk;
 use gpu_allocator::MemoryLocation;
 
 use crate::bake::curvature::Guide;
-use crate::bake::input::{AXIS_Y_UP, AXIS_Z_UP, SPACE_OBJECT, SPACE_WORLD};
+use crate::bake::exposure::{ExposureMode, Hull};
+use crate::bake::input::{AXIS_Y_UP, AXIS_Z_UP, EXPOSURE_CONTACT, EXPOSURE_DISTANCE, SPACE_OBJECT, SPACE_WORLD};
 use crate::bake::maps::{self, AxisConvention, MapKind, MapOptions, Space};
 use crate::bake::normal;
 use crate::bake::target::CHANNELS;
@@ -129,6 +130,20 @@ struct PositionSettings {
     transform: [f32; 12],
 }
 
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(C)]
+struct ExposureSettings {
+    width: u32,
+    height: u32,
+    ssaa: u32,
+    mode: u32,
+    direction_count: u32,
+    plane_count: u32,
+    falloff: f32,
+    spread: f32,
+    corner: f32,
+}
+
 // The shaders' own numbering, which matches `AXIS_VALUES` and `SPACE_VALUES` in `lib/bake_maps.py`. It is written
 // out and not cast, because the enum's declaration order is not a contract, and the numbering passed from Python is.
 fn axis_index(axis: AxisConvention) -> u32 {
@@ -142,6 +157,13 @@ fn space_index(space: Space) -> u32 {
     match space {
         Space::World => u32::from(SPACE_WORLD),
         Space::Object => u32::from(SPACE_OBJECT),
+    }
+}
+
+fn exposure_index(mode: ExposureMode) -> u32 {
+    match mode {
+        ExposureMode::Contact => u32::from(EXPOSURE_CONTACT),
+        ExposureMode::Distance => u32::from(EXPOSURE_DISTANCE),
     }
 }
 
@@ -205,6 +227,58 @@ impl Palettes {
     }
 }
 
+// One group's hull on the card. A group that is not isolated uploads the set's hull, which is
+// the same for every such group, but it is a few kilobytes, so it is not kept between groups.
+pub struct HullBuffers {
+    pub directions: Buffer,
+    pub points: Buffer,
+    pub planes: Buffer,
+    pub direction_count: u32,
+    pub plane_count: u32,
+}
+
+impl HullBuffers {
+    pub fn open(device: &mut Device, hull: &Hull) -> Result<HullBuffers, String> {
+        let usage = vk::BufferUsageFlags::STORAGE_BUFFER;
+        // A flat hull has no planes, and still binds one plane, which the shader does not read.
+        let planes = match hull.planes.is_empty() {
+            true => vec![[0.0; 4]],
+            false => hull.planes.clone(),
+        };
+        let directions = device.upload("exposure-directions", bytemuck::cast_slice(&hull.directions), usage)?;
+        let points = match device.upload("exposure-points", bytemuck::cast_slice(&hull.points), usage) {
+            Ok(points) => points,
+            Err(error) => {
+                device.free(directions);
+
+                return Err(error);
+            }
+        };
+
+        match device.upload("exposure-planes", bytemuck::cast_slice(&planes), usage) {
+            Ok(planes) => Ok(HullBuffers {
+                directions,
+                points,
+                planes,
+                direction_count: hull.directions.len() as u32,
+                plane_count: hull.planes.len() as u32,
+            }),
+            Err(error) => {
+                device.free(points);
+                device.free(directions);
+
+                Err(error)
+            }
+        }
+    }
+
+    pub fn free(self, device: &mut Device) {
+        device.free(self.planes);
+        device.free(self.points);
+        device.free(self.directions);
+    }
+}
+
 // An empty palette is one black entry and not a zero-length buffer: a set with no materials
 // still binds a descriptor, and the shader clamps an ID into the count it was given anyway.
 fn pad(flat: Vec<f32>) -> Vec<f32> {
@@ -230,6 +304,9 @@ pub struct Accumulators<'a> {
     // whole cosine hemisphere, whatever the occlusion Spread is set to (`bent_hemisphere`).
     pub bent: Option<&'a Occlusions>,
     pub thicknesses: Option<&'a Thicknesses>,
+    // The hull this group's exposure is measured against. It is not an accumulator either, for the same
+    // reason as `palettes`: it is built on the host, from the set or from the group if the group is isolated.
+    pub hull: Option<&'a HullBuffers>,
 }
 
 // One tile of one map, resolved. One call resolves one map, and the caller loops over the map set.
@@ -361,6 +438,34 @@ pub fn resolve(
                         .position_scale
                         .unwrap_or_else(|| maps::position_scale(&options.position_bounds)),
                     transform: flatten(&options.object_from_world),
+                })
+                .to_vec(),
+            )
+        }
+        MapKind::Exposure => {
+            let hull = accumulators
+                .hull
+                .ok_or("an exposure map was asked for without the bake having built a hull")?;
+
+            (
+                shaders::RESOLVE_EXPOSURE,
+                vec![
+                    &visibility.samples,
+                    &accumulators.projections.buffer,
+                    &hull.directions,
+                    &hull.points,
+                    &hull.planes,
+                ],
+                bytemuck::bytes_of(&ExposureSettings {
+                    width: shape.width,
+                    height: shape.height,
+                    ssaa: shape.ssaa,
+                    mode: exposure_index(options.exposure_mode),
+                    direction_count: hull.direction_count,
+                    plane_count: hull.plane_count,
+                    falloff: options.exposure_falloff,
+                    spread: options.exposure_spread,
+                    corner: options.exposure_corner,
                 })
                 .to_vec(),
             )
@@ -682,11 +787,12 @@ fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bake::exposure;
     use crate::gpu::reflect::{self, Reflection};
 
     // Each resolve shader, its push constant block, and how many buffers it
     // reads before the two it writes, as `resolve` and `guide` bind them.
-    const SHADERS: [(&str, &[u8], usize, usize); 12] = [
+    const SHADERS: [(&str, &[u8], usize, usize); 13] = [
         (
             "resolve_normal",
             shaders::RESOLVE_NORMAL,
@@ -744,6 +850,12 @@ mod tests {
             2,
         ),
         ("resolve_guide", shaders::RESOLVE_GUIDE, size_of::<TileSettings>(), 3),
+        (
+            "resolve_exposure",
+            shaders::RESOLVE_EXPOSURE,
+            size_of::<ExposureSettings>(),
+            5,
+        ),
     ];
 
     #[test]
@@ -766,6 +878,14 @@ mod tests {
         assert_eq!(
             reflect::constant("shared/bake.slang", "SPACE_OBJECT"),
             f64::from(space_index(Space::Object))
+        );
+        assert_eq!(
+            reflect::constant("resolve_exposure.slang", "EXPOSURE_DISTANCE"),
+            f64::from(exposure_index(ExposureMode::Distance))
+        );
+        assert_eq!(
+            reflect::constant("resolve_exposure.slang", "MINIMUM_REACH"),
+            f64::from(exposure::MINIMUM_REACH)
         );
         assert_eq!(
             reflect::constant("resolve_guide.slang", "GUIDE_FLOATS"),

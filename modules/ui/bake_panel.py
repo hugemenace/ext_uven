@@ -359,6 +359,17 @@ class VIEW3D_PT_uven_bake_maps(Panel):
             col.prop(settings, "bent_space")
             col.prop(settings, "bent_hemisphere")
 
+        if "EXPOSURE" in selected:
+            col = layout.box().column(align=True)
+            col.label(text="Exposure")
+            col.prop(settings, "exposure_mode")
+            col.prop(settings, "exposure_falloff")
+
+            if settings.exposure_mode == "CONTACT":
+                col.prop(settings, "exposure_spread")
+
+            drawn = True
+
         # The three curvature maps share one scale, because they are three encodings of the same curvature.
         if selected & bake_maps.CURVATURE_MAPS:
             col = layout.box().column(align=True)

@@ -230,6 +230,7 @@ fn bake(
         occlusions: Some(&occlusions),
         bent: None,
         thicknesses: None,
+        hull: None,
     };
     let ambient = resolve::resolve(
         &mut device,

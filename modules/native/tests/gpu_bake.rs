@@ -28,6 +28,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use _native::bake::cage::Cage;
+use _native::bake::exposure::{self, ExposureMode, Hull};
 use _native::bake::input::{BakeGroupInput, BakeMeshInput, BakeSettings};
 use _native::bake::job::{self, BakeOutcome};
 use _native::bake::maps::{self, AxisConvention, MapKind, MapOptions, Space};
@@ -39,7 +40,7 @@ use _native::geom::mesh::BakeMesh;
 use _native::gpu::device::{self, Device};
 use _native::gpu::vulkan::project::{self, PaintSurfaces, RayCounts, RaySettings};
 use _native::gpu::vulkan::raster;
-use _native::gpu::vulkan::resolve::{self, Accumulators, Palettes, ResolvedTile};
+use _native::gpu::vulkan::resolve::{self, Accumulators, HullBuffers, Palettes, ResolvedTile};
 use _native::math::aabb::Aabb3;
 use _native::math::affine::Affine;
 use _native::math::vec2::Vec2;
@@ -194,6 +195,7 @@ fn bake_map(
         &(0..highs.len()).map(maps::hue_colour).collect::<Vec<_>>(),
     )
     .expect("the ID palettes");
+    let hull = (kind == MapKind::Exposure).then(|| HullBuffers::open(&mut device, &Hull::of(highs)).expect("the hull"));
     let accumulators = Accumulators {
         projections: &projections,
         high: Some(&attributes),
@@ -201,9 +203,14 @@ fn bake_map(
         occlusions: None,
         bent: None,
         thicknesses: None,
+        hull: hull.as_ref(),
     };
     let resolved =
         resolve::resolve(&mut device, &surface, &visibility, &accumulators, kind, options).expect("the resolve");
+
+    if let Some(hull) = hull {
+        hull.free(&mut device);
+    }
 
     palettes.free(&mut device);
     projections.free(&mut device);
@@ -645,6 +652,9 @@ fn settings(maps: Vec<MapKind>, paths: Vec<PathBuf>, resolution: u32, ssaa: u32)
         occlusion_bias: 0.001,
         occlusion_cull_backfaces: false,
         thickness_distance: 0.0,
+        exposure_mode: 0,
+        exposure_falloff: 0.0,
+        exposure_spread: 15f32.to_radians(),
         seam_dilation: false,
         smooth_dilation: false,
         bit_depth: 16,
@@ -992,6 +1002,7 @@ fn every_map_in_the_catalogue_bakes_in_one_set() {
         MapKind::Concavity,
         MapKind::Derivative,
         MapKind::Transfer,
+        MapKind::Exposure,
     ];
     let paths: Vec<PathBuf> = (0..kinds.len())
         .map(|index| scratch(&format!("every-{index}")))
@@ -2344,4 +2355,176 @@ fn ambient_occlusion_across_a_bevelled_convex_edge_is_still_exactly_one() {
     for (texel, value) in middle_row(&path).iter().enumerate() {
         assert_eq!(*value, 1.0, "texel {texel} of an open convex edge is occluded");
     }
+}
+
+// Two ridges along Y over the low-poly, 0.1 high at x = ¼ and x = ¾, and level with it at x = 0, ½ and 1. The
+// outer slopes are on the hull. The inner slopes are inside it, except where they meet the ridges and the valley.
+const RIDGES: [(f32, f32); 5] = [(0.0, 0.0), (0.25, 0.1), (0.5, 0.0), (0.75, 0.1), (1.0, 0.0)];
+
+fn ridge_height(x: f32) -> f32 {
+    let segment = RIDGES.windows(2).find(|pair| x <= pair[1].0).unwrap_or(&RIDGES[3..]);
+    let ((x0, z0), (x1, z1)) = (segment[0], segment[1]);
+
+    z0 + (z1 - z0) * (x - x0) / (x1 - x0)
+}
+
+fn ridges() -> BakeMesh {
+    let mut mesh = BakeMesh::default();
+
+    for pair in RIDGES.windows(2) {
+        let ((x0, z0), (x1, z1)) = (pair[0], pair[1]);
+        let normal = Vec3::new(-(z1 - z0) / (x1 - x0), 0.0, 1.0).normalised();
+        let base = mesh.vertex_positions.len() as u32;
+        let corners = [
+            Vec3::new(x0, 0.0, z0),
+            Vec3::new(x1, 0.0, z1),
+            Vec3::new(x1, 1.0, z1),
+            Vec3::new(x0, 1.0, z0),
+        ];
+
+        mesh.vertex_positions.extend(corners);
+
+        for triangle in [[0, 1, 2], [0, 2, 3]] {
+            let loop_base = mesh.corner_normals.len() as u32;
+
+            mesh.triangle_vertices.push(triangle.map(|corner| base + corner));
+            mesh.triangle_loops.push([loop_base, loop_base + 1, loop_base + 2]);
+            mesh.triangle_polygons.push(mesh.triangle_polygons.len() as u32);
+
+            for corner in triangle {
+                let position = corners[corner as usize];
+
+                mesh.corner_normals.push(normal);
+                mesh.corner_uvs.push(Vec2::new(position.x, position.y));
+            }
+        }
+    }
+
+    mesh
+}
+
+// Both modes, texel by texel, against `Hull`'s own measurement of the point each texel's ray hits. With
+// one sample per texel, the ray from the flat low-poly hits the ridges straight above the texel's centre.
+#[test]
+fn the_exposure_resolve_matches_the_hull_measured_on_the_host() {
+    let high = ridges();
+    let hull = Hull::of(&[&high]);
+    let settings = RasterSettings::new(32, 32, 1);
+    let spread = 15f32.to_radians();
+    let falloff = 0.02;
+    let corner = exposure::corner_contact(spread);
+
+    for mode in [ExposureMode::Distance, ExposureMode::Contact] {
+        let options = MapOptions {
+            exposure_mode: mode,
+            exposure_falloff: falloff,
+            exposure_spread: spread,
+            exposure_corner: corner,
+            ..Default::default()
+        };
+
+        let Some(resolved) = bake_map(&flat(0.0), &[&high], &settings, MapKind::Exposure, &options) else {
+            return;
+        };
+
+        for y in 0..32 {
+            for x in 0..32 {
+                let u = (x as f32 + 0.5) / 32.0;
+                let point = Vec3::new(u, (y as f32 + 0.5) / 32.0, ridge_height(u));
+                let near = 1.0 - (hull.depth(point) / falloff).clamp(0.0, 1.0);
+                let expected = match mode {
+                    ExposureMode::Distance => near,
+                    ExposureMode::Contact => (near * hull.contact(point, spread) / corner).min(1.0),
+                };
+                let texel = resolved.texel(x, y);
+
+                assert!(resolved.is_valid(x, y), "texel ({x}, {y}) is not valid");
+                assert!(
+                    (texel[0] - expected).abs() < 1e-3,
+                    "{mode:?} texel ({x}, {y}): {} rather than {expected}",
+                    texel[0]
+                );
+            }
+        }
+
+        // The outer slope is on the hull, and the middle of the inner slope is 0.05 inside it.
+        if mode == ExposureMode::Distance {
+            assert!(resolved.texel(4, 16)[0] > 0.999, "{}", resolved.texel(4, 16)[0]);
+            assert_eq!(resolved.texel(12, 16)[0], 0.0);
+        }
+    }
+}
+
+// A low-poly over the unit square at `x`, unwrapped into one half of the sheet, so two groups do not share texels.
+fn side_by_side(x: f32, right: bool) -> BakeMesh {
+    let mut mesh = plane(
+        [
+            Vec3::new(x, 0.0, 0.0),
+            Vec3::new(x + 1.0, 0.0, 0.0),
+            Vec3::new(x + 1.0, 1.0, 0.0),
+            Vec3::new(x, 1.0, 0.0),
+        ],
+        Vec3::new(0.0, 0.0, 1.0),
+    );
+    let offset = if right { 0.5 } else { 0.0 };
+
+    for uv in &mut mesh.corner_uvs {
+        uv.x = uv.x * 0.5 + offset;
+    }
+
+    mesh
+}
+
+// The second group's high-poly is two squares, above and below the low-poly, two units
+// along X. The set's hull spans both groups, so the first group's flat square is inside
+// it. Isolated, the square is its own flat hull, and every point of it is on that hull.
+#[test]
+fn an_isolated_group_measures_exposure_against_its_own_hull() {
+    let mut outcomes = Vec::new();
+
+    for isolate in [false, true] {
+        let path = scratch(&format!("exposure-isolated-{isolate}"));
+        let mut first = group(side_by_side(0.0, false), vec![flat(0.0)]);
+        let mut above = flat(0.5);
+        let mut below = flat(-0.5);
+
+        for position in above
+            .vertex_positions
+            .iter_mut()
+            .chain(below.vertex_positions.iter_mut())
+        {
+            position.x += 2.0;
+        }
+
+        first.isolate = isolate;
+
+        let groups = [first, group(side_by_side(2.0, true), vec![above, below])];
+        let mut settings = settings(vec![MapKind::Exposure], vec![path.clone()], 64, 2);
+
+        settings.exposure_mode = 1;
+        settings.exposure_falloff = 0.01;
+
+        let Some(outcome) = run(&groups, &settings) else {
+            return;
+        };
+
+        outcome.expect("the exposure bake");
+
+        let (width, _, channels, pixels) = decoded(&path);
+        let left: Vec<f32> = (8..56)
+            .flat_map(|y| (4..28).map(move |x| (x, y)))
+            .map(|(x, y)| pixels[(y * width as usize + x) * channels])
+            .collect();
+
+        outcomes.push(left);
+    }
+
+    assert!(
+        outcomes[0].iter().all(|value| *value == 0.0),
+        "the shared hull left the square exposed"
+    );
+    assert!(
+        outcomes[1].iter().all(|value| *value == 1.0),
+        "the isolated square is not on its own hull"
+    );
 }

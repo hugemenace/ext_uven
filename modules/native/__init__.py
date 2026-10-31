@@ -58,6 +58,8 @@ if TYPE_CHECKING:
     SPACE_OBJECT: int
     ID_SOURCE_SLOT: int
     ID_SOURCE_VIEWPORT: int
+    EXPOSURE_CONTACT: int
+    EXPOSURE_DISTANCE: int
     SOURCE_NONE: int
     SOURCE_CONSTANT: int
     SOURCE_BUFFER: int
@@ -85,6 +87,7 @@ if TYPE_CHECKING:
     MAP_DERIVATIVE: int
     MAP_TRANSFER: int
     MAP_OBJECT_ID: int
+    MAP_EXPOSURE: int
 
     def version() -> str: ...
 
@@ -308,6 +311,9 @@ if TYPE_CHECKING:
             occlusion_bias: float = 0.001,
             occlusion_cull_backfaces: bool = False,
             thickness_distance: float = 0.0,
+            exposure_mode: int = 0,
+            exposure_falloff: float = 0.0,
+            exposure_spread: Optional[float] = None,
             seam_dilation: bool = True,
             smooth_dilation: bool = False,
             bit_depth: int = 8,

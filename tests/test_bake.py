@@ -24,8 +24,8 @@ import numpy as np
 from pathlib import Path
 from tests.native_module import NEEDS_GPU, native
 from tests.bake_scenes import (
-    RGBA, SHEET_SIZE, SIXTEEN_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM, run_bake, interior, low_plane, texel_values, plane, group,
-    encoded_unit, encoded_component,
+    RGBA, SHEET_SIZE, EDGE_TEXELS, SIXTEEN_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM, run_bake, interior, low_plane, texel_values,
+    plane, group, encoded_unit, encoded_component,
 )
 
 
@@ -42,6 +42,7 @@ SCALAR_MAPS = {
     "MAP_CURVATURE",
     "MAP_CONVEXITY",
     "MAP_CONCAVITY",
+    "MAP_EXPOSURE",
 }
 GREY_ALPHA = 2
 
@@ -50,6 +51,9 @@ SLOPE = 0.2
 
 # An open plane has nothing over it, but a ray that leaves at a grazing angle can still hit the plane's edge.
 OPEN_OCCLUSION_MINIMUM = 240
+
+RIDGE_HEIGHT = 0.1
+RIDGE_FALLOFF = 0.02
 
 
 def bumpy(x: float, y: float) -> float:
@@ -215,6 +219,41 @@ def test_the_height_map_reports_and_uses_its_range(tmp_path: Path) -> None:
     assert texel_values(fitted).tolist() == [[EIGHT_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM]]
     assert locked.height_extent == pytest.approx(offset * 2)
     assert texel_values(fixed).tolist() == [[encoded_component(0.5), EIGHT_BIT_MAXIMUM]]
+
+
+# Two ridges along Y, 0.1 high at x = ¼ and x = ¾. The outer slopes are on the convex hull, and
+# the middle of each inner slope is 0.05 inside it, so the image's columns read the hull directly.
+def ridges(x: float, y: float) -> float:
+    return RIDGE_HEIGHT * (1.0 - abs(4.0 * x % 2.0 - 1.0))
+
+
+# The mean of the column of texels whose centres are nearest `x`, leaving out the rows at the sheet's edges.
+def column(image: np.ndarray, x: float) -> int:
+    return int(image[EDGE_TEXELS:-EDGE_TEXELS, int(x * SHEET_SIZE), 0].mean())
+
+
+def test_exposure_distance_is_white_on_the_hull_and_black_inside_it(tmp_path: Path) -> None:
+    _, (image,) = run_bake(
+        tmp_path,
+        [native.MAP_EXPOSURE],
+        [group(plane(16, ridges))],
+        exposure_mode=native.EXPOSURE_DISTANCE,
+        exposure_falloff=RIDGE_FALLOFF,
+    )
+
+    assert column(image, 0.125) == EIGHT_BIT_MAXIMUM
+    assert column(image, 0.375) == 0
+    assert column(image, 0.625) == 0
+    assert column(image, 0.875) == EIGHT_BIT_MAXIMUM
+
+
+# The sheet's own edge is the sharpest edge of its hull, where the outer slope meets the underside. The count fades
+# from that edge across the outer slope, and the inner slopes, which are inside the hull, touch in no orientation.
+def test_exposure_contact_fades_from_the_hulls_sharpest_edge(tmp_path: Path) -> None:
+    _, (image,) = run_bake(tmp_path, [native.MAP_EXPOSURE], [group(plane(16, ridges))], exposure_falloff=RIDGE_FALLOFF)
+
+    assert column(image, 0.0) > column(image, 0.0625) > column(image, 0.125) > 0
+    assert column(image, 0.375) == 0
 
 
 def test_an_occluder_over_the_set_darkens_its_ambient_occlusion(tmp_path: Path) -> None:
