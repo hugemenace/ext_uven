@@ -37,6 +37,9 @@ from ...common.mesh_arrays import (
 # face. 0 is unstacked. Group numbers are shared across the whole scope, so one stack can span several objects.
 STACK_ATTRIBUTE = "uven_stack"
 
+# Blender's own attribute for each face's material slot. A mesh only has it once a face uses a slot other than 0.
+MATERIAL_INDEX_ATTRIBUTE = "material_index"
+
 
 # The layer's name is stored, not the layer. Reading a UV map's pin or selection flags creates a corner attribute on
 # a mesh that has never had one, and that reallocates the array the `MeshUVLoopLayer` points into. The old reference
@@ -154,8 +157,20 @@ def write_uvs(target: PackTarget, uvs: Any) -> None:
     target.mesh.update()
 
 
-# `uv_layer` is the low-poly's. A high-poly is traced and not rasterised,
-# so it has no UVs and no tangents, and Rust reads those as empty arrays.
+# `uv_layer` is the low-poly's. A high-poly is traced and not rasterised, so it has no UVs
+# and no tangents, and Rust reads those as empty arrays. `polygons.foreach_get` reads one
+# polygon at a time through RNA, which takes seconds on a dense mesh, and the attribute holds
+# the same values in one copy. A mesh without the attribute has every polygon in slot 0.
+def polygon_materials(mesh: Mesh) -> Any:
+    materials = np.zeros(len(mesh.polygons), dtype=np.int32)
+    attribute = mesh.attributes.get(MATERIAL_INDEX_ATTRIBUTE)
+
+    if attribute is not None:
+        attribute.data.foreach_get("value", materials)
+
+    return materials
+
+
 def marshal_bake_mesh(
     mesh: Mesh,
     matrix_world: Matrix,
@@ -165,8 +180,7 @@ def marshal_bake_mesh(
 ) -> Any:
     triangle_loops, triangle_vertices, triangle_polygons = loop_triangles(mesh)
 
-    material_indices = np.empty(len(mesh.polygons), dtype=np.int32)
-    mesh.polygons.foreach_get("material_index", material_indices)
+    material_indices = polygon_materials(mesh)
 
     # Slot indices are per object, so two objects in one bake set that both use slot 0 would
     # get the same ID colour. `material_remap` maps them onto the set's own material table.

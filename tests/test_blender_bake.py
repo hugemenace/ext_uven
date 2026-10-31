@@ -85,6 +85,33 @@ scenes.record("path", uven_scenes.bake_settings().resolve_output_path("normal"))
     assert results["path"].endswith("bake_normal.png")
 
 
+# The slots are read from the material index attribute, and must be what each polygon's own `material_index`
+# says. A mesh whose faces all use slot 0 has no such attribute, so that case is read as zeros without one.
+def test_polygon_materials_match_each_polygons_material_index(blender: Session, tmp_path: Path) -> None:
+    script = """
+import bpy
+import numpy as np
+mesh_data = scenes.addon("modules.lib.mesh_data")
+scenes.clear_scene()
+bpy.ops.mesh.primitive_monkey_add()
+mesh = bpy.context.object.data
+for name in ("Red", "Green", "Blue"):
+    mesh.materials.append(bpy.data.materials.new(name))
+for index, polygon in enumerate(mesh.polygons):
+    polygon.material_index = index % 3
+one_by_one = np.empty(len(mesh.polygons), dtype=np.int32)
+mesh.polygons.foreach_get("material_index", one_by_one)
+read = mesh_data.polygon_materials(mesh)
+scenes.record("slotted", [read.dtype.name, sorted(set(read.tolist())), bool(np.array_equal(read, one_by_one))])
+bpy.ops.mesh.primitive_cube_add()
+cube = bpy.context.object.data
+scenes.record("unslotted", [cube.attributes.get("material_index") is None, mesh_data.polygon_materials(cube).tolist()])
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"slotted": ["int32", [0, 1, 2], True], "unslotted": [True, [0, 0, 0, 0, 0, 0]]}
+
+
 def test_create_bake_set_groups_the_selection_by_name(blender: Session, tmp_path: Path) -> None:
     script = bake_scene(tmp_path) + """
 bpy.ops.mesh.primitive_plane_add()
