@@ -409,6 +409,12 @@ if TYPE_CHECKING:
 
     def gpu_compute_problem() -> Optional[str]: ...
 
+    # The survey on a thread of its own, started at registration, and waited for at unregistration, which Blender
+    # runs as it quits. The driver must not be unloaded while the survey is inside it, or the exit deadlocks.
+    def start_gpu_survey() -> None: ...
+
+    def finish_gpu_survey() -> None: ...
+
 ORDER = -90
 
 NATIVE_AVAILABLE: bool = False
@@ -423,3 +429,12 @@ def register() -> None:
 
     # Other groups import `NATIVE_AVAILABLE` by name, so it keeps a constant's name although registration sets it.
     NATIVE_AVAILABLE = load_into(globals())  # pyright: ignore[reportConstantRedefinition]
+
+    if NATIVE_AVAILABLE:
+        start_gpu_survey()
+
+
+# Blender disables every add-on as it quits, and a survey still running then deadlocks the exit (`finish_gpu_survey`).
+def unregister() -> None:
+    if NATIVE_AVAILABLE:
+        finish_gpu_survey()

@@ -19,6 +19,7 @@
 use std::cell::Cell;
 use std::ffi::{CStr, CString, c_void};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::thread::JoinHandle;
 
 use ash::vk;
 use gpu_allocator::vulkan::{Allocator, AllocatorCreateDesc};
@@ -79,6 +80,33 @@ fn loader() -> Result<&'static ash::Entry, String> {
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+// The survey started ahead of the first poll, until `finish_survey` waits for it.
+static SURVEY_THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+
+// Starts the survey on a thread of its own, so the first panel to poll it finds the answer
+// waiting, and not a Vulkan instance to create, which takes most of a second. A poll while it
+// runs waits for it, holding the GIL, which the thread never takes, so the two cannot deadlock.
+pub fn start_survey() {
+    let handle = std::thread::spawn(|| {
+        survey();
+    });
+
+    if let Ok(mut held) = SURVEY_THREAD.lock() {
+        *held = Some(handle);
+    }
+}
+
+// Waits for the survey `start_survey` started. Nothing may unload the Vulkan driver while the survey is inside it:
+// the driver's teardown waits on a lock the survey holds, and the survey on state the teardown has removed. So this
+// must run before the process exits, and it waits for the thread and not for its answer, which a test may replace.
+pub fn finish_survey() {
+    let handle = SURVEY_THREAD.lock().ok().and_then(|mut held| held.take());
+
+    if let Some(handle) = handle {
+        let _ = handle.join();
+    }
 }
 
 fn surveyed() -> &'static Survey {

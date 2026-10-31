@@ -55,6 +55,16 @@ fn gpu_compute_problem() -> Option<&'static str> {
     crate::gpu::device::compute_problem()
 }
 
+#[pyfunction]
+fn start_gpu_survey() {
+    crate::gpu::device::start_survey();
+}
+
+#[pyfunction]
+fn finish_gpu_survey(py: Python<'_>) {
+    py.allow_threads(crate::gpu::device::finish_survey);
+}
+
 // The generated ID colour for one slot, so the legend stored on a baked
 // ID map uses the bake's own palette and not a Python copy of it.
 #[pyfunction]
@@ -68,6 +78,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hue_colour, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_problem, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_compute_problem, m)?)?;
+    m.add_function(wrap_pyfunction!(start_gpu_survey, m)?)?;
+    m.add_function(wrap_pyfunction!(finish_gpu_survey, m)?)?;
     m.add_function(wrap_pyfunction!(island_selection, m)?)?;
     m.add_function(wrap_pyfunction!(automatic_padding, m)?)?;
     m.add_function(wrap_pyfunction!(averaged_normals, m)?)?;
