@@ -1,4 +1,5 @@
 {
     "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
-    "editor.rulers": [120]
+    "editor.rulers": [120],
+    "rust-analyzer.linkedProjects": ["modules/native/Cargo.toml"]
 }
