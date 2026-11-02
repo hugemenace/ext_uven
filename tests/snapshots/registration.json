@@ -309,6 +309,51 @@
         }
       }
     },
+    "OBJECT_OT_uven_simplify_geometry": {
+      "bl_description": "Copy each selected mesh as <name>_proxy, with its flat areas merged and its shading kept, and hide the original",
+      "bl_idname": "object.uven_simplify_geometry",
+      "bl_label": "Simplify Geometry",
+      "bl_options": [
+        "UNDO"
+      ],
+      "properties": {
+        "angle_limit": {
+          "default": 0.017453,
+          "name": "Angle Limit",
+          "range": [
+            0.0,
+            0.785398
+          ],
+          "subtype": "ANGLE",
+          "type": "FLOAT"
+        },
+        "delimit_material": {
+          "default": true,
+          "name": "Delimit Materials",
+          "type": "BOOLEAN"
+        },
+        "delimit_sharp": {
+          "default": true,
+          "name": "Delimit Sharp Edges",
+          "type": "BOOLEAN"
+        },
+        "margin": {
+          "default": 5,
+          "name": "Margin",
+          "range": [
+            0,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        }
+      }
+    },
+    "UVEN_MT_object": {
+      "bl_idname": "UVEN_MT_object",
+      "bl_label": "UVen",
+      "properties": {}
+    },
     "UVEN_MT_shader": {
       "bl_idname": "UVEN_MT_shader",
       "bl_label": "UVen",
@@ -545,6 +590,12 @@
   },
   "node_add_menu": [
     "modules.ui.shader_node_menu._draw_add_menu"
+  ],
+  "object_context_menu": [
+    "modules.ui.view3d_object_menu._draw_object_menu"
+  ],
+  "object_menu": [
+    "modules.ui.view3d_object_menu._draw_object_menu"
   ],
   "preferences": {
     "debug_timings": {

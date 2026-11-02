@@ -137,6 +137,8 @@ SWAP_RESOLUTION: tuple[Check, ...] = (
 
 CREATE_BAKE_SET: tuple[Check, ...] = (*NATIVE, *ANY_SELECTED_MESH)
 
+SIMPLIFY_GEOMETRY: tuple[Check, ...] = (*NATIVE, *ANY_SELECTED_MESH)
+
 CLEAR_BAKE_SET: tuple[Check, ...] = (*NATIVE, (ctx_has_bake_groups, "The bake set is already empty"))
 
 BAKE: tuple[Check, ...] = (*GPU_BAKE, *IN_OBJECT_MODE, (ctx_has_bake_groups, "Create a bake set first"))

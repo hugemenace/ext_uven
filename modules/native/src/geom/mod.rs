@@ -18,6 +18,7 @@
 
 pub mod adjacency;
 pub mod average;
+pub mod decimate;
 pub mod mesh;
 pub mod tangent;
 pub mod triangle;

@@ -25,9 +25,12 @@ from typing import NamedTuple, Optional
 DEFAULT_LOW_SUFFIX = "_low"
 DEFAULT_HIGH_SUFFIX = "_high"
 
-# Blender names a duplicate of `lid_high` as `lid_high.001`. The suffix is removed
-# first, so a duplicated high-poly part belongs to the same group as its original.
-DUPLICATE_SUFFIX = re.compile(r"\.\d{3}$")
+PROXY_SUFFIX = "_proxy"
+
+# Blender names a duplicate of `lid_high` as `lid_high.001`, and Simplify Geometry names its copy `lid_high_proxy`. Both
+# suffixes are removed first, so a duplicate or a proxy of a high-poly belongs to the same group as its original. A
+# proxy of a duplicate is named `lid_high.001_proxy`, and a second proxy of one high-poly is named `lid_high_proxy.001`.
+COPY_SUFFIXES = re.compile(rf"(\.\d{{3}})?({re.escape(PROXY_SUFFIX)})?(\.\d{{3}})?$")
 
 LOW = "LOW"
 HIGH = "HIGH"
@@ -53,7 +56,7 @@ class Resolution(NamedTuple):
 # This returns the group key and which side of the pair the name is on. The longer suffix is
 # tried first, so a low suffix that is the end of the high suffix does not match a high-poly.
 def resolve_name(name: str, low_suffix: str, high_suffix: str) -> Optional[tuple[str, str]]:
-    base = DUPLICATE_SUFFIX.sub("", name)
+    base = COPY_SUFFIXES.sub("", name)
     candidates = [(low_suffix, LOW), (high_suffix, HIGH)]
     candidates.sort(key=lambda entry: len(entry[0]), reverse=True)
 

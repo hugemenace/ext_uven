@@ -44,6 +44,16 @@ def test_a_low_and_its_highs_form_one_group() -> None:
     assert resolution.groups == [bake_groups.BakeGroup("door", "door_low", ["door_high", "door_high.001"], [])]
 
 
+def test_proxies_and_their_duplicates_join_their_original_group() -> None:
+    names = ["lid_low", "lid_high_proxy", "lid_high_proxy.001", "lid_high.001_proxy", "lid_proxy"]
+    resolution = bake_groups.resolve_groups(names)
+
+    assert resolution.unmatched == ["lid_proxy"]
+    assert resolution.groups == [
+        bake_groups.BakeGroup("lid", "lid_low", ["lid_high.001_proxy", "lid_high_proxy", "lid_high_proxy.001"], []),
+    ]
+
+
 def test_groups_are_sorted_by_name_whatever_the_selection_order() -> None:
     first = bake_groups.resolve_groups(["b_low", "a_high", "a_low", "b_high"])
     second = bake_groups.resolve_groups(["a_low", "b_high", "b_low", "a_high"])

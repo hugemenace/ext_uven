@@ -6,6 +6,8 @@ GPU UV packing and hardware ray-traced texture baking for Blender. UVen has thre
 - **Map Baker** (3D Viewport): bakes maps from high-polys onto low-polys, such as normal, height, ambient occlusion and ID maps, by tracing rays against the high-polys on the GPU.
 - **Texture Baker** (Shader Editor): bakes a material's channels with Cycles, then packs those and the baked maps into output textures, one source per channel.
 
+The 3D Viewport's **Object › UVen** menu, also at the bottom of the viewport's right-click menu in Object Mode, has **Simplify Geometry**, which copies dense high-polys with their flat areas merged and their shading kept, so they draw and bake faster.
+
 The packing and baking happen in a Rust native module that drives the GPU through Vulkan. Python reads from Blender, passes flat arrays to the module, and writes the results back.
 
 The shared conventions in `tooling/agents/conventions.md` apply here too. Read them before changing anything:
@@ -25,11 +27,13 @@ ext_uven/
 │   ├── config/               the panels' tab, layout values and resolution presets, and the paint maps' resolution
 │   ├── preferences/          UvenPreferences, with its General and About tabs, and the usage stats setting
 │   ├── properties/           scene.uven (pack settings, bake set, shader bake settings) and its typed accessors
-│   ├── lib/                  marshalling, bake groups and maps, BVH cache, ID masks, output textures, paint maps, polls
+│   ├── lib/                  marshalling, bake groups and maps, BVH cache, ID masks, output textures, paint maps, polls,
+│   │                         planar decimation
 │   ├── core/                 the operator base and the Set Resolution operators each editor shares
 │   ├── pack/                 Pack Islands, Solve Texture Size, stacking, Set Target Density and Reset Pack Settings
-│   ├── bake/                 the map bake, the shader bake, bake sets, output textures, paint maps and ID masks
-│   └── ui/                   the three panels, the Shader Editor's Add menu entry, the cage and stack overlays
+│   ├── bake/                 the map bake, the shader bake, bake sets, output textures, paint maps, ID masks and
+│   │                         Simplify Geometry
+│   └── ui/                   the three panels, the Object and Add menu entries, the cage and stack overlays
 ├── scripts/                  development only: compile_shaders.py (the pre_build) and blue_noise.py
 ├── tests/                    pytest, including the Blender tests
 ├── common/                   ← ext_common (submodule)
@@ -46,7 +50,7 @@ modules/native/
 │   ├── pack/                 islands, sort orders, the GPU search, the size solver, stacking and density
 │   ├── bake/                 the bake job: inputs, maps, the cage, the acceleration structures, dilation, composition
 │   ├── gpu/                  the device survey, allocation, the embedded SPIR-V, and each pipeline in vulkan/
-│   ├── raster/, geom/        texel coverage, triangles, tangents and averaged normals
+│   ├── raster/, geom/        texel coverage, triangles, tangents, averaged normals and planar decimation
 │   ├── math/, image/         vectors and transforms, encoding and dithering
 │   └── shaders/              each shader's Slang source and committed SPIR-V; shared/ holds the modules they import
 ├── tests/                    integration tests that need a GPU
@@ -77,7 +81,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 
 ## Testing
 
-- **pytest without Blender** loads the native module with `tooling.lib.native.load_binary`, so build it first with `build_native.py`. These tests cover the packer, every map the baker writes, output texture composition, the stubs, `lib/bake_groups.py` and the SPIR-V check.
+- **pytest without Blender** loads the native module with `tooling.lib.native.load_binary`, so build it first with `build_native.py`. These tests cover the packer, every map the baker writes, output texture composition, planar decimation, the stubs, `lib/bake_groups.py` and the SPIR-V check.
 - **The Blender tests** (`tests/test_blender_*.py`) zip the working tree as `package.py` would, install it into a throwaway profile on each of `BLENDER_MIN` and `BLENDER_LATEST`, and run each test's script in a background Blender, through `ext_tooling`'s harness (see the conventions). UVen's own helpers, such as `quad_grid` and `fake_gpu`, are in `tests/uven_scenes.py`. The Blender tests run every operator, including the modal ones, and also cover the properties, the handlers, the overlays' data and every panel. They skip if neither variable is set.
 - **Snapshots.** `tests/snapshots/registration.json` holds everything UVen registers, and `polls.json` every operator's poll message in each tested state. If a change is intended, rewrite them with `EXT_UPDATE_SNAPSHOTS=1` and check the diff.
 - **GPU tests.** CI runners have no GPU, so the pytest and Rust tests that need one are skipped there, with the reason printed. Run them on a machine with a card that can bake before handing back a change to the GPU code.
@@ -122,3 +126,12 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **Sockets** are baked with Cycles one at a time: `lib.shader_bake` links the socket's input to an Emission shader in a copy of each material, bakes, reads the image back, and restores the materials and the scene's settings however the bake ends. A socket that is unlinked and holds the same value in every material is not baked.
 - **Composition.** `native.OutputBake` takes every source, composes each output's channels, dilates the result once and writes it.
 - **ID masks.** A baked ID map stores its legend on the image. In the Shader Editor, **Add › UVen › ID Mask** adds a black and white mask for the chosen IDs, using the legend and the "UVen ID Mask" node group.
+
+### Simplify Geometry
+
+- **The copy.** Run from a menu, the operator first opens a dialog with its options, since a dense mesh can take seconds, and it has no redo panel. Each selected mesh is then evaluated, decimated by `native.planar_decimate` (`geom/decimate.rs`), and written to a new `<name>_proxy` object with the original's transform, parent and material slots, and none of its modifiers. The original is hidden, and it and the bake set are otherwise left alone. Create Bake Set removes the `_proxy` suffix before it matches names, so a proxy pairs with its original's low-poly.
+- **Regions.** Triangles are grouped into planar regions. A triangle joins a region if its face is within the angle of the region's first triangle, and its corner normals within twice the angle. Material boundaries and sharp edges can be delimited.
+- **Curves are kept.** A triangle with a corner normal more than half the angle from its own face is shaded as part of a curve, such as the shading of a fillet spreading onto the flat beside it. It keeps its corners, and so do the triangles within the operator's Margin, counted in rings, around it. A merged triangle blends its corner normals along its whole length, so it would spread that shading much further than the original faces did, and a mirror finish shows each such triangle as a streak.
+- **Collapses.** Each vertex inside a region, and each vertex on a straight stretch of a region's border, is collapsed onto a neighbour, so no vertex moves and none is created. The collapses are made best-shaped first, from a queue, and a collapse that would leave a triangle with an angle under 15 degrees is refused. Without that floor, a flat area becomes a fan of slivers from its border, and a mirror finish shows the normal blended along each sliver as a streak.
+- **Flips.** Edges inside a region are then flipped where that rounds out the triangles. A triangle no collapse changed keeps its corners exactly, and a sharp edge is never flipped.
+- **Shading.** Every output corner names the original corner it came from, so the custom normals and the point, corner and face attributes are copied by index, with no search. The corner gate bounds how far the shading can move to three times the angle.

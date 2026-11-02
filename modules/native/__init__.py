@@ -400,6 +400,26 @@ if TYPE_CHECKING:
 
     def averaged_normals(vertex_positions: Any, triangle_vertices: Any) -> Any: ...
 
+    # Each output vertex, triangle and corner as the index of the input element it came from,
+    # the triangles as output vertex indices, and each corner's normal. Every array is flat.
+    class PlanarDecimation:
+        vertex_sources: Any
+        triangle_vertices: Any
+        triangle_sources: Any
+        corner_sources: Any
+        corner_normals: Any
+
+    def planar_decimate(
+        vertex_positions: Any,
+        triangle_vertices: Any,
+        triangle_loops: Any,
+        corner_normals: Any,
+        triangle_groups: Any,
+        sharp_edges: Any,
+        max_angle: float,
+        margin: int,
+    ) -> PlanarDecimation: ...
+
     def clear_bvh_cache() -> int: ...
 
     def bvh_cache_size() -> int: ...

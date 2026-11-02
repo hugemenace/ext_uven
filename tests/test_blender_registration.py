@@ -28,6 +28,8 @@ import bpy
 registered = scenes.registration_snapshot()
 registered["scene"] = scenes.struct_properties(scenes.CONTEXT.scene.uven.bl_rna)
 registered["node_add_menu"] = scenes.appended_draws(bpy.types.NODE_MT_add)
+registered["object_menu"] = scenes.appended_draws(bpy.types.VIEW3D_MT_object)
+registered["object_context_menu"] = scenes.appended_draws(bpy.types.VIEW3D_MT_object_context_menu)
 scenes.record("registered", registered)
 """
 

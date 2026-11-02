@@ -19,6 +19,7 @@
 use pyo3::prelude::*;
 
 pub mod bake;
+pub mod decimate;
 pub mod geom;
 pub mod gpu;
 pub mod image;
@@ -33,6 +34,7 @@ use crate::bake::input::{BakeGroupInput, BakeMeshInput, BakeSettings, OutputChan
 use crate::bake::job::{
     BakeJob, BakeResult, OutputBake, averaged_normals, bvh_cache_size, bvh_cache_usage, clear_bvh_cache,
 };
+use crate::decimate::{PlanarDecimation, planar_decimate};
 use crate::pack::input::{PackMesh, PackSettings, SolveSettings, automatic_padding};
 use crate::pack::job::{IslandSelection, PackJob, PackResult, SolveCandidate, SolveJob, SolveResult, island_selection};
 
@@ -86,6 +88,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(clear_bvh_cache, m)?)?;
     m.add_function(wrap_pyfunction!(bvh_cache_size, m)?)?;
     m.add_function(wrap_pyfunction!(bvh_cache_usage, m)?)?;
+    m.add_function(wrap_pyfunction!(planar_decimate, m)?)?;
     m.add_class::<PackMesh>()?;
     m.add_class::<PackSettings>()?;
     m.add_class::<SolveSettings>()?;
@@ -103,6 +106,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<OutputBake>()?;
     m.add_class::<BakeJob>()?;
     m.add_class::<BakeResult>()?;
+    m.add_class::<PlanarDecimation>()?;
 
     m.add("ROTATION_NONE", crate::pack::input::ROTATION_NONE)?;
     m.add("ROTATION_AXIS_ALIGNED", crate::pack::input::ROTATION_AXIS_ALIGNED)?;
