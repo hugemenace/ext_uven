@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0 — 2026-11-03
+
+### Features
+
+- Explain what to try when a bake runs out of GPU memory
+- Add a preference to free GPU memory after each bake, and a button to free it by hand
+- Add an Exposure map that shows where the high-poly is most exposed to knocks
+- Add a Simplify Geometry operator to create lightweight proxy meshes for baking
+
+### Bug Fixes
+
+- Give each object in a multi-group bake its own colour in the object ID map
+- Split dense high-polys and free cached structures when a bake would run out of video memory
+- Keep the GPU structures cached after a bake whose maps are used by a material
+- Discard GPU pack layouts that would overlap, and warn when one is discarded
+
+### Performance
+
+- Skip the tiles a bake group's UVs don't reach
+- Read the high-polys' material slots faster when baking maps
+- Open the UVen panel without a pause the first time
+
 ## 1.0.2 — 2026-10-24
 
 ### Bug Fixes

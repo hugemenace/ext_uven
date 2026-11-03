@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "uven"
-version = "1.0.2"
+version = "1.1.0"
 name = "UVen"
 tagline = "GPU UV packing and hardware ray-traced texture baking"
 maintainer = "Huge Menace <hello@hugemenace.co>"
