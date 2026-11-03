@@ -22,11 +22,13 @@ import bpy
 from typing import Any, Optional, cast
 from bpy.types import Context, Panel, UILayout, UIList
 
+from ... import HOST
 from ..lib import output_textures
+from ...common.ui import sidebar_tab
 from ..native import NATIVE_AVAILABLE
 from ..properties.shader_bake_settings import UvenShaderBakeSettings
+from ..config.panels import LABEL_SPLIT, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_bake_settings
-from ..config.panels import LABEL_SPLIT, PANEL_CATEGORY, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 
 
 def _active_output(settings: UvenShaderBakeSettings) -> Optional[Any]:
@@ -64,7 +66,7 @@ class NODE_PT_uven_bake(Panel):
     bl_label = "Texture Baker"
     bl_space_type = "NODE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
 
     @classmethod
     def poll(cls, context: Context) -> bool:
@@ -157,7 +159,7 @@ class NODE_PT_uven_bake_dilation(Panel):
     bl_label = "Dilation"
     bl_space_type = "NODE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "NODE_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -177,7 +179,7 @@ class NODE_PT_uven_bake_outputs(Panel):
     bl_label = "Output Textures"
     bl_space_type = "NODE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "NODE_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -264,7 +266,7 @@ class NODE_PT_uven_bake_info(Panel):
     bl_label = "Info"
     bl_space_type = "NODE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "NODE_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 

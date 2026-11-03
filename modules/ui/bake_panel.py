@@ -22,13 +22,15 @@ import bpy
 from typing import Any, Optional, cast
 from bpy.types import Context, Panel, UILayout, UIList
 
+from ... import HOST
+from ...common.ui import sidebar_tab
 from ..native import NATIVE_AVAILABLE
 from ..lib import bake_cache, bake_maps
 from ..properties.bake_set import UvenBakeSet
 from ...common.preferences import get_preferences
 from ..preferences.preferences import UvenPreferences
 from ..properties.accessors import get_bake_set, get_pack_settings
-from ..config.panels import PANEL_CATEGORY, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
+from ..config.panels import RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 
 
 # A group's box lists its low-poly and its high-polys under headings,
@@ -76,7 +78,7 @@ class VIEW3D_PT_uven_bake(Panel):
     bl_label = "Map Baker"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
 
     def draw(self, context: Context) -> None:
         layout = cast(UILayout, self.layout)
@@ -171,7 +173,7 @@ class VIEW3D_PT_uven_bake_set(Panel):
     bl_label = "Bake Set"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "VIEW3D_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -279,7 +281,7 @@ class VIEW3D_PT_uven_bake_maps(Panel):
     bl_label = "Map Options"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "VIEW3D_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -416,7 +418,7 @@ class VIEW3D_PT_uven_bake_rays(Panel):
     bl_label = "Rays"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "VIEW3D_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -472,7 +474,7 @@ class VIEW3D_PT_uven_bake_dilation(Panel):
     bl_label = "Dilation"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "VIEW3D_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -490,7 +492,7 @@ class VIEW3D_PT_uven_bake_info(Panel):
     bl_label = "Info"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "VIEW3D_PT_uven_bake"
     bl_options = {"DEFAULT_CLOSED"}
 

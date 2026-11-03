@@ -22,11 +22,13 @@ import bpy
 from typing import Any, cast
 from bpy.types import Context, Panel, UILayout
 
+from ... import HOST
+from ...common.ui import sidebar_tab
 from ..native import NATIVE_AVAILABLE
 from ...common.polling import ctx_is_uv_editor
 from ..properties.accessors import get_pack_settings
+from ..config.panels import LABEL_SPLIT, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 from ..properties.pack_settings import DENSITY_PRESETS, DENSITY_UNIT_LABEL, UvenPackSettings
-from ..config.panels import LABEL_SPLIT, PANEL_CATEGORY, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 
 
 # If the image's aspect ratio and the pack resolution's differ by more than this, the panel shows a warning.
@@ -38,7 +40,7 @@ class IMAGE_PT_uven_pack(Panel):
     bl_label = "UV Packer"
     bl_space_type = "IMAGE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
 
     @classmethod
     def poll(cls, context: Context) -> bool:
@@ -200,7 +202,7 @@ class IMAGE_PT_uven_pack_padding(Panel):
     bl_label = "Padding"
     bl_space_type = "IMAGE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "IMAGE_PT_uven_pack"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -233,7 +235,7 @@ class IMAGE_PT_uven_pack_stacking(Panel):
     bl_label = "Stacking & Locking"
     bl_space_type = "IMAGE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "IMAGE_PT_uven_pack"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -264,7 +266,7 @@ class IMAGE_PT_uven_pack_quality(Panel):
     bl_label = "Quality"
     bl_space_type = "IMAGE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "IMAGE_PT_uven_pack"
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -296,7 +298,7 @@ class IMAGE_PT_uven_pack_info(Panel):
     bl_label = "Last Pack"
     bl_space_type = "IMAGE_EDITOR"
     bl_region_type = "UI"
-    bl_category = PANEL_CATEGORY
+    bl_category = sidebar_tab(HOST)
     bl_parent_id = "IMAGE_PT_uven_pack"
     bl_options = {"DEFAULT_CLOSED"}
 

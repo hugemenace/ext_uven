@@ -17,8 +17,6 @@
 # ~~~
 
 
-PANEL_CATEGORY = "UVen"
-
 # The share of a row that a section's label takes, as in Blender's own property split.
 LABEL_SPLIT: float = 0.3
 
