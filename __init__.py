@@ -19,7 +19,7 @@
 
 from . import modules
 from .common import bootstrap
-from .common.host import Host, Link, Metadata
+from .common.host import Host, Metadata
 
 
 METADATA: Metadata = {
@@ -33,12 +33,7 @@ HOST = Host(
     name="UVen",
     metadata=METADATA,
     support_url="https://extensions.hugemenace.co/uven/docs/support",
-    links=(
-        Link("Documentation", "HELP", "https://extensions.hugemenace.co/uven/docs"),
-        Link("YouTube", "URL", "https://www.hugemenace.co/youtube"),
-        Link("Discord", "COMMUNITY", "https://www.hugemenace.co/discord"),
-        Link("Patreon", "FUND", "https://www.hugemenace.co/patreon"),
-    ),
+    docs_url="https://extensions.hugemenace.co/uven/docs",
 )
 
 
