@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 — 2026-11-05
+
+Maintenance release.
+
 ## 1.1.0 — 2026-11-03
 
 ### Features
