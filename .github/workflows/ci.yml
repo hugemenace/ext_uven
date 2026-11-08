@@ -23,4 +23,6 @@ jobs:
     with:
       version: ${{ inputs.version }}
       rev: ${{ inputs.rev }}
-    secrets: inherit
+    secrets:
+      HM_APP_ID: ${{ secrets.HM_APP_ID }}
+      HM_APP_PRIVATE_KEY: ${{ secrets.HM_APP_PRIVATE_KEY }}
