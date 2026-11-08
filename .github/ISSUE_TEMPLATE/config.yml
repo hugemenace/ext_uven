@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+    - name: Ask on Discord
+      url: https://www.hugemenace.co/discord
+      about: Questions, help using the extensions, and chat with other users.
+    - name: Email support
+      url: mailto:support@hugemenace.co
+      about: Help you would rather not ask for in public, or if you are not on Discord.
