@@ -29,6 +29,7 @@ from ...common import images
 from ..lib.polling import SHADER_BAKE
 from ...common.errors import report_error
 from ...common.objects import selected_alone
+from ...common.files import prepare_directory
 from ..lib.mesh_data import marshal_bake_mesh
 from ..lib import output_textures, shader_bake
 from ...common.polling import poll_with_message
@@ -161,6 +162,13 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
             return False
 
+        problem = prepare_directory(settings.output_directory or "//")
+
+        if problem is not None:
+            self.report({"ERROR"}, problem)
+
+            return False
+
         with temporary_mesh(obj, depsgraph) as mesh:
             uv_layer = resolve_uv_layer(mesh, settings.uv_map)
 
@@ -220,8 +228,6 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         settings.last_dilated = 0
         settings.last_overlaps = 0
         settings.last_skipped = 0
-
-        os.makedirs(bpy.path.abspath(settings.output_directory or "//"), exist_ok=True)
 
         # The images that the outputs read need no Cycles bake, so each one
         # is read once here, and not once for each output that uses it.

@@ -247,6 +247,25 @@ scenes.record("result", scenes.call("object.uven_bake"))
     assert outcome.errors == ["Error: No maps are selected"]
 
 
+# An unsaved file has no folder for `//` to be relative to, so Bake is greyed out until the file is saved.
+def test_bake_needs_a_saved_file_for_a_relative_output_folder(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+import os
+uven_scenes.fake_gpu()
+scenes.call("object.uven_create_bake_set")
+scenes.record("absolute", scenes.polls("object.uven_bake"))
+settings.output_directory = "//textures/"
+scenes.record("result", scenes.call("object.uven_bake"))
+scenes.record("created", os.path.exists("textures"))
+"""
+    outcome = run(blender, script, tmp_path)
+
+    assert outcome.results == {"absolute": True, "result": ["ERROR_REPORTED"], "created": False}
+    assert outcome.errors == [
+        "Operator bpy.ops.object.uven_bake.poll() Save the .blend file, or choose an absolute output folder",
+    ]
+
+
 # A group with no high-poly bakes against its own low-poly.
 @NEEDS_GPU
 def test_a_group_without_a_high_poly_bakes_against_itself(blender: Session, tmp_path: Path) -> None:

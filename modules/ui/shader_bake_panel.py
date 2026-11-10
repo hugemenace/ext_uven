@@ -26,9 +26,10 @@ from ... import HOST
 from ..lib import output_textures
 from ...common.ui import sidebar_tab
 from ..native import NATIVE_AVAILABLE
+from ...common.files import is_relative_to_unsaved_file
 from ..properties.shader_bake_settings import UvenShaderBakeSettings
-from ..config.panels import LABEL_SPLIT, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
 from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_bake_settings
+from ..config.panels import LABEL_SPLIT, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE, UNSAVED_OUTPUT_NOTICE
 
 
 def _active_output(settings: UvenShaderBakeSettings) -> Optional[Any]:
@@ -131,7 +132,14 @@ class NODE_PT_uven_bake(Panel):
             cast(Any, row.operator("node.uven_set_resolution", text=label)).value = value
 
         col = layout.box().column(align=True)
-        col.prop(settings, "output_directory")
+        unsaved = is_relative_to_unsaved_file(settings.output_directory or "//")
+        row = col.row(align=True)
+        row.alert = unsaved
+        row.prop(settings, "output_directory")
+
+        if unsaved:
+            col.label(text=UNSAVED_OUTPUT_NOTICE, icon="ERROR")
+
         col.prop(settings, "prefix")
 
         # Only an output that reads the shader normal has a handedness to rebuild, so these

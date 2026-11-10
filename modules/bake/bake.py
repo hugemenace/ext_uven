@@ -31,6 +31,7 @@ from ..lib.polling import BAKE
 from ..lib.id_masks import Legend
 from ...common import images, profiling
 from ...common.errors import report_error
+from ...common.files import prepare_directory
 from ..lib.mesh_data import marshal_bake_mesh
 from ...common.polling import poll_with_message
 from ..properties.accessors import get_bake_set
@@ -158,6 +159,13 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
             return False
 
+        problem = prepare_directory(settings.output_directory or "//")
+
+        if problem is not None:
+            self.report({"ERROR"}, problem)
+
+            return False
+
         missing = untriangulated_names([low for _, low, _ in pairs], depsgraph)
 
         if missing:
@@ -254,7 +262,6 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
         occluders = self._marshal_occluders(settings, pairs, depsgraph)
 
         paths = [settings.resolve_output_path(entry.suffix) for entry in self._maps]
-        os.makedirs(os.path.dirname(paths[0]), exist_ok=True)
 
         flip_x, flip_y, flip_z = settings.resolve_flips()
         points, directions = bake_maps.object_transforms(pairs[0][1])

@@ -22,11 +22,13 @@ from bpy.types import Context
 from .. import native
 from ..native import NATIVE_AVAILABLE
 from . import bake_cache, id_masks, output_textures
+from ...common.files import is_relative_to_unsaved_file
 from ...common.polling import ANY_SELECTED_MESH, EDIT_MESHES, IN_OBJECT_MODE, Check
 from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_bake_settings
 
 
 NO_DENSITY_TARGET_MESSAGE = "Solving requires an explicit texel density (option: Set)"
+UNSAVED_OUTPUT_MESSAGE = "Save the .blend file, or choose an absolute output folder"
 
 
 def ctx_native_is_loaded(context: Context) -> bool:
@@ -72,12 +74,20 @@ def ctx_has_bake_groups(context: Context) -> bool:
     return bool(get_bake_set(context.scene).groups)
 
 
+def ctx_bake_output_can_resolve(context: Context) -> bool:
+    return not is_relative_to_unsaved_file(get_bake_set(context.scene).output_directory or "//")
+
+
 def ctx_has_active_low_poly(context: Context) -> bool:
     return get_bake_set(context.scene).active_low() is not None
 
 
 def ctx_has_shader_bake_target(context: Context) -> bool:
     return get_shader_bake_settings(context.scene).target_object is not None
+
+
+def ctx_shader_bake_output_can_resolve(context: Context) -> bool:
+    return not is_relative_to_unsaved_file(get_shader_bake_settings(context.scene).output_directory or "//")
 
 
 def ctx_has_enabled_outputs(context: Context) -> bool:
@@ -141,7 +151,12 @@ SIMPLIFY_GEOMETRY: tuple[Check, ...] = (*NATIVE, *ANY_SELECTED_MESH)
 
 CLEAR_BAKE_SET: tuple[Check, ...] = (*NATIVE, (ctx_has_bake_groups, "The bake set is already empty"))
 
-BAKE: tuple[Check, ...] = (*GPU_BAKE, *IN_OBJECT_MODE, (ctx_has_bake_groups, "Create a bake set first"))
+BAKE: tuple[Check, ...] = (
+    *GPU_BAKE,
+    *IN_OBJECT_MODE,
+    (ctx_has_bake_groups, "Create a bake set first"),
+    (ctx_bake_output_can_resolve, UNSAVED_OUTPUT_MESSAGE),
+)
 
 FREE_GPU_MEMORY: tuple[Check, ...] = (
     *NATIVE,
@@ -156,6 +171,7 @@ SHADER_BAKE: tuple[Check, ...] = (
     *IN_OBJECT_MODE,
     (ctx_has_shader_bake_target, "Choose an object to bake"),
     (ctx_has_enabled_outputs, "Enable at least one output texture"),
+    (ctx_shader_bake_output_can_resolve, UNSAVED_OUTPUT_MESSAGE),
 )
 
 REMOVE_OUTPUT: tuple[Check, ...] = ((ctx_has_outputs, "Add an output texture first"),)

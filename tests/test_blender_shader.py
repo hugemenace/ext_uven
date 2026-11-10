@@ -228,6 +228,24 @@ scenes.record("result", scenes.call("object.uven_bake_shader"))
     assert outcome.errors == ["Error: panel must be triangulated. Add a Triangulate modifier to fix it"]
 
 
+# An unsaved file has no folder for `//` to be relative to, so Bake is greyed out until the file is saved.
+def test_the_shader_bake_needs_a_saved_file_for_a_relative_output_folder(blender: Session, tmp_path: Path) -> None:
+    script = shader_scene(tmp_path) + """
+import os
+scenes.call("node.uven_add_output", preset="albedo")
+scenes.record("absolute", scenes.polls("object.uven_bake_shader"))
+settings.output_directory = "//textures/"
+scenes.record("result", scenes.call("object.uven_bake_shader"))
+scenes.record("created", os.path.exists("textures"))
+"""
+    outcome = run(blender, script, tmp_path)
+
+    assert outcome.results == {"absolute": True, "result": ["ERROR_REPORTED"], "created": False}
+    assert outcome.errors == [
+        "Operator bpy.ops.object.uven_bake_shader.poll() Save the .blend file, or choose an absolute output folder",
+    ]
+
+
 def test_the_shader_bake_refuses_a_target_without_a_node_material(blender: Session, tmp_path: Path) -> None:
     script = shader_scene(tmp_path) + """
 panel.data.materials.clear()

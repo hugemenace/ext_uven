@@ -30,3 +30,6 @@ RESOLUTION_PRESETS: tuple[tuple[int, str], ...] = (
     (4096, "4K"),
     (8192, "8K"),
 )
+
+# Blender's labels do not wrap, so the notice is kept short enough for a narrow sidebar.
+UNSAVED_OUTPUT_NOTICE = "Save the .blend file to use this folder"

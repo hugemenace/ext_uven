@@ -26,6 +26,7 @@ SNAPSHOT = Path(__file__).resolve().parent / "snapshots" / "polls.json"
 # Each state records every operator's poll message. States that use Blender's own context are also polled through
 # `bpy.ops`, to check that the plain copies `poll_message` calls pass and fail as the registered operators do.
 SCRIPT = """
+import os
 import sys
 import bpy
 import contextlib
@@ -87,6 +88,10 @@ high.name = "panel_high"
 scenes.make_active([low, high])
 scenes.call("object.uven_create_bake_set")
 capture("bake set")
+bake_set = bpy.context.scene.uven.bake_set
+bake_set.output_directory = os.path.abspath(os.sep)
+capture("bake set, absolute output folder")
+bake_set.output_directory = "//textures/"
 capture_in_edit_mode("bake set, edit mode", [low])
 
 shader = bpy.context.scene.uven.shader_bake
@@ -95,6 +100,9 @@ capture("shader target")
 scenes.call("node.uven_add_output", preset="albedo")
 scenes.call("node.uven_add_output", preset="normal")
 capture("shader outputs")
+shader.output_directory = os.path.abspath(os.sep)
+capture("shader outputs, absolute output folder")
+shader.output_directory = "//textures/"
 for output in shader.outputs:
     output.enabled = False
 capture("shader outputs disabled")

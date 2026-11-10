@@ -29,8 +29,9 @@ from ..lib import bake_cache, bake_maps
 from ..properties.bake_set import UvenBakeSet
 from ...common.preferences import get_preferences
 from ..preferences.preferences import UvenPreferences
+from ...common.files import is_relative_to_unsaved_file
 from ..properties.accessors import get_bake_set, get_pack_settings
-from ..config.panels import RESOLUTION_PRESETS, ACTION_BUTTON_SCALE
+from ..config.panels import RESOLUTION_PRESETS, ACTION_BUTTON_SCALE, UNSAVED_OUTPUT_NOTICE
 
 
 # A group's box lists its low-poly and its high-polys under headings,
@@ -144,7 +145,14 @@ class VIEW3D_PT_uven_bake(Panel):
         col.prop(settings, "ssaa")
 
         col = layout.box().column(align=True)
-        col.prop(settings, "output_directory")
+        unsaved = is_relative_to_unsaved_file(settings.output_directory or "//")
+        row = col.row(align=True)
+        row.alert = unsaved
+        row.prop(settings, "output_directory")
+
+        if unsaved:
+            col.label(text=UNSAVED_OUTPUT_NOTICE, icon="ERROR")
+
         col.prop(settings, "prefix")
 
         col.separator(factor=0.5)
