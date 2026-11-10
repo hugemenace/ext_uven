@@ -560,6 +560,18 @@
       "bl_space_type": "VIEW_3D",
       "properties": {}
     },
+    "VIEW3D_PT_uven_bake_results": {
+      "bl_category": "UVen",
+      "bl_idname": "VIEW3D_PT_uven_bake_results",
+      "bl_label": "Results",
+      "bl_options": [
+        "DEFAULT_CLOSED"
+      ],
+      "bl_parent_id": "VIEW3D_PT_uven_bake",
+      "bl_region_type": "UI",
+      "bl_space_type": "VIEW_3D",
+      "properties": {}
+    },
     "VIEW3D_PT_uven_bake_set": {
       "bl_category": "UVen",
       "bl_idname": "VIEW3D_PT_uven_bake_set",
@@ -579,11 +591,13 @@
   "handlers": {
     "depsgraph_update_post": [
       "modules.lib.bake_cache._depsgraph_handler",
+      "modules.ui.map_preview._depsgraph_handler",
       "modules.ui.overlays._depsgraph_handler",
       "modules.ui.stack_overlay._depsgraph_handler"
     ],
     "load_post": [
       "modules.lib.bake_cache._load_handler",
+      "modules.ui.map_preview._load_handler",
       "modules.ui.overlays._load_handler",
       "modules.ui.stack_overlay._load_handler"
     ]
@@ -1225,6 +1239,29 @@
           "name": "Prefix",
           "type": "STRING"
         },
+        "preview_map": {
+          "default": "NORMAL",
+          "items": [
+            "NORMAL",
+            "NORMAL_OBJECT",
+            "POSITION",
+            "HEIGHT",
+            "MATERIAL_ID",
+            "OBJECT_ID",
+            "WIREFRAME",
+            "AMBIENT_OCCLUSION",
+            "THICKNESS",
+            "BENT_NORMAL",
+            "CURVATURE",
+            "CONVEXITY",
+            "CONCAVITY",
+            "EXPOSURE",
+            "DERIVATIVE",
+            "TRANSFER"
+          ],
+          "name": "Preview Map",
+          "type": "ENUM"
+        },
         "resolution_x": {
           "default": 1024,
           "name": "Resolution X",
@@ -1253,6 +1290,11 @@
         "show_cage": {
           "default": false,
           "name": "Show Cage",
+          "type": "BOOLEAN"
+        },
+        "show_map_preview": {
+          "default": false,
+          "name": "Preview",
           "type": "BOOLEAN"
         },
         "skew_map": {

@@ -58,4 +58,4 @@ scenes.record("disabled", state())
 """
     results = run(blender, script, tmp_path).results
 
-    assert results == {"enabled": [3, 3, True], "disabled": [0, 0, False]}
+    assert results == {"enabled": [4, 4, True], "disabled": [0, 0, False]}

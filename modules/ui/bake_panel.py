@@ -495,6 +495,36 @@ class VIEW3D_PT_uven_bake_dilation(Panel):
         col.prop(settings, "smooth_dilation")
 
 
+class VIEW3D_PT_uven_bake_results(Panel):
+    bl_idname = "VIEW3D_PT_uven_bake_results"
+    bl_label = "Results"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = sidebar_tab(HOST)
+    bl_parent_id = "VIEW3D_PT_uven_bake"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context: Context) -> None:
+        layout = cast(UILayout, self.layout)
+        settings = get_bake_set(context.scene)
+        baked = bake_maps.maps_in_order(set(settings.baked_maps))
+
+        if not baked:
+            layout.label(text="Nothing baked yet")
+
+            return
+
+        # Only the maps a bake has written can be shown, so only those get a button.
+        col = layout.box().column(align=True)
+        col.prop(settings, "show_map_preview", toggle=True, icon="HIDE_OFF")
+        col.separator(factor=0.5)
+        grid = col.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
+        grid.active = settings.show_map_preview
+
+        for entry in baked:
+            grid.prop_enum(settings, "preview_map", entry.identifier)
+
+
 class VIEW3D_PT_uven_bake_info(Panel):
     bl_idname = "VIEW3D_PT_uven_bake_info"
     bl_label = "Info"
@@ -598,6 +628,7 @@ CLASSES: tuple[type[Panel] | type[UIList], ...] = (
     VIEW3D_PT_uven_bake_maps,
     VIEW3D_PT_uven_bake_rays,
     VIEW3D_PT_uven_bake_dilation,
+    VIEW3D_PT_uven_bake_results,
     VIEW3D_PT_uven_bake_info,
 )
 

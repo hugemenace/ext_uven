@@ -17,10 +17,12 @@
 # ~~~
 
 
+import os
+import bpy
 import numpy as np
 
-from bpy.types import Object
-from typing import Any, NamedTuple, cast
+from bpy.types import Image, Object
+from typing import Any, Optional, NamedTuple, cast
 
 
 # Two transforms count as the same if every element differs by less than this.
@@ -248,6 +250,18 @@ DEFAULT_MAPS: set[str] = {"NORMAL"}
 
 def maps_in_order(selected: set[str]) -> list[BakeMap]:
     return [entry for entry in MAPS if entry.identifier in selected]
+
+
+# This only looks for an image that is already loaded, because a draw
+# handler calls it, and a draw handler cannot add an image to the file.
+def find_map_image(settings: Any, entry: BakeMap) -> Optional[Image]:
+    path = os.path.normpath(settings.resolve_output_path(entry.suffix))
+
+    for image in bpy.data.images:
+        if image.source == "FILE" and os.path.normpath(bpy.path.abspath(image.filepath, library=image.library)) == path:
+            return image
+
+    return None
 
 
 # Each map has its own space setting, so the transforms only need to match if a map in the set is

@@ -33,7 +33,7 @@ from ..config.paint_maps import PAINT_MAP_RESOLUTION
 from ..lib.bake_groups import DEFAULT_HIGH_SUFFIX, DEFAULT_LOW_SUFFIX
 from ..lib.bake_maps import (
     AXIS_ITEMS, BENT_SPACE_ITEMS, CURVATURE_SCALE_ITEMS, DEFAULT_MAPS, EXPOSURE_MODE_ITEMS, HEIGHT_RANGE_ITEMS,
-    ID_SOURCE_ITEMS, MAP_ITEMS, POSITION_SCALE_ITEMS, SPACE_ITEMS,
+    ID_SOURCE_ITEMS, MAP_ITEMS, POSITION_SCALE_ITEMS, SINGLE_MAP_ITEMS, SPACE_ITEMS,
 )
 
 
@@ -104,6 +104,19 @@ def _update_show_cage(self: "UvenBakeSet", context: Context) -> None:
     from ..ui import overlays
 
     overlays.set_enabled(self.show_cage)
+
+
+def _update_show_map_preview(self: "UvenBakeSet", context: Context) -> None:
+    from ..ui import map_preview
+
+    map_preview.set_enabled(self.show_map_preview)
+
+
+# The map is chosen in the sidebar, so the viewport is redrawn here to show the new map.
+def _update_preview_map(self: "UvenBakeSet", context: Context) -> None:
+    from ..ui import map_preview
+
+    map_preview.refresh()
 
 
 # A different map gives a different cage shell, and the map is chosen in the
@@ -267,6 +280,21 @@ class UvenBakeSet(PropertyGroup):
         description="Show the active group's cage in the viewport",
         default=False,
         update=_update_show_cage,
+    )
+
+    show_map_preview: BoolProperty(
+        name="Preview",
+        description="Show a baked map on the bake set's low-polys in the viewport",
+        default=False,
+        update=_update_show_map_preview,
+    )
+
+    preview_map: EnumProperty(
+        name="Preview Map",
+        description="The baked map to show on the low-polys",
+        items=SINGLE_MAP_ITEMS,
+        default="NORMAL",
+        update=_update_preview_map,
     )
 
     hit_policy: EnumProperty(

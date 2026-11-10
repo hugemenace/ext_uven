@@ -33,7 +33,8 @@ ext_uven/
 │   ├── pack/                 Pack Islands, Solve Texture Size, stacking, Set Target Density and Reset Pack Settings
 │   ├── bake/                 the map bake, the shader bake, bake sets, output textures, paint maps, ID masks and
 │   │                         Simplify Geometry
-│   └── ui/                   the three panels, the Object and Add menu entries, the cage and stack overlays
+│   └── ui/                   the three panels, the Object and Add menu entries, the cage, stack and map preview
+│                             overlays
 ├── scripts/                  development only: compile_shaders.py (the pre_build) and blue_noise.py
 ├── tests/                    pytest, including the Blender tests
 ├── common/                   ← ext_common (submodule)
@@ -87,7 +88,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **GPU tests.** CI runners have no GPU, so the pytest and Rust tests that need one are skipped there, with the reason printed. Run them on a machine with a card that can bake before handing back a change to the GPU code.
 - **The SPIR-V check** (`tests/test_shaders.py`) compiles every shader and compares it with the committed file. It skips if `slangc` is missing or a different version, and fails instead if `CI` is set, since CI installs the pinned version.
 - **Rust** runs through `check.py`'s `rust` check. Setting `UVEN_VULKAN_VALIDATION` to any value turns on the Vulkan validation layer, which slows every command, so timings taken under it mean nothing.
-- **Checked by hand** in a running Blender: the cage shell and stack overlays, painting the cage and skew maps, the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures, and the Info panel's GPU memory box during a bake.
+- **Checked by hand** in a running Blender: the cage shell, stack and map preview overlays, painting the cage and skew maps, the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures, and the Info panel's GPU memory box during a bake.
 
 
 ## How the Modules Fit Together
@@ -119,6 +120,8 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **The exposure hull** (`bake/exposure.rs`) is built on the host from the high-polys of every group that is not isolated, and an isolated group builds its own. For each of a fixed set of directions, the furthest vertex along it is found, and the hull is the convex hull of those vertices. The resolve reads each sample's hit position: Distance is its depth inside the hull, and Contact estimates how far the object must tip, from each direction's resting orientation, before the sample touches the ground. Contact is divided by its value at a box's corner, so white means as exposed as a right-angled corner at any spread.
 - **The cage and skew maps** are images painted on the low-poly (Paint Cage, Paint Skew). The bake samples them for each texel's cage offset and skew correction. Each map is stamped with the UV layout it was painted on, so a bake after a repack warns that the paint no longer matches.
 - **Output.** Rust writes each map to a PNG in the bake set's output folder, and Python loads the files back. No image buffer crosses back to Python. `lib.bake_maps.MAPS` lists every map with its native constant.
+- **Results.** The Results subpanel works from the loaded images, found by their output paths, with no bake of its own.
+  - **Preview** (`ui.map_preview`) draws each visible low-poly of the included groups with one baked map, in a draw handler, so no material or object in the file changes. Blender encodes a custom shader's output to sRGB on 4.5 and 5.x, so the shader decodes the map first, and the viewport shows the values the file stores. A small depth bias keeps the low-poly's own surface from showing through.
 
 ### Baking Textures
 
