@@ -18,12 +18,16 @@
 
 
 import re
+import math
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Sequence
 
 
 DEFAULT_LOW_SUFFIX = "_low"
 DEFAULT_HIGH_SUFFIX = "_high"
+
+# The share of the diagonal of a low-poly's bounding box that a new group's cage reaches, outward and inward.
+CAGE_SHARE = 0.01
 
 PROXY_SUFFIX = "_proxy"
 
@@ -108,3 +112,9 @@ def resolve_groups(
         )
 
     return Resolution(groups=groups, unmatched=sorted(unmatched))
+
+
+# One fixed distance is too wide on a small part and too tight on a large one, so a new group's cage is sized
+# from its low-poly. The bake measures the cage in world space, so `dimensions` includes the object's scale.
+def cage_distance(dimensions: Sequence[float]) -> float:
+    return math.hypot(*dimensions) * CAGE_SHARE

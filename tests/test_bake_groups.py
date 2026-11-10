@@ -17,6 +17,7 @@
 # ~~~
 
 
+import pytest
 import importlib.util
 
 from pathlib import Path
@@ -103,3 +104,13 @@ def test_an_empty_suffix_matches_nothing() -> None:
 
     assert resolution.groups == [bake_groups.BakeGroup("crate", None, ["crate_high"], [])]
     assert resolution.unmatched == ["crate_low"]
+
+
+# The cage is a share of the bounding box's diagonal, so a part ten times the size gets a cage ten times as deep.
+def test_the_cage_follows_the_size_of_the_low_poly() -> None:
+    small = bake_groups.cage_distance((0.3, 0.4, 0.0))
+    large = bake_groups.cage_distance((3.0, 4.0, 0.0))
+
+    assert small == pytest.approx(0.5 * bake_groups.CAGE_SHARE)
+    assert large == pytest.approx(10.0 * small)
+    assert bake_groups.cage_distance((0.0, 0.0, 0.0)) == 0.0

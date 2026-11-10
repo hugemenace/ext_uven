@@ -28,8 +28,8 @@ from ...common.operators import OperatorResult
 from ..properties.accessors import get_bake_set
 from ...common.polling import poll_with_message
 from ..core.operator_base import UvenOperatorBase
-from ..lib.bake_groups import Resolution, resolve_groups
 from ..lib.polling import CLEAR_BAKE_SET, CREATE_BAKE_SET
+from ..lib.bake_groups import Resolution, cage_distance, resolve_groups
 
 
 # `overlays` is imported inside the function because the `ui` group reloads after the `bake` group. A module-level
@@ -73,11 +73,22 @@ class OBJECT_OT_uven_create_bake_set(UvenOperatorBase):
                 return {"CANCELLED"}
 
             settings.groups.clear()
+            depsgraph = context.evaluated_depsgraph_get()
 
             for entry in resolution.groups:
                 group = settings.groups.add()
                 group.name = entry.name
                 group.low = selected.get(entry.low) if entry.low else None
+
+                # The evaluated object is read, because the original's `dimensions` leaves out a modifier added
+                # since the last depsgraph update. A group with no low-poly, or an empty one, keeps the defaults.
+                if group.low is not None:
+                    dimensions = group.low.evaluated_get(depsgraph).dimensions
+                    distance = cage_distance((dimensions.x, dimensions.y, dimensions.z))
+
+                    if distance > 0.0:
+                        group.cage_maximum = distance
+                        group.cage_inward = distance
 
                 for name in entry.highs:
                     group.highs.add().object = selected[name]

@@ -17,6 +17,8 @@
 # ~~~
 
 
+import math
+
 from pathlib import Path
 from tests.native_module import NEEDS_GPU
 from tooling.lib.blender_session import Session, run
@@ -52,7 +54,7 @@ bpy.ops.mesh.primitive_plane_add(size=2.0)
 low = bpy.context.object
 low.name = "panel_low"
 low.modifiers.new("Triangulate", "TRIANGULATE")
-bpy.ops.mesh.primitive_plane_add(size=2.0, location=(0.0, 0.0, 0.05))
+bpy.ops.mesh.primitive_plane_add(size=2.0, location=(0.0, 0.0, 0.02))
 high = bpy.context.object
 high.name = "panel_high"
 for name in ("Red", "Blue"):
@@ -140,6 +142,31 @@ scenes.record("maps", [[image.name, image.colorspace_settings.name, image.use_fa
     assert "Created a bake set with 2 groups and 3 high-poly meshes" in outcome.output
     assert "'lid' has no selected low-poly" in outcome.output
     assert "Stray match neither suffix and were left out" in outcome.output
+
+
+# Each group's cage is sized from its own low-poly, after its scale and modifiers. A
+# group with no low-poly keeps the property defaults, since there is nothing to measure.
+def test_create_bake_set_sizes_each_cage_from_its_low_poly(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+low.scale = (3.0, 4.0, 1.0)
+array = low.modifiers.new("Array", "ARRAY")
+array.count = 2
+bpy.ops.mesh.primitive_plane_add()
+bpy.context.object.name = "lid_high"
+scenes.make_active([low, high, bpy.context.object])
+scenes.call("object.uven_create_bake_set")
+cages = {group.name: [round(group.cage_maximum, 5), round(group.cage_inward, 5)] for group in settings.groups}
+scenes.record("cages", cages)
+scenes.record("minimum", settings.groups["panel"].cage_minimum)
+scenes.record("share", scenes.addon("modules.lib.bake_groups").CAGE_SHARE)
+"""
+    results = run(blender, script, tmp_path).results
+
+    # The array doubles the plane's width before the scale, so the low-poly measures 12 by 8.
+    panel = round(math.hypot(12.0, 8.0) * results["share"], 5)
+
+    assert results["cages"] == {"lid": [0.1, 0.1], "panel": [panel, panel]}
+    assert results["minimum"] == 0.0
 
 
 def test_create_bake_set_needs_a_mesh_with_a_suffix(blender: Session, tmp_path: Path) -> None:
