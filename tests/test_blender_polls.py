@@ -91,6 +91,9 @@ capture("bake set")
 bake_set = bpy.context.scene.uven.bake_set
 bake_set.output_directory = os.path.abspath(os.sep)
 capture("bake set, absolute output folder")
+bake_set.baked_maps = {"NORMAL"}
+capture("bake set, baked maps")
+bake_set.baked_maps = set()
 bake_set.output_directory = "//textures/"
 capture_in_edit_mode("bake set, edit mode", [low])
 

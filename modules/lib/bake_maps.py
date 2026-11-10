@@ -264,6 +264,20 @@ def find_map_image(settings: Any, entry: BakeMap) -> Optional[Image]:
     return None
 
 
+# With `check_existing` and `reload`, an image that is already loaded is updated in place, so an open Image Editor and
+# any material using it show the new bake. Painting the skew map depends on this: bake, inspect, paint, then bake again.
+def load_map_image(path: str, entry: BakeMap) -> Image:
+    image = bpy.data.images.load(path, check_existing=True)
+    image.reload()
+
+    # Blender does not save an image with no users, so the fake user keeps a map that nothing uses yet.
+    image.use_fake_user = True
+
+    cast(Any, image.colorspace_settings).name = "sRGB" if entry.srgb else "Non-Color"
+
+    return image
+
+
 # Each map has its own space setting, so the transforms only need to match if a map in the set is
 # written in object space. The bent normal uses `normal_space`, unless it is written in tangent space.
 def writes_object_space(settings: Any, selected: set[str]) -> bool:

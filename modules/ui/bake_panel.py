@@ -524,6 +524,8 @@ class VIEW3D_PT_uven_bake_results(Panel):
         for entry in baked:
             grid.prop_enum(settings, "preview_map", entry.identifier)
 
+        layout.operator("object.uven_create_bake_material", icon="MATERIAL")
+
 
 class VIEW3D_PT_uven_bake_info(Panel):
     bl_idname = "VIEW3D_PT_uven_bake_info"

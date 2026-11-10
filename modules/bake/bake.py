@@ -405,7 +405,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
         # `output_paths` is in the same order as `self._maps`, so each file is loaded with its own map's colour space.
         with self._profile.phase("load_back"):
             for entry, path in zip(self._maps, result.output_paths):
-                image = self._load_back(path, entry)
+                image = bake_maps.load_map_image(path, entry)
 
                 if entry.identifier in self._legends:
                     id_masks.store(image, self._legends[entry.identifier])
@@ -484,20 +484,6 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
             print(f"--- UVEN: profile written to {path}")
         except OSError as error:
             log(f"Could not write the profile: {error}")
-
-    # With `check_existing` and `reload`, an image that is already loaded is updated
-    # in place, so an open Image Editor and any material using it show the new bake.
-    # Painting the skew map depends on this: bake, inspect, paint, then bake again.
-    def _load_back(self, path: str, entry: BakeMap) -> Image:
-        image = bpy.data.images.load(path, check_existing=True)
-        image.reload()
-
-        # Blender does not save an image with no users, so the fake user keeps a map that nothing uses yet.
-        image.use_fake_user = True
-
-        cast(Any, image.colorspace_settings).name = "sRGB" if entry.srgb else "Non-Color"
-
-        return image
 
     # Only once the job's result is taken: the job holds the cache until it ends, so
     # clearing it any earlier would wait for the bake with Blender's interface frozen.

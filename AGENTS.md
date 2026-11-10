@@ -27,12 +27,12 @@ ext_uven/
 │   ├── config/               the panels' tab, layout values and resolution presets, and the paint maps' resolution
 │   ├── preferences/          UvenPreferences, with its General and About tabs, and the usage stats setting
 │   ├── properties/           scene.uven (pack settings, bake set, shader bake settings) and its typed accessors
-│   ├── lib/                  marshalling, bake groups and maps, BVH cache, ID masks, output textures, paint maps, polls,
-│   │                         planar decimation
+│   ├── lib/                  marshalling, bake groups and maps, the baked maps' material, BVH cache, ID masks, output
+│   │                         textures, paint maps, polls, planar decimation
 │   ├── core/                 the operator base and the Set Resolution operators each editor shares
 │   ├── pack/                 Pack Islands, Solve Texture Size, stacking, Set Target Density and Reset Pack Settings
-│   ├── bake/                 the map bake, the shader bake, bake sets, output textures, paint maps, ID masks and
-│   │                         Simplify Geometry
+│   ├── bake/                 the map bake, the shader bake, bake sets, Create Material, output textures, paint maps,
+│   │                         ID masks and Simplify Geometry
 │   └── ui/                   the three panels, the Object and Add menu entries, the cage, stack and map preview
 │                             overlays
 ├── scripts/                  development only: compile_shaders.py (the pre_build) and blue_noise.py
@@ -88,7 +88,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **GPU tests.** CI runners have no GPU, so the pytest and Rust tests that need one are skipped there, with the reason printed. Run them on a machine with a card that can bake before handing back a change to the GPU code.
 - **The SPIR-V check** (`tests/test_shaders.py`) compiles every shader and compares it with the committed file. It skips if `slangc` is missing or a different version, and fails instead if `CI` is set, since CI installs the pinned version.
 - **Rust** runs through `check.py`'s `rust` check. Setting `UVEN_VULKAN_VALIDATION` to any value turns on the Vulkan validation layer, which slows every command, so timings taken under it mean nothing.
-- **Checked by hand** in a running Blender: the cage shell, stack and map preview overlays, painting the cage and skew maps, the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures, and the Info panel's GPU memory box during a bake.
+- **Checked by hand** in a running Blender: the cage shell, stack and map preview overlays, painting the cage and skew maps, the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures, the Info panel's GPU memory box during a bake, and Create Material's confirmation dialog.
 
 
 ## How the Modules Fit Together
@@ -122,6 +122,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **Output.** Rust writes each map to a PNG in the bake set's output folder, and Python loads the files back. No image buffer crosses back to Python. `lib.bake_maps.MAPS` lists every map with its native constant.
 - **Results.** The Results subpanel works from the loaded images, found by their output paths, with no bake of its own.
   - **Preview** (`ui.map_preview`) draws each visible low-poly of the included groups with one baked map, in a draw handler, so no material or object in the file changes. Blender encodes a custom shader's output to sRGB on 4.5 and 5.x, so the shader decodes the map first, and the viewport shows the values the file stores. A small depth bias keeps the low-poly's own surface from showing through.
+  - **Create Material** (`lib.bake_material`) builds one material for the set, because every low-poly shares one UV layout and one set of maps, and assigns it to every low-poly. If a low-poly already has a material, it asks first, and a replaced material that nothing else uses gets a fake user, so it stays in the file. The tangent space normal map is used if it was baked, with any flipped channel inverted back to OpenGL. Ambient occlusion multiplies a grey Base Color, and the height map drives a Displacement node at twice the last bake's extent. Every other baked map is added unlinked.
 
 ### Baking Textures
 

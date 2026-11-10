@@ -248,6 +248,22 @@
       ],
       "properties": {}
     },
+    "OBJECT_OT_uven_create_bake_material": {
+      "bl_description": "Create a material from the baked maps, and assign it to every low-poly in the bake set. Asks first if a low-poly already has a material",
+      "bl_idname": "object.uven_create_bake_material",
+      "bl_label": "Create Material",
+      "bl_options": [
+        "REGISTER",
+        "UNDO"
+      ],
+      "properties": {
+        "replace": {
+          "default": false,
+          "name": "Replace Materials",
+          "type": "BOOLEAN"
+        }
+      }
+    },
     "OBJECT_OT_uven_create_bake_set": {
       "bl_description": "Build the bake set from the selected meshes, grouped by name",
       "bl_idname": "object.uven_create_bake_set",

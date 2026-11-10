@@ -78,6 +78,10 @@ def ctx_bake_output_can_resolve(context: Context) -> bool:
     return not is_relative_to_unsaved_file(get_bake_set(context.scene).output_directory or "//")
 
 
+def ctx_has_baked_maps(context: Context) -> bool:
+    return bool(get_bake_set(context.scene).baked_maps)
+
+
 def ctx_has_active_low_poly(context: Context) -> bool:
     return get_bake_set(context.scene).active_low() is not None
 
@@ -156,6 +160,12 @@ BAKE: tuple[Check, ...] = (
     *IN_OBJECT_MODE,
     (ctx_has_bake_groups, "Create a bake set first"),
     (ctx_bake_output_can_resolve, UNSAVED_OUTPUT_MESSAGE),
+)
+
+CREATE_BAKE_MATERIAL: tuple[Check, ...] = (
+    *IN_OBJECT_MODE,
+    (ctx_has_bake_groups, "Create a bake set first"),
+    (ctx_has_baked_maps, "Bake at least one map first"),
 )
 
 FREE_GPU_MEMORY: tuple[Check, ...] = (
