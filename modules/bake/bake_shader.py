@@ -454,6 +454,9 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         image = bpy.data.images.load(path, check_existing=True)
         image.reload()
 
+        # Blender does not save an image with no users, so the fake user keeps an output that nothing uses yet.
+        image.use_fake_user = True
+
         cast(Any, image.colorspace_settings).name = "sRGB" if srgb else "Non-Color"
 
         return image

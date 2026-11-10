@@ -147,6 +147,19 @@ scenes.record("copies removed", sorted(material.name for material in bpy.data.ma
     assert "Baked 1 texture at 16 × 16" in outcome.output
 
 
+# Blender does not save an image with no users, so an output that no material uses yet needs a fake user.
+def test_an_output_texture_is_loaded_with_a_fake_user(blender: Session, tmp_path: Path) -> None:
+    script = shader_scene(tmp_path) + """
+scenes.call("node.uven_add_output", preset="albedo")
+scenes.call("object.uven_bake_shader")
+image = next(image for image in bpy.data.images if image.filepath.endswith("panel_albedo.png"))
+scenes.record("loaded", [image.colorspace_settings.name, image.use_fake_user])
+"""
+    outcome = run(blender, script, tmp_path)
+
+    assert outcome.results["loaded"] == ["sRGB", True]
+
+
 # Cycles shades a linked socket, and the result must match the same colour given as a constant.
 def test_a_linked_socket_is_shaded_by_cycles_and_the_scene_is_restored(blender: Session, tmp_path: Path) -> None:
     script = shader_scene(tmp_path) + """
