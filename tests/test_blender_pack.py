@@ -94,6 +94,24 @@ scenes.record("mode", grid.mode)
 
 
 @NEEDS_GPU_COMPUTE
+def test_pack_islands_keeps_the_stats_of_the_pack_before(blender: Session, tmp_path: Path) -> None:
+    script = SCENE + """
+uven_scenes.select_quads(grid, range(9))
+scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_pack_islands"))
+first = [settings.last_island_count, settings.last_fill, settings.last_duration_ms]
+scenes.record("prior before", settings.prior_island_count)
+uven_scenes.select_quads(grid, range(9))
+scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_pack_islands"))
+scenes.record("first", first)
+scenes.record("prior", [settings.prior_island_count, settings.prior_fill, settings.prior_duration_ms])
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["prior before"] == 0
+    assert results["prior"] == results["first"]
+
+
+@NEEDS_GPU_COMPUTE
 def test_pack_islands_leaves_unselected_faces_where_they_were(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """
 before = uven_scenes.read_uvs(grid)

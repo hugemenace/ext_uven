@@ -34,8 +34,8 @@ from ...common.operators import ModalProgress, OperatorResult
 from ...common.polling import ctx_is_edit_mesh_mode, poll_with_message
 from ..lib.mesh_data import PackTarget, collect_pack_targets, write_uvs
 from ..properties.pack_settings import (
-    DENSITY_MODE_VALUES, LOCK_MODE_VALUES, PACK_SCALE_MODE_VALUES, ROTATION_MODE_VALUES, STACK_OFFSET_VALUES,
-    UvenPackSettings,
+    DENSITY_MODE_VALUES, LOCK_MODE_VALUES, PACK_REPORT_STATS, PACK_SCALE_MODE_VALUES, ROTATION_MODE_VALUES,
+    STACK_OFFSET_VALUES, UvenPackSettings,
 )
 
 
@@ -248,6 +248,9 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
             self.report({"ERROR"}, self._failure(result, settings))
 
             return {"CANCELLED"}
+
+        for name in PACK_REPORT_STATS:
+            setattr(settings, f"prior_{name}", getattr(settings, f"last_{name}"))
 
         settings.last_island_count = self._best.island_count
         settings.last_stacked_count = self._best.stacked_count

@@ -1540,6 +1540,126 @@
           "subtype": "NONE",
           "type": "INT"
         },
+        "prior_density_maximum": {
+          "default": 0.0,
+          "name": "Prior Maximum Density",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "prior_density_mean": {
+          "default": 0.0,
+          "name": "Prior Mean Density",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "prior_density_minimum": {
+          "default": 0.0,
+          "name": "Prior Minimum Density",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "prior_duration_ms": {
+          "default": 0.0,
+          "name": "Prior Duration",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "prior_fill": {
+          "default": 0.0,
+          "name": "Prior Fill",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "prior_island_count": {
+          "default": 0,
+          "name": "Prior Islands",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "prior_locked_count": {
+          "default": 0,
+          "name": "Prior Locked",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "prior_packs_tried": {
+          "default": 0,
+          "name": "Prior Packs Tried",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "prior_padding_px": {
+          "default": 0,
+          "name": "Prior Padding",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "prior_scale": {
+          "default": 0.0,
+          "name": "Prior Scale",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
+        "prior_stacked_count": {
+          "default": 0,
+          "name": "Prior Stacked",
+          "range": [
+            -2147483648,
+            2147483647
+          ],
+          "subtype": "NONE",
+          "type": "INT"
+        },
+        "prior_time_to_best_ms": {
+          "default": 0.0,
+          "name": "Prior Time to Best",
+          "range": [
+            -3.4028234663852886e+38,
+            3.4028234663852886e+38
+          ],
+          "subtype": "NONE",
+          "type": "FLOAT"
+        },
         "resolution_x": {
           "default": 4096,
           "name": "Resolution X",

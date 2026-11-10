@@ -313,32 +313,70 @@ class IMAGE_PT_uven_pack_info(Panel):
         if settings.last_island_count == 0:
             return False
 
-        box = layout.box()
-        col = box.column(align=True)
-        col.label(text=f"{settings.last_island_count} UV islands, {settings.last_fill:.1%} fill")
-        col.label(text=f"Padding {settings.last_padding_px} px, scale ×{settings.last_scale:.3f}")
+        col = layout.box().column(align=True)
 
-        if settings.last_stacked_count or settings.last_locked_count:
-            col.label(text=f"{settings.last_stacked_count} stacked, {settings.last_locked_count} locked")
-
-        # The achieved density is the value the user is aiming for, so
-        # it is shown and not left to be worked out from the scale.
-        if settings.last_density_mean > 0.0:
-            minimum = settings.in_density_unit(settings.last_density_minimum)
-            maximum = settings.in_density_unit(settings.last_density_maximum)
-            mean = settings.in_density_unit(settings.last_density_mean)
-            col.label(text=f"Texel density {mean:.2f} {DENSITY_UNIT_LABEL} (mean)")
-            col.label(text=f"Range {minimum:.2f} to {maximum:.2f} {DENSITY_UNIT_LABEL}")
-
-        col.label(text=f"Packed in {settings.last_duration_ms / 1000.0:.1f} s")
-
-        # If the best pack was found at the very end of the time limit, the search was still improving when it stopped.
-        # If it was found almost at once, the rest of the time gained nothing, and Stall Time is set too high.
-        if settings.last_packs_tried:
-            col.label(text=f"{settings.last_packs_tried:,} packs tried")
-            col.label(text=f"Best found at {settings.last_time_to_best_ms / 1000.0:.1f} s")
+        for line in pack_report_lines(settings):
+            col.label(text=line)
 
         return True
+
+
+# Each stat is followed by its change since the pack before, if there was one. If the pack before
+# did not measure a stat, such as the density or the packs tried, that stat has no change shown.
+def pack_report_lines(settings: UvenPackSettings) -> list[str]:
+    compared = settings.prior_island_count > 0
+    islands = _changed(compared, settings.last_island_count, settings.prior_island_count, "")
+    fill = _changed(compared, settings.last_fill, settings.prior_fill, ".1%")
+    padding = _changed(compared, settings.last_padding_px, settings.prior_padding_px, "", " px")
+    scale = _changed(compared, settings.last_scale, settings.prior_scale, ".3f")
+    lines = [
+        f"{settings.last_island_count} UV islands{islands}, {settings.last_fill:.1%} fill{fill}",
+        f"Padding {settings.last_padding_px} px{padding}, scale ×{settings.last_scale:.3f}{scale}",
+    ]
+
+    if settings.last_stacked_count or settings.last_locked_count:
+        stacked = _changed(compared, settings.last_stacked_count, settings.prior_stacked_count, "")
+        locked = _changed(compared, settings.last_locked_count, settings.prior_locked_count, "")
+        lines.append(f"{settings.last_stacked_count} stacked{stacked}, {settings.last_locked_count} locked{locked}")
+
+    # The achieved density is the value the user is aiming for, so
+    # it is shown and not left to be worked out from the scale.
+    if settings.last_density_mean > 0.0:
+        density_compared = compared and settings.prior_density_mean > 0.0
+        minimum = settings.in_density_unit(settings.last_density_minimum)
+        maximum = settings.in_density_unit(settings.last_density_maximum)
+        mean = settings.in_density_unit(settings.last_density_mean)
+        minimum_change = _changed(density_compared, minimum, settings.in_density_unit(settings.prior_density_minimum))
+        maximum_change = _changed(density_compared, maximum, settings.in_density_unit(settings.prior_density_maximum))
+        mean_change = _changed(density_compared, mean, settings.in_density_unit(settings.prior_density_mean))
+        lines.append(f"Texel density {mean:.2f}{mean_change} {DENSITY_UNIT_LABEL} (mean)")
+        lines.append(f"Range {minimum:.2f}{minimum_change} to {maximum:.2f}{maximum_change} {DENSITY_UNIT_LABEL}")
+
+    seconds = settings.last_duration_ms / 1000.0
+    prior_seconds = settings.prior_duration_ms / 1000.0
+    lines.append(f"Packed in {seconds:.1f} s{_changed(compared, seconds, prior_seconds, '.1f', ' s')}")
+
+    # If the best pack was found at the very end of the time limit, the search was still improving when it stopped.
+    # If it was found almost at once, the rest of the time gained nothing, and Stall Time is set too high.
+    if settings.last_packs_tried:
+        packs_compared = compared and settings.prior_packs_tried > 0
+        packs = _changed(packs_compared, settings.last_packs_tried, settings.prior_packs_tried, ",")
+        best = settings.last_time_to_best_ms / 1000.0
+        prior_best = settings.prior_time_to_best_ms / 1000.0
+        lines.append(f"{settings.last_packs_tried:,} packs tried{packs}")
+        lines.append(f"Best found at {best:.1f} s{_changed(packs_compared, best, prior_best, '.1f', ' s')}")
+
+    return lines
+
+
+# A change that rounds to zero at the stat's precision is left out, to avoid showing "+0.0%".
+def _changed(compared: bool, current: float, prior: float, spec: str = ".2f", unit: str = "") -> str:
+    change = current - prior
+
+    if not compared or format(abs(change), spec) == format(0, spec):
+        return ""
+
+    return f" ({change:+{spec}}{unit})"
 
 
 # Panels are drawn in the order they register, so this tuple sets the layout of the sidebar.

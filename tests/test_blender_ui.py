@@ -77,6 +77,56 @@ scenes.record("ui", scenes.in_edit_mode([grid], draw_everything))
     assert {name: state for name, state in results["drawn"].items() if state != "drawn"} == {}
 
 
+# Each stat shows its change since the pack before, and a change too small to show at the stat's precision is left out.
+def test_the_last_pack_report_shows_each_change_since_the_pack_before(blender: Session, tmp_path: Path) -> None:
+    script = """
+panel = scenes.addon("modules.ui.pack_panel")
+pack = uven_scenes.pack_settings()
+stats = {
+    "island_count": (68, 68),
+    "stacked_count": (2, 0),
+    "locked_count": (1, 1),
+    "fill": (0.645, 0.624),
+    "scale": (1.0, 1.0123),
+    "duration_ms": (3000.0, 3020.0),
+    "padding_px": (4, 2),
+    "packs_tried": (12000, 10800),
+    "time_to_best_ms": (1500.0, 2000.0),
+    "density_minimum": (900.0, 900.0),
+    "density_maximum": (1100.0, 1000.0),
+    "density_mean": (1000.0, 1000.0),
+}
+for name, (last, prior) in stats.items():
+    setattr(pack, f"last_{name}", last)
+    setattr(pack, f"prior_{name}", prior)
+scenes.record("compared", panel.pack_report_lines(pack))
+pack.prior_island_count = 0
+scenes.record("first", panel.pack_report_lines(pack))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["compared"] == [
+        "68 UV islands, 64.5% fill (+2.1%)",
+        "Padding 4 px (+2 px), scale ×1.000 (-0.012)",
+        "2 stacked (+2), 1 locked",
+        "Texel density 10.00 px/cm (mean)",
+        "Range 9.00 to 11.00 (+1.00) px/cm",
+        "Packed in 3.0 s",
+        "12,000 packs tried (+1,200)",
+        "Best found at 1.5 s (-0.5 s)",
+    ]
+    assert results["first"] == [
+        "68 UV islands, 64.5% fill",
+        "Padding 4 px, scale ×1.000",
+        "2 stacked, 1 locked",
+        "Texel density 10.00 px/cm (mean)",
+        "Range 9.00 to 11.00 px/cm",
+        "Packed in 3.0 s",
+        "12,000 packs tried",
+        "Best found at 1.5 s",
+    ]
+
+
 def test_the_recorder_reports_names_that_are_not_registered(blender: Session, tmp_path: Path) -> None:
     script = """
 problems = []

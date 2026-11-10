@@ -91,6 +91,22 @@ PADDING_MODE_VALUES: dict[str, int] = {"MANUAL": 0, "AUTOMATIC": 1}
 # Keep is never sent to Rust. It turns normalisation off, and then the mode is not read.
 DENSITY_MODE_VALUES: dict[str, int] = {"KEEP": 0, "SET": 0, "EQUALIZE": 1}
 
+# Each stat of a pack is stored twice, as `last_<name>` and `prior_<name>`.
+PACK_REPORT_STATS: tuple[str, ...] = (
+    "island_count",
+    "stacked_count",
+    "locked_count",
+    "fill",
+    "scale",
+    "duration_ms",
+    "padding_px",
+    "packs_tried",
+    "time_to_best_ms",
+    "density_minimum",
+    "density_maximum",
+    "density_mean",
+)
+
 
 def _update_resolution_x(self: "UvenPackSettings", context: Context) -> None:
     if self.link_resolution and self.resolution_y != self.resolution_x:
@@ -392,6 +408,20 @@ class UvenPackSettings(PropertyGroup):
     last_density_minimum: FloatProperty(name="Minimum Density", default=0.0, options={"HIDDEN"})
     last_density_maximum: FloatProperty(name="Maximum Density", default=0.0, options={"HIDDEN"})
     last_density_mean: FloatProperty(name="Mean Density", default=0.0, options={"HIDDEN"})
+
+    # The stats of the pack before the last one, for the Last Pack panel to show how much each stat changed.
+    prior_island_count: IntProperty(name="Prior Islands", default=0, options={"HIDDEN"})
+    prior_stacked_count: IntProperty(name="Prior Stacked", default=0, options={"HIDDEN"})
+    prior_locked_count: IntProperty(name="Prior Locked", default=0, options={"HIDDEN"})
+    prior_fill: FloatProperty(name="Prior Fill", default=0.0, options={"HIDDEN"})
+    prior_scale: FloatProperty(name="Prior Scale", default=0.0, options={"HIDDEN"})
+    prior_duration_ms: FloatProperty(name="Prior Duration", default=0.0, options={"HIDDEN"})
+    prior_padding_px: IntProperty(name="Prior Padding", default=0, options={"HIDDEN"})
+    prior_packs_tried: IntProperty(name="Prior Packs Tried", default=0, options={"HIDDEN"})
+    prior_time_to_best_ms: FloatProperty(name="Prior Time to Best", default=0.0, options={"HIDDEN"})
+    prior_density_minimum: FloatProperty(name="Prior Minimum Density", default=0.0, options={"HIDDEN"})
+    prior_density_maximum: FloatProperty(name="Prior Maximum Density", default=0.0, options={"HIDDEN"})
+    prior_density_mean: FloatProperty(name="Prior Mean Density", default=0.0, options={"HIDDEN"})
 
     def _resolve_automatic(self) -> tuple[int, int]:
         return native.automatic_padding(
