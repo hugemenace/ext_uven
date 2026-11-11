@@ -144,3 +144,51 @@ scenes.record("cancelled", scenes.drive_modal(cls, escape_when=lambda operator: 
     assert results["finished"]["reports"][-1][1].startswith("Baked 1 texture at 16 × 16")
     assert results["cancelled"]["result"] == ["CANCELLED"]
     assert results["cancelled"]["reports"][-1] == [["WARNING"], "Bake cancelled after 0 of 1 sockets"]
+
+
+# A stand-in job reports each stage, so the status bar's text is checked without a GPU.
+# Each stage has its own bar, and the group is only named if the set has more than one.
+def test_the_bake_status_names_each_stage(blender: Session, tmp_path: Path) -> None:
+    script = """
+import bpy
+native = scenes.addon("modules.native")
+bake_maps = scenes.addon("modules.lib.bake_maps")
+operator = scenes.plain_instance(scenes.addon("modules.bake.bake").OBJECT_OT_uven_bake)
+operator._maps = bake_maps.maps_in_order({"NORMAL", "AMBIENT_OCCLUSION"})
+
+class Job:
+    reported = (0, 0, 0, 0)
+
+    def stage(self):
+        return self.reported[:2]
+
+    def progress(self):
+        return self.reported[2:]
+
+operator._job = Job()
+seen = []
+
+def report(stage, step, done, total):
+    operator._job.reported = (stage, step, done, total)
+    operator._report_progress(bpy.context)
+    seen.append([operator._progress_status.text, operator._progress_status.fraction])
+
+operator._group_names = ["lid", "panel"]
+report(native.BAKE_STAGE_PREPARING, 0, 0, 0)
+report(native.BAKE_STAGE_TRACING, 1, 30, 40)
+report(native.BAKE_STAGE_CURVATURE, 0, 40, 40)
+report(native.BAKE_STAGE_WRITING, 1, 40, 40)
+operator._group_names = ["panel"]
+report(native.BAKE_STAGE_TRACING, 0, 3, 40)
+operator.end_progress(bpy.context)
+scenes.record("seen", seen)
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results["seen"] == [
+        ["Preparing the bake", None],
+        ["Baking panel · group 2 of 2 · tile 30 of 40", 0.75],
+        ["Measuring curvature", 1.0],
+        ["Baking maps · map 2 of 2", 0.5],
+        ["Baking · tile 03 of 40", 0.075],
+    ]

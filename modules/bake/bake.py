@@ -62,6 +62,11 @@ ERROR_MESSAGES: dict[str, str] = {
 LISTED_NAMES = 4
 
 
+# The count is padded with zeros to the width of the total, so the status text keeps its length as the count rises.
+def _count(done: int, total: int) -> str:
+    return f"{done:0{len(str(total))}} of {total}"
+
+
 class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
     bl_idname = "object.uven_bake"
     bl_label = "Bake Maps"
@@ -69,6 +74,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
     _job: Any = None
     _maps: list[BakeMap] = []
+    _group_names: list[str] = []
     _legends: dict[str, Legend] = {}
     _profile: Any = None
 
@@ -203,6 +209,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
         }
 
         groups = []
+        self._group_names = [group.name for group, _, _ in pairs]
 
         for index, (group, low_object, high_objects) in enumerate(pairs):
             with temporary_mesh(low_object, depsgraph, self._profile.phase("evaluate.low")) as mesh:
@@ -372,14 +379,31 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
             if cast(Any, image.colorspace_settings).name != "Non-Color":
                 self.report({"WARNING"}, f"{image.name} should use the Non-Color color space")
 
+    # Each stage has its own bar: the tiles while baking, then the maps while writing. The curvature
+    # maps are measured in one step after the last tile, so the bar is full while that step runs.
     def _report_progress(self, context: Context) -> None:
+        stage, step = self._job.stage()
         done, total = self._job.progress()
 
-        if total <= 0:
-            return
+        if stage == native.BAKE_STAGE_TRACING and total > 0:
+            self.update_progress(context, min(done / total, 1.0), self._baking_status(step, done, total), estimate=True)
+        elif stage == native.BAKE_STAGE_CURVATURE:
+            self.update_progress(context, 1.0, "Measuring curvature")
+        elif stage == native.BAKE_STAGE_WRITING:
+            count = len(self._maps)
+            self.update_progress(context, step / count, f"Baking maps · map {_count(step + 1, count)}", estimate=True)
+        else:
+            self.update_progress(context, None, "Preparing the bake")
 
-        status = f"UVen: baking tile {done} of {total}. Press Esc to cancel"
-        self.update_progress(context, min(done / total, 1.0), status)
+    # The tile count covers the whole set, and the group is only named if the set has more than one.
+    def _baking_status(self, step: int, done: int, total: int) -> str:
+        tiles = f"tile {_count(done, total)}"
+        count = len(self._group_names)
+
+        if count < 2:
+            return f"Baking · {tiles}"
+
+        return f"Baking {self._group_names[step]} · group {_count(step + 1, count)} · {tiles}"
 
     def _apply(self, context: Context, result: Any) -> OperatorResult:
         if result.error:
@@ -498,6 +522,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         self._job = None
         self._maps = []
+        self._group_names = []
         self._legends = {}
         self._profile = None
 

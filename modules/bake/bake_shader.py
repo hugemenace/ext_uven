@@ -365,8 +365,8 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         if self._total <= 0:
             return
 
-        status = f"UVen: baking {channel.label}, {self._done + 1} of {self._total}. Press Esc to cancel"
-        self.update_progress(context, self._done / self._total, status)
+        status = f"Baking {channel.label} · {self._done + 1} of {self._total}"
+        self.update_progress(context, self._done / self._total, status, estimate=True)
 
     def _finish(self, context: Context) -> None:
         settings = self._settings

@@ -151,6 +151,11 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("DITHER_STANDARD", crate::image::dither::DITHER_STANDARD)?;
     m.add("DITHER_NORMAL_MAP", crate::image::dither::DITHER_NORMAL_MAP)?;
 
+    m.add("BAKE_STAGE_PREPARING", crate::bake::job::STAGE_PREPARING)?;
+    m.add("BAKE_STAGE_TRACING", crate::bake::job::STAGE_TRACING)?;
+    m.add("BAKE_STAGE_CURVATURE", crate::bake::job::STAGE_CURVATURE)?;
+    m.add("BAKE_STAGE_WRITING", crate::bake::job::STAGE_WRITING)?;
+
     m.add("MAP_NORMAL", crate::bake::maps::MAP_NORMAL)?;
     m.add("MAP_NORMAL_OBJECT", crate::bake::maps::MAP_NORMAL_OBJECT)?;
     m.add("MAP_POSITION", crate::bake::maps::MAP_POSITION)?;

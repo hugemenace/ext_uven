@@ -174,8 +174,8 @@ class UV_OT_uven_solve_texture_size(ModalProgress, UvenOperatorBase):
         if total <= 0:
             return
 
-        status = f"UVen: solving, {done} trial packs so far. Press Esc to cancel"
-        self.update_progress(context, min(done / total, 1.0), status)
+        # The total is an upper limit that the search does not usually reach, so no time remaining is estimated from it.
+        self.update_progress(context, min(done / total, 1.0), f"Solving the texture size · {done:,} trial packs")
 
     def _apply(self, context: Context, result: Any) -> OperatorResult:
         settings = get_pack_settings(context.scene)

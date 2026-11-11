@@ -67,6 +67,13 @@ use crate::raster::texel::{RasterSettings, Tile};
 use crate::threads::with_thread_count;
 use crate::timing::{self, Counter, Phase};
 
+// What the bake is doing, which the status bar names. While tracing, the step is the index of the
+// group in the job's groups, and while writing, it is the index of the map in the settings' maps.
+pub const STAGE_PREPARING: u32 = 0;
+pub const STAGE_TRACING: u32 = 1;
+pub const STAGE_CURVATURE: u32 = 2;
+pub const STAGE_WRITING: u32 = 3;
+
 fn error_code(error: BakeError) -> &'static str {
     match error {
         BakeError::Cancelled => "cancelled",
@@ -217,6 +224,11 @@ impl BakeJob {
             self.state.progress.done.load(Ordering::Relaxed),
             self.state.progress.total.load(Ordering::Relaxed),
         )
+    }
+
+    // `(stage, step)`, with the stage one of the `STAGE_` constants.
+    fn stage(&self) -> (u32, u32) {
+        self.state.progress.stage()
     }
 
     fn cancel(&self) {
@@ -942,6 +954,7 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
     // This runs before `valid_texels` is counted, because the curvature maps mark their texels
     // here and not in a tile, and the count below would read zero for a set with no other maps.
     if let Some(field) = &field {
+        progress.set_stage(STAGE_CURVATURE, 0);
         measure_curvature(&mut images, &inputs, field, &mut stats);
     }
 
@@ -949,7 +962,7 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
     // texels a ray resolved, and every map in the set resolved the same texels.
     stats.valid_texels = images[0].valid.iter().filter(|valid| **valid).count();
 
-    write_set(&mut images, &inputs, &mut stats)?;
+    write_set(&mut images, &inputs, &mut stats, progress)?;
 
     Ok(BakeOutcome {
         resolution_x: grid.width,
@@ -1254,7 +1267,9 @@ fn trace_groups(
     // The same, for the UV charts that the curvature pass differentiates within.
     let mut chart_base = 0u32;
 
-    for ((group, low), group_tiles) in inputs.groups.iter().zip(inputs.lows).zip(&inputs.reached) {
+    for (index, ((group, low), group_tiles)) in inputs.groups.iter().zip(inputs.lows).zip(&inputs.reached).enumerate() {
+        progress.set_stage(STAGE_TRACING, index as u32);
+
         let highs: Vec<&BakeMesh> = group.highs.iter().map(|high| high.mesh.as_ref()).collect();
         let (scene, keys) = group_scene(engine.device, engine.residency, &highs, object_base, global_keys)?;
         let placements = match engine.residency.placements(&keys) {
@@ -1700,7 +1715,12 @@ fn measure_curvature(images: &mut [BakeImage], inputs: &BakeInputs, field: &Fiel
 
 // A seam edge indexes the corners of its own mesh. The seam-aware fill needs one
 // topology for the whole layout, so the low-polys are merged before the dilation.
-fn write_set(images: &mut [BakeImage], inputs: &BakeInputs, stats: &mut BakeStats) -> Result<(), String> {
+fn write_set(
+    images: &mut [BakeImage],
+    inputs: &BakeInputs,
+    stats: &mut BakeStats,
+    progress: &Progress,
+) -> Result<(), String> {
     let options = inputs.options;
     let borrowed: Vec<&BakeMesh> = inputs.lows.iter().map(|low| low.as_ref()).collect();
     let merged = match borrowed.as_slice() {
@@ -1716,7 +1736,14 @@ fn write_set(images: &mut [BakeImage], inputs: &BakeInputs, stats: &mut BakeStat
     let uvs = dilate::texel_space(&merged.corner_uvs, &inputs.grid);
     let settings = inputs.settings;
 
-    for ((image, kind), path) in images.iter_mut().zip(&settings.maps).zip(&settings.map_paths) {
+    for (index, ((image, kind), path)) in images
+        .iter_mut()
+        .zip(&settings.maps)
+        .zip(&settings.map_paths)
+        .enumerate()
+    {
+        progress.set_stage(STAGE_WRITING, index as u32);
+
         if kind.needs_normalising() {
             let extent = maps::normalise_heights(&mut image.pixels, &image.valid, CHANNELS, options.height_extent);
 

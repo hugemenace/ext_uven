@@ -984,6 +984,31 @@ fn a_cancelled_bake_stops_without_writing() {
     assert!(!path.exists(), "a cancelled bake wrote a file");
 }
 
+// The last stage a finished bake reports is the last map being written, after every tile was traced.
+#[test]
+fn a_finished_bake_reports_writing_its_last_map() {
+    let paths = vec![scratch("stage_normal"), scratch("stage_occlusion")];
+    let groups = [group(flat(0.0), vec![flat(0.0)])];
+    let settings = settings(vec![MapKind::NormalTangent, MapKind::AmbientOcclusion], paths, 64, 2);
+
+    if device::survey().is_err() {
+        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+
+        return;
+    }
+
+    let progress = Progress::default();
+    let _held = baking();
+
+    job::bake(&groups, &settings, &progress).expect("the bake");
+
+    let done = progress.done.load(std::sync::atomic::Ordering::Relaxed);
+    let total = progress.total.load(std::sync::atomic::Ordering::Relaxed);
+
+    assert_eq!(progress.stage(), (job::STAGE_WRITING, 1));
+    assert!(total > 0 && done == total, "{done} of {total} tiles");
+}
+
 #[test]
 fn every_map_in_the_catalogue_bakes_in_one_set() {
     let kinds = [

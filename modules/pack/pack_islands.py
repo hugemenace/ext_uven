@@ -78,7 +78,8 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
 
             self._job.start()
 
-            self.begin_progress(context)
+            # The best layout so far is kept, so Esc stops the search rather than cancelling it.
+            self.begin_progress(context, cancel_label="Stop")
 
             return {"RUNNING_MODAL"}
         except Exception as error:
@@ -202,7 +203,7 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
         fraction = self._progress_fraction(settings, elapsed_ms, time_to_best_ms)
 
         if self._best is None:
-            self.update_progress(context, fraction, f"UVen: nothing fits yet after {packs:,} packs. Press Esc to stop")
+            self.update_progress(context, fraction, f"Packing · nothing fits yet · {packs:,} packs")
 
             return
 
@@ -211,7 +212,7 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
         else:
             measure = f"{fill:.1%} fill"
 
-        self.update_progress(context, fraction, f"UVen: best {measure} after {packs:,} packs. Press Esc to stop")
+        self.update_progress(context, fraction, f"Packing · best {measure} · {packs:,} packs")
 
     # The bar shows how close the search is to stopping, so it follows whichever time limit is nearer.
     # Stall Time measures the time since the last improvement, so a better layout sets that bar back
