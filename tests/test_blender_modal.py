@@ -29,14 +29,12 @@ from tests.test_blender_pack import SCENE as PACK_SCENE
 from tests.native_module import NEEDS_GPU, NEEDS_GPU_COMPUTE
 
 
-# The window manager calls of a modal operator that started, showed progress, then removed its timer and progress bar.
+# The window manager calls of a modal operator that started its timer, then removed it. The
+# progress is drawn in the status bar, which belongs to the workspace and not the window manager.
 MODAL_CALLS = [
-    "progress_begin",
     "event_timer_add",
     "modal_handler_add",
-    "progress_update",
     "event_timer_remove",
-    "progress_end",
 ]
 
 
