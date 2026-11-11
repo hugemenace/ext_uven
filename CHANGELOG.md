@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 — 2026-11-11
+
+### Features
+
+- Show how much each stat changed since the last pack in the Last Pack panel
+- Add an option to preview the baked maps on the low-polys in the viewport
+- Add an option to create a base material on the low-polys from the baked maps
+- Size each group's cage from its low-poly when the bake set is created
+- Show packing and baking progress in the status bar, with the time elapsed and an estimate of the time left
+- Keep Blender responsive while baking textures, so Esc cancels straight away
+
+### Bug Fixes
+
+- Disable the map and texture Bake buttons until the .blend file is saved when the output folder is relative
+- Keep the baked output textures in the file with a fake user
+
 ## 1.1.1 — 2026-11-05
 
 Maintenance release.
