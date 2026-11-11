@@ -365,6 +365,14 @@
         }
       }
     },
+    "OBJECT_OT_uven_watch_bake": {
+      "bl_idname": "object.uven_watch_bake",
+      "bl_label": "Watch Bake",
+      "bl_options": [
+        "INTERNAL"
+      ],
+      "properties": {}
+    },
     "UVEN_MT_object": {
       "bl_idname": "UVEN_MT_object",
       "bl_label": "UVen",

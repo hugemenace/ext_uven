@@ -20,6 +20,7 @@
 import os
 import bpy
 
+from contextlib import ExitStack
 from typing import Any, Optional, cast
 from bpy.types import Context, Event, Image, Operator
 
@@ -37,12 +38,12 @@ from ...common.preferences import get_preferences
 from ..core.operator_base import UvenOperatorBase
 from ..lib.shader_bake import Channel, ChannelError
 from ..preferences.preferences import UvenPreferences
-from ...common.operators import ModalProgress, OperatorResult
 from ..lib.bake_maps import BY_IDENTIFIER as MAPS_BY_IDENTIFIER
 from ..properties.accessors import get_bake_set, get_shader_bake_settings
 from ..properties.shader_bake_settings import SAMPLES, UvenShaderBakeSettings
 from ..lib.output_textures import CHANNEL_NAMES, SOURCE_VALUES, SWIZZLE_VALUES
 from ...common.meshes import resolve_uv_layer, temporary_mesh, untriangulated_names
+from ...common.operators import JobWatch, ModalProgress, OperatorResult, run_operator
 
 
 ERROR_MESSAGES: dict[str, str] = {
@@ -53,8 +54,19 @@ ERROR_MESSAGES: dict[str, str] = {
 }
 
 
-# Cycles shades only the sockets that an enabled output uses, and the outputs are composed from those buffers. Each
-# Cycles bake blocks, so one socket is baked per timer event, to read Esc and update the progress between sockets.
+# Blender's bake job takes Esc to stop the bake, so the shader bake does not receive it while Cycles runs. This
+# is invoked after each bake job starts, and notes Esc for the shader bake to read once the job has finished.
+class OBJECT_OT_uven_watch_bake(JobWatch, Operator):
+    bl_idname = "object.uven_watch_bake"
+    bl_label = "Watch Bake"
+    bl_options = {"INTERNAL"}
+
+    job_type = "OBJECT_BAKE"
+
+
+# Cycles shades only the sockets that an enabled output uses, and the outputs are composed from those
+# buffers. In the modal bake, each socket is baked by Blender's bake job, so Blender keeps drawing and
+# the status bar keeps updating while Cycles runs. Each timer event checks whether the job has finished.
 class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     bl_idname = "object.uven_bake_shader"
     bl_label = "Bake Textures"
@@ -65,6 +77,11 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     _outputs: list[Any] = []
     _image: Optional[Image] = None
     _queue: list[Channel] = []
+    _status: str = ""
+    # The material copies, the bake settings and the selection that the running bake job uses. If
+    # it is `None`, no job is running. They are restored when the job finishes, or the bake ends.
+    _running: Optional[ExitStack] = None
+    _channel: Optional[Channel] = None
     _done: int = 0
     _total: int = 0
     _shaded: int = 0
@@ -100,24 +117,36 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         if event.type != "TIMER":
             return {"RUNNING_MODAL"}
 
-        if self._cancelled:
-            self.report({"WARNING"}, f"Bake cancelled after {self._shaded} of {self._total} sockets")
-            self._cleanup(context)
+        # The time elapsed is updated while the job runs, but the bar only moves between
+        # sockets, because Blender does not give Python the progress of its jobs.
+        if self._running is not None and bpy.app.is_job_running("OBJECT_BAKE"):
+            self._update_status(context)
 
-            return {"CANCELLED"}
+            return {"RUNNING_MODAL"}
 
-        # The queue is empty if the enabled outputs use only raytraced maps and
-        # constants. Then nothing is shaded, and the outputs are composed straight away.
         try:
+            if self._running is not None:
+                self._cancelled = self._cancelled or OBJECT_OT_uven_watch_bake.escaped
+                self._take_shade(keep=not self._cancelled)
+                self._done += 1
+
+            if self._cancelled:
+                self.report({"WARNING"}, f"Bake cancelled after {self._shaded} of {self._total} sockets")
+                self._cleanup(context)
+
+                return {"CANCELLED"}
+
+            # The queue is empty if the enabled outputs use only raytraced maps and
+            # constants. Then nothing is shaded, and the outputs are composed straight away.
             if self._queue:
-                self._advance(context)
+                self._advance(context, wait=False)
         except Exception as error:
             self._cleanup(context)
             report_error(context, HOST, error)
 
             return {"CANCELLED"}
 
-        if self._queue:
+        if self._queue or self._running is not None:
             return {"RUNNING_MODAL"}
 
         self._finish(context)
@@ -125,15 +154,15 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
         return {"FINISHED"}
 
-    # Scripts call `execute`, which bakes every socket in one blocking call. Cycles
-    # only runs on the main thread, so there is no worker thread to wait for.
+    # Scripts call `execute`, which bakes every socket with a blocking call to Cycles. A bake job needs a window
+    # and its own modal handler, and a script that runs to the end gives Blender no chance to start either one.
     def execute(self, context: Context) -> OperatorResult:
         try:
             if not self._prepare(context):
                 return {"CANCELLED"}
 
             while self._queue:
-                self._advance(context)
+                self._advance(context, wait=True)
 
             self._finish(context)
 
@@ -219,6 +248,8 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         self._written = 0
         self._cancelled = False
         self._image = None
+        self._running = None
+        self._channel = None
 
         settings.last_outputs = 0
         settings.last_sockets = 0
@@ -237,22 +268,23 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
     # If a material graph cannot be read, its channel is reported and
     # skipped, so the outputs that do not use the channel are still written.
-    def _advance(self, context: Context) -> None:
+    def _advance(self, context: Context, wait: bool) -> None:
         channel = self._queue.pop(0)
 
         self._report_progress(context, channel)
 
         try:
-            self._bake_socket(context, channel)
+            self._bake_socket(context, channel, wait)
         except ChannelError as error:
             # The message names the channel, because the error only describes the material graph.
             self.report({"WARNING"}, f"Skipped {channel.label}. {error}")
 
-        self._done += 1
+        if self._running is None:
+            self._done += 1
 
     # A constant socket is not baked with Cycles. `add_constant` fills an image at the
     # full resolution, because channel packing needs every source at the same size.
-    def _bake_socket(self, context: Context, channel: Channel) -> None:
+    def _bake_socket(self, context: Context, channel: Channel, wait: bool) -> None:
         settings = self._settings
         key = output_textures.socket_key(channel.identifier)
         constant = shader_bake.uniform_constant(settings.target_object, channel)
@@ -263,43 +295,65 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
             return
 
-        shaded = self._shade(context, channel)
+        self._start_shade(context, channel, wait)
 
-        if shaded is None:
-            self.report({"WARNING"}, f"Cycles could not bake the {channel.label} channel")
-
-            return
-
-        self._bake.add_socket(key, shaded)
-        self._shaded += 1
-
-    # Cycles bakes into the active image texture node of each material. So the target image is
-    # cleared, added to a copy of every material, baked and read back. `prepared_materials`
-    # and `bake_scene` restore the materials and the scene's settings however the bake ends.
-    def _shade(self, context: Context, channel: Channel) -> Optional[Any]:
+    # Cycles bakes into the active image texture node of each material. So the target image is cleared, and added
+    # to a copy of every material. The bake job reads the materials and the scene's settings while it runs, so they
+    # stay changed until `_take_shade`. `prepared_materials` and `bake_scene` restore them however the bake ends.
+    def _start_shade(self, context: Context, channel: Channel, wait: bool) -> None:
         settings = self._settings
         obj = settings.target_object
         image = self._ensure_image(settings)
 
         images.clear_pixels(image)
 
-        with shader_bake.prepared_materials(obj, channel, image) as prepared:
-            if prepared == 0:
-                return None
+        with ExitStack() as stack:
+            if stack.enter_context(shader_bake.prepared_materials(obj, channel, image)) == 0:
+                self.report({"WARNING"}, f"Cycles could not bake the {channel.label} channel")
 
-            with shader_bake.bake_scene(context, SAMPLES), selected_alone(context, obj):
-                outcome = cast(Any, bpy.ops.object).bake(
-                    "EXEC_DEFAULT",
-                    type=channel.pass_type,
-                    margin=0,
-                    use_clear=False,
-                    uv_layer=settings.uv_map,
-                )
+                return
 
-            if "FINISHED" not in outcome:
-                return None
+            stack.enter_context(shader_bake.bake_scene(context, SAMPLES))
+            stack.enter_context(selected_alone(context, obj))
 
-        return images.read_pixels(image)
+            outcome = run_operator(
+                "object.bake",
+                "EXEC_DEFAULT" if wait else "INVOKE_DEFAULT",
+                type=channel.pass_type,
+                margin=0,
+                use_clear=False,
+                uv_layer=settings.uv_map,
+            )
+
+            if not outcome & {"FINISHED", "RUNNING_MODAL"}:
+                self.report({"WARNING"}, f"Cycles could not bake the {channel.label} channel")
+
+                return
+
+            # Background Blender runs `object.bake` straight away, even when it is invoked.
+            if "RUNNING_MODAL" in outcome:
+                run_operator("object.uven_watch_bake", "INVOKE_DEFAULT")
+
+            self._running = stack.pop_all()
+            self._channel = channel
+
+        if "RUNNING_MODAL" not in outcome:
+            self._take_shade(keep=True)
+
+    # If `keep` is not set, as when the bake was cancelled, the job's result is left out.
+    def _take_shade(self, keep: bool) -> None:
+        running, channel = self._running, self._channel
+        assert running is not None and channel is not None
+
+        self._running = None
+        self._channel = None
+        running.close()
+
+        if not keep or self._image is None:
+            return
+
+        self._bake.add_socket(output_textures.socket_key(channel.identifier), images.read_pixels(self._image))
+        self._shaded += 1
 
     # A `MAP` source reads the file of the bake set's last bake of that map, so baking the maps again updates the
     # outputs with no change to their sources. An `IMAGE` source reads any image, such as a map baked in another file.
@@ -365,8 +419,11 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         if self._total <= 0:
             return
 
-        status = f"Baking {channel.label} · {self._done + 1} of {self._total}"
-        self.update_progress(context, self._done / self._total, status, estimate=True)
+        self._status = f"Baking {channel.label} · {self._done + 1} of {self._total}"
+        self._update_status(context)
+
+    def _update_status(self, context: Context) -> None:
+        self.update_progress(context, self._done / self._total, self._status, estimate=True)
 
     def _finish(self, context: Context) -> None:
         settings = self._settings
@@ -464,6 +521,11 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     def _cleanup(self, context: Context) -> None:
         self.end_progress(context)
 
+        if self._running is not None:
+            self._running.close()
+            self._running = None
+            self._channel = None
+
         if self._image is not None:
             bpy.data.images.remove(self._image)
             self._image = None
@@ -485,6 +547,7 @@ def _native_channel(channel: Any) -> Any:
 
 
 CLASSES: tuple[type[Operator], ...] = (
+    OBJECT_OT_uven_watch_bake,
     OBJECT_OT_uven_bake_shader,
 )
 

@@ -128,6 +128,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 
 - **Output textures** (`scene.uven.shader_bake.outputs`) each have four channels. A channel's source is a constant, a material socket, a map from the bake set's last bake, any image, or nothing.
 - **Sockets** are baked with Cycles one at a time: `lib.shader_bake` links the socket's input to an Emission shader in a copy of each material, bakes, reads the image back, and restores the materials and the scene's settings however the bake ends. A socket that is unlinked and holds the same value in every material is not baked.
+- **The modal bake** runs each socket's Cycles bake as Blender's bake job, so Blender keeps drawing and the status bar keeps updating. The job reads the material copies and the scene's settings while it runs, so they are held in an `ExitStack` until the job finishes. The job takes Esc for itself, so `object.uven_watch_bake`, a `common.operators.JobWatch` invoked after each job starts, notes Esc for the bake to read. `execute` bakes each socket with a blocking call instead, for scripts.
 - **Composition.** `native.OutputBake` takes every source, composes each output's channels, dilates the result once and writes it.
 - **ID masks.** A baked ID map stores its legend on the image. In the Shader Editor, **Add › UVen › ID Mask** adds a black and white mask for the chosen IDs, using the legend and the "UVen ID Mask" node group.
 
