@@ -1,6 +1,6 @@
 version: 2
 updates:
-    # Dependabot opens one pull request a week for the actions the workflows pin. The
+    # Dependabot opens one pull request a week for each kind of dependency. The
     # cooldown skips any release less than 7 days old, as the CI conventions require.
     - package-ecosystem: github-actions
       directory: /
@@ -12,4 +12,16 @@ updates:
           prefix: ci
       groups:
           actions:
+              patterns: ["*"]
+
+    - package-ecosystem: cargo
+      directories: ["/modules/native"]
+      schedule:
+          interval: weekly
+      cooldown:
+          default-days: 7
+      commit-message:
+          prefix: build
+      groups:
+          crates:
               patterns: ["*"]

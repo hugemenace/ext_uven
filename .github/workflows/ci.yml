@@ -17,6 +17,12 @@ on:
 permissions:
   contents: write
 
+# A newer push to a pull request makes the run for its older commit pointless, so that run is cancelled.
+# Every other run has a group of its own, so a run for `main`, a tag or a prerelease always finishes.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     uses: hugemenace/ext_tooling/.github/workflows/ci.yml@v1
