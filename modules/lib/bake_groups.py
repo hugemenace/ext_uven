@@ -20,7 +20,8 @@
 import re
 import math
 
-from typing import NamedTuple, Optional, Sequence
+from typing import NamedTuple
+from collections.abc import Sequence
 
 
 DEFAULT_LOW_SUFFIX = "_low"
@@ -45,7 +46,7 @@ HIGH = "HIGH"
 # is usually a typo in the suffix, and the group is kept so that it can be reported.
 class BakeGroup(NamedTuple):
     name: str
-    low: Optional[str]
+    low: str | None
     highs: list[str]
     extra_lows: list[str]
 
@@ -59,7 +60,7 @@ class Resolution(NamedTuple):
 
 # This returns the group key and which side of the pair the name is on. The longer suffix is
 # tried first, so a low suffix that is the end of the high suffix does not match a high-poly.
-def resolve_name(name: str, low_suffix: str, high_suffix: str) -> Optional[tuple[str, str]]:
+def resolve_name(name: str, low_suffix: str, high_suffix: str) -> tuple[str, str] | None:
     base = COPY_SUFFIXES.sub("", name)
     candidates = [(low_suffix, LOW), (high_suffix, HIGH)]
     candidates.sort(key=lambda entry: len(entry[0]), reverse=True)

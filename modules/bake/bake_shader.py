@@ -20,8 +20,8 @@
 import os
 import bpy
 
+from typing import Any, cast
 from contextlib import ExitStack
-from typing import Any, Optional, cast
 from bpy.types import Context, Event, Image, Operator
 
 from ... import HOST
@@ -75,13 +75,13 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     _settings: Any = None
     _bake: Any = None
     _outputs: list[Any] = []
-    _image: Optional[Image] = None
+    _image: Image | None = None
     _queue: list[Channel] = []
     _status: str = ""
     # The material copies, the bake settings and the selection that the running bake job uses. If
     # it is `None`, no job is running. They are restored when the job finishes, or the bake ends.
-    _running: Optional[ExitStack] = None
-    _channel: Optional[Channel] = None
+    _running: ExitStack | None = None
+    _channel: Channel | None = None
     _done: int = 0
     _total: int = 0
     _shaded: int = 0
@@ -384,7 +384,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
             self._bake.add_sheet(key, images.read_pixels(image), width, height)
 
-    def _resolve_sheet(self, context: Context, channel: Any) -> Optional[Image]:
+    def _resolve_sheet(self, context: Context, channel: Any) -> Image | None:
         if channel.source == "IMAGE":
             return channel.image
 
@@ -466,7 +466,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         channels = output_textures.channels_of(output)
         missing = [
             name.upper()
-            for name, channel in zip(CHANNEL_NAMES, channels)
+            for name, channel in zip(CHANNEL_NAMES, channels, strict=True)
             if channel.source in ("SOCKET", "MAP", "IMAGE")
             and not self._bake.has_source(output_textures.source_key(channel))
         ]

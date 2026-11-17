@@ -19,7 +19,6 @@
 
 import bpy
 
-from typing import Optional
 from bpy.types import Context, Operator
 from bpy.props import EnumProperty, IntProperty
 
@@ -64,7 +63,7 @@ class NODE_OT_uven_add_output(UvenOperatorBase):
         return {"FINISHED"}
 
     # The name is chosen before the output is added, so the uniqueness check does not see the new output.
-    def _add(self, settings: UvenShaderBakeSettings, preset: Optional[OutputPreset]) -> None:
+    def _add(self, settings: UvenShaderBakeSettings, preset: OutputPreset | None) -> None:
         name = _unique_name(settings, preset.name if preset is not None else "output")
         output = settings.outputs.add()
 

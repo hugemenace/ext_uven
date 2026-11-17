@@ -20,7 +20,7 @@
 import os
 import bpy
 
-from typing import Any, Optional
+from typing import Any
 from bpy.types import Image, Material, Node, NodeSocket, NodeTree
 
 from . import bake_maps
@@ -105,7 +105,7 @@ def create_material(name: str, settings: Any, images: dict[str, Image]) -> Mater
 
 # Every image node reads the bake's UV map. If the bake set leaves it empty, each low-poly bakes into its active
 # UV map, which is also what an Image Texture node reads with nothing linked, so no UV Map node is needed.
-def _uv_output(tree: NodeTree, uv_map: str, image_count: int) -> Optional[NodeSocket]:
+def _uv_output(tree: NodeTree, uv_map: str, image_count: int) -> NodeSocket | None:
     if not uv_map or image_count == 0:
         return None
 
@@ -131,7 +131,7 @@ def _link_occlusion(tree: NodeTree, image: Node, shader: Node) -> None:
 
 # The tangent space map is used if it was baked, because it follows the surface when the
 # low-poly is deformed. The object space map is used otherwise, in the space it was baked in.
-def _normal_output(tree: NodeTree, nodes: dict[str, Node], settings: Any) -> Optional[NodeSocket]:
+def _normal_output(tree: NodeTree, nodes: dict[str, Node], settings: Any) -> NodeSocket | None:
     if not {"NORMAL", "NORMAL_OBJECT"} & nodes.keys():
         return None
 

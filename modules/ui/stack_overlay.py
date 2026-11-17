@@ -22,9 +22,9 @@ import blf
 import gpu
 import numpy as np
 
+from typing import Any, cast
 from colorsys import hsv_to_rgb
 from collections.abc import Sequence
-from typing import Any, Optional, cast
 from gpu_extras.batch import batch_for_shader
 from bpy.types import Depsgraph, Object, Scene, SpaceImageEditor
 
@@ -109,7 +109,7 @@ def _redraw() -> None:
                 area.tag_redraw()
 
 
-def _settings() -> Optional[UvenPackSettings]:
+def _settings() -> UvenPackSettings | None:
     uven = getattr(bpy.context.scene, "uven", None)
 
     return None if uven is None else cast(UvenPackSettings, uven.pack)
@@ -221,7 +221,7 @@ def _build_state(objects: Sequence[Object], settings: UvenPackSettings) -> Any:
 # Triangle corners and not faces, because a batch draws corners and the marshalled mesh is indexed
 # by them. Faces outside a group are dropped here, so everything after this is stacked geometry
 # only. The source faces are kept, because they place the island analysis back on screen.
-def _read_mesh(mesh: Any, obj: Object, settings: UvenPackSettings) -> Optional[tuple[Any, Any, Any, Any]]:
+def _read_mesh(mesh: Any, obj: Object, settings: UvenPackSettings) -> tuple[Any, Any, Any, Any] | None:
     uv_layer = resolve_uv_layer(mesh, settings.uv_map)
 
     if uv_layer is None or len(mesh.polygons) == 0:
@@ -305,7 +305,7 @@ def _build_labels(reads: list[tuple[Any, Any, Any, Any]], settings: UvenPackSett
     labelled = (groups > 0) & (counts > 0)
     centres = sums[labelled] / counts[labelled].reshape(-1, 1)
 
-    return [(float(u), float(v), int(group)) for (u, v), group in zip(centres, groups[labelled])]
+    return [(float(u), float(v), int(group)) for (u, v), group in zip(centres, groups[labelled], strict=True)]
 
 
 # Two versions of the same hue: the eye groups islands by the fill, and the number must stay readable on top of it.

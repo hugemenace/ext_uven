@@ -19,8 +19,8 @@
 
 import bpy
 
+from typing import Any, cast
 from collections.abc import Iterable
-from typing import Any, Optional, cast
 from bpy.types import Image, Object, Context, ShaderNodeTree, SpaceNodeEditor, ShaderNodeTexImage
 
 from .. import native
@@ -60,7 +60,7 @@ def store(image: Image, legend: Legend) -> None:
     image[LEGEND_PROPERTY] = [{"name": name, "color": list(colour)} for name, colour in legend]
 
 
-def read(image: Optional[Image]) -> Legend:
+def read(image: Image | None) -> Legend:
     if image is None:
         return []
 
@@ -69,7 +69,7 @@ def read(image: Optional[Image]) -> Legend:
     return [(str(entry["name"]), _colour(entry["color"])) for entry in entries]
 
 
-def active_image_node(context: Context) -> Optional[ShaderNodeTexImage]:
+def active_image_node(context: Context) -> ShaderNodeTexImage | None:
     space = context.space_data
 
     if space is None or space.type != "NODE_EDITOR":

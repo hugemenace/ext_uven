@@ -17,7 +17,7 @@
 # ~~~
 
 
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple
 
 from .bake_maps import BY_IDENTIFIER as MAPS_BY_IDENTIFIER
 from .shader_bake import CHANNELS, BY_IDENTIFIER as SOCKETS_BY_IDENTIFIER
@@ -192,7 +192,7 @@ def output_space(output: Any) -> tuple[bool, bool]:
     return (True in opinions, len(opinions) > 1)
 
 
-def _channel_space(channel: Any) -> Optional[bool]:
+def _channel_space(channel: Any) -> bool | None:
     if channel.source == "SOCKET":
         entry = SOCKETS_BY_IDENTIFIER.get(channel.socket)
 
@@ -223,7 +223,7 @@ def apply_preset(output: Any, preset: OutputPreset) -> None:
     output.bit_depth = preset.bit_depth
     output.dither = preset.dither
 
-    for name, channel_preset in zip(CHANNEL_NAMES, preset.channels):
+    for name, channel_preset in zip(CHANNEL_NAMES, preset.channels, strict=True):
         channel = getattr(output, name)
         channel.source = channel_preset.source
         channel.socket = channel_preset.socket

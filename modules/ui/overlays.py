@@ -22,7 +22,7 @@ import gpu
 import hashlib
 import numpy as np
 
-from typing import Any, Optional, cast
+from typing import Any, cast
 from gpu_extras.batch import batch_for_shader
 from bpy.types import Depsgraph, Object, Scene, SpaceView3D
 
@@ -101,7 +101,7 @@ def _redraw() -> None:
                 area.tag_redraw()
 
 
-def _settings() -> Optional[UvenBakeSet]:
+def _settings() -> UvenBakeSet | None:
     uven = getattr(bpy.context.scene, "uven", None)
 
     return None if uven is None else cast(UvenBakeSet, uven.bake_set)
@@ -202,7 +202,7 @@ def _resolve_weights(settings: UvenBakeSet, geometry: tuple[Any, Any, Any, Any])
 
 
 # Everything the shell is built from that a brush stroke or a cage distance does not change.
-def _build_geometry(settings: UvenBakeSet, low: Object) -> Optional[tuple[Any, Any, Any, Any]]:
+def _build_geometry(settings: UvenBakeSet, low: Object) -> tuple[Any, Any, Any, Any] | None:
     depsgraph = bpy.context.evaluated_depsgraph_get()
 
     with temporary_mesh(low, depsgraph) as mesh:
@@ -246,7 +246,7 @@ def _build_batch(geometry: tuple[Any, Any, Any, Any], weights: Any, group: UvenB
 # One distance per vertex, resolved the same way as the bake: the set's painted map between the group's two
 # offsets. With no map assigned, that is the maximum everywhere, which is also what a missing map means to
 # the bake. An unpainted map is mid-grey and reads as the middle of the range (`paint_maps.CREATED_AT`).
-def _offsets(group: UvenBakeGroup, weights: Optional[Any], vertex_count: int) -> Any:
+def _offsets(group: UvenBakeGroup, weights: Any | None, vertex_count: int) -> Any:
     if weights is None:
         return np.full(vertex_count, group.cage_maximum, dtype=np.float32)
 
@@ -267,7 +267,7 @@ def _vertex_uvs(mesh: Any, uv_layer: Any, vertex_count: int) -> Any:
 
 
 # The shell is only drawn in the viewport, so it samples the nearest texel and not bilinearly as the bake does.
-def _sample_map(image: Any, vertex_uvs: Any) -> Optional[Any]:
+def _sample_map(image: Any, vertex_uvs: Any) -> Any | None:
     width, height = images.image_size(image)
     values = images.read_data_values(image)
 
@@ -284,7 +284,7 @@ def _sample_map(image: Any, vertex_uvs: Any) -> Optional[Any]:
 # `image.pixels` runs `depsgraph_update_post` with an empty update list, so there is nothing to filter on. A stroke
 # can only be detected by reading the pixels, so they are polled. The poll only runs while a brush is out, and it
 # compares a hash and not a copy. The read takes longer for a larger map, so a very large map slows the viewport down.
-def _poll_paint() -> Optional[float]:
+def _poll_paint() -> float | None:
     global _paint_token
 
     if _handle is None:

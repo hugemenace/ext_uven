@@ -21,7 +21,6 @@ import os
 import bpy
 
 from math import radians
-from typing import Optional
 from bpy.types import Collection, Context, Image, Object, PropertyGroup
 from bpy.props import (
     BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty,
@@ -583,13 +582,13 @@ class UvenBakeSet(PropertyGroup):
 
     # The bake covers every group, but painting and the cage overlay work on one mesh at a time, so
     # they use the active group. This returns `None` if the set is empty or the index is past its end.
-    def active_group(self) -> Optional[UvenBakeGroup]:
+    def active_group(self) -> UvenBakeGroup | None:
         if self.active_group_index >= len(self.groups):
             return None
 
         return self.groups[self.active_group_index]
 
-    def active_low(self) -> Optional[Object]:
+    def active_low(self) -> Object | None:
         group = self.active_group()
 
         return None if group is None else group.low
@@ -635,21 +634,21 @@ class UvenBakeSet(PropertyGroup):
         return NORMAL_PRESET_FLIPS.get(self.normal_preset, (self.flip_x, self.flip_y, self.flip_z))
 
     # Both maps are used whenever they are assigned, with no mode to turn them off.
-    def resolve_cage_map(self) -> Optional[Image]:
+    def resolve_cage_map(self) -> Image | None:
         return self.cage_map
 
-    def resolve_skew_map(self) -> Optional[Image]:
+    def resolve_skew_map(self) -> Image | None:
         return self.skew_map
 
     # `None` fits the extent to what the bake reaches. A manual extent makes two bakes of the same asset comparable.
-    def resolve_height_extent(self) -> Optional[float]:
+    def resolve_height_extent(self) -> float | None:
         if self.height_range_mode != "MANUAL":
             return None
 
         return self.height_extent
 
     # `None` fits the cube to the high-poly's own bounds. A manual scale makes two bakes of the same asset comparable.
-    def resolve_position_scale(self) -> Optional[float]:
+    def resolve_position_scale(self) -> float | None:
         if self.position_scale_mode != "MANUAL":
             return None
 
@@ -657,7 +656,7 @@ class UvenBakeSet(PropertyGroup):
 
     # `None` fits the scale to what this bake reaches. Curvature is
     # measured in inverse scene units, so the user could not guess a value.
-    def resolve_curvature_scale(self) -> Optional[float]:
+    def resolve_curvature_scale(self) -> float | None:
         if self.curvature_scale_mode != "MANUAL":
             return None
 

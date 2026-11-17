@@ -20,7 +20,7 @@
 import os
 import bpy
 
-from typing import Any, Optional, cast
+from typing import Any, cast
 from bpy.types import Context, Event, Image, Operator
 
 from ... import HOST
@@ -354,7 +354,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
     # The bake samples a paint map bilinearly at the map's own resolution,
     # so the map is sent as a single-channel buffer and is never resized.
-    def _paint_map(self, image: Optional[Image]) -> tuple[Optional[Any], tuple[int, int]]:
+    def _paint_map(self, image: Image | None) -> tuple[Any | None, tuple[int, int]]:
         if image is None:
             return None, (0, 0)
 
@@ -428,7 +428,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         # `output_paths` is in the same order as `self._maps`, so each file is loaded with its own map's colour space.
         with self._profile.phase("load_back"):
-            for entry, path in zip(self._maps, result.output_paths):
+            for entry, path in zip(self._maps, result.output_paths, strict=True):
                 image = bake_maps.load_map_image(path, entry)
 
                 if entry.identifier in self._legends:

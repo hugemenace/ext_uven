@@ -19,7 +19,6 @@
 
 import bpy
 
-from typing import Optional
 from bpy.types import Depsgraph, Object, Scene
 
 from .. import native
@@ -33,7 +32,7 @@ def clear() -> int:
 
 
 # The structures held and their bytes on the GPU, or `None` while a bake holds the cache.
-def usage() -> Optional[tuple[int, int]]:
+def usage() -> tuple[int, int] | None:
     if not native.NATIVE_AVAILABLE:
         return 0, 0
 

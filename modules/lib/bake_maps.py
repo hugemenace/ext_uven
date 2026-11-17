@@ -22,7 +22,7 @@ import bpy
 import numpy as np
 
 from bpy.types import Image, Object
-from typing import Any, Optional, NamedTuple, cast
+from typing import Any, NamedTuple, cast
 
 
 # Two transforms count as the same if every element differs by less than this.
@@ -254,7 +254,7 @@ def maps_in_order(selected: set[str]) -> list[BakeMap]:
 
 # This only looks for an image that is already loaded, because a draw
 # handler calls it, and a draw handler cannot add an image to the file.
-def find_map_image(settings: Any, entry: BakeMap) -> Optional[Image]:
+def find_map_image(settings: Any, entry: BakeMap) -> Image | None:
     path = os.path.normpath(settings.resolve_output_path(entry.suffix))
 
     for image in bpy.data.images:
@@ -309,7 +309,7 @@ def conflicting_transforms(low_objects: list[Object]) -> list[str]:
 
     return [
         obj.name
-        for obj, matrix in zip(low_objects, matrices)
+        for obj, matrix in zip(low_objects, matrices, strict=True)
         if not np.allclose(matrix, identity, atol=TRANSFORM_TOLERANCE)
     ]
 

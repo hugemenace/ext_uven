@@ -19,7 +19,7 @@
 
 import bpy
 
-from typing import Any, Optional, cast
+from typing import Any, cast
 from bpy.types import Context, Panel, UILayout, UIList
 
 from ... import HOST
@@ -32,7 +32,7 @@ from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_b
 from ..config.panels import LABEL_SPLIT, RESOLUTION_PRESETS, ACTION_BUTTON_SCALE, UNSAVED_OUTPUT_NOTICE
 
 
-def _active_output(settings: UvenShaderBakeSettings) -> Optional[Any]:
+def _active_output(settings: UvenShaderBakeSettings) -> Any | None:
     if not 0 <= settings.active_output_index < len(settings.outputs):
         return None
 
@@ -47,11 +47,11 @@ class NODE_UL_uven_outputs(UIList):
         layout: UILayout,
         data: Any,
         item: Any,
-        icon: Optional[int],
+        icon: int | None,
         active_data: Any,
-        active_property: Optional[str],
-        index: Optional[int] = 0,
-        flt_flag: Optional[int] = 0,
+        active_property: str | None,
+        index: int | None = 0,
+        flt_flag: int | None = 0,
     ) -> None:
         row = layout.row(align=True)
         row.prop(item, "name", text="", emboss=False, icon="IMAGE_RGB_ALPHA")

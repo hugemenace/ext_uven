@@ -22,8 +22,8 @@ import gpu
 import numpy as np
 
 from functools import cache
+from typing import Any, cast
 from gpu.types import GPUShader
-from typing import Any, Optional, cast
 from gpu_extras.batch import batch_for_shader
 from bpy.types import Depsgraph, Object, Scene, SpaceView3D
 
@@ -104,7 +104,7 @@ def refresh() -> None:
                 area.tag_redraw()
 
 
-def _settings() -> Optional[UvenBakeSet]:
+def _settings() -> UvenBakeSet | None:
     uven = getattr(bpy.context.scene, "uven", None)
 
     return None if uven is None else cast(UvenBakeSet, uven.bake_set)
@@ -196,7 +196,7 @@ def preview_objects(settings: UvenBakeSet) -> list[Object]:
 
 
 # One position and one UV for each triangle corner, because a vertex on a UV seam has a different UV on each side.
-def build_geometry(settings: UvenBakeSet, low: Object) -> Optional[tuple[Any, Any]]:
+def build_geometry(settings: UvenBakeSet, low: Object) -> tuple[Any, Any] | None:
     depsgraph = bpy.context.evaluated_depsgraph_get()
 
     with temporary_mesh(low, depsgraph) as mesh:

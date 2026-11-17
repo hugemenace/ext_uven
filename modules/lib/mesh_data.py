@@ -20,8 +20,8 @@
 import numpy as np
 
 from mathutils import Matrix
+from typing import Any, cast
 from collections.abc import Sequence
-from typing import Any, Optional, cast
 from bpy.types import Mesh, MeshUVLoopLayer, Object
 
 from .. import native
@@ -174,9 +174,9 @@ def polygon_materials(mesh: Mesh) -> Any:
 def marshal_bake_mesh(
     mesh: Mesh,
     matrix_world: Matrix,
-    uv_layer: Optional[MeshUVLoopLayer] = None,
+    uv_layer: MeshUVLoopLayer | None = None,
     attribute: str = "",
-    material_remap: Optional[Any] = None,
+    material_remap: Any | None = None,
 ) -> Any:
     triangle_loops, triangle_vertices, triangle_polygons = loop_triangles(mesh)
 

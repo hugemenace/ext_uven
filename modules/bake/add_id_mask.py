@@ -19,7 +19,7 @@
 
 import bpy
 
-from typing import Optional, cast
+from typing import cast
 from bpy.props import BoolProperty, CollectionProperty, FloatVectorProperty
 from bpy.types import (
     Context, Event, NodeSocketColor, Operator, PropertyGroup, ShaderNodeGroup, SpaceNodeEditor, UILayout,
@@ -103,7 +103,7 @@ class NODE_OT_uven_add_id_mask(UvenOperatorBase):
         assert tree is not None
 
         group = id_masks.node_group()
-        previous: Optional[ShaderNodeGroup] = None
+        previous: ShaderNodeGroup | None = None
 
         for node in tree.nodes:
             node.select = False

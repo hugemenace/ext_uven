@@ -19,7 +19,7 @@
 
 import bpy
 
-from typing import Any, Optional, cast
+from typing import Any, cast
 from bpy.types import Context, Panel, UILayout, UIList
 
 from ... import HOST
@@ -58,11 +58,11 @@ class VIEW3D_UL_uven_bake_groups(UIList):
         layout: UILayout,
         data: Any,
         item: Any,
-        icon: Optional[int],
+        icon: int | None,
         active_data: Any,
-        active_property: Optional[str],
-        index: Optional[int] = 0,
-        flt_flag: Optional[int] = 0,
+        active_property: str | None,
+        index: int | None = 0,
+        flt_flag: int | None = 0,
     ) -> None:
         count = sum(1 for source in item.highs if source.object is not None) + (item.low is not None)
 

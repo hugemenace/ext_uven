@@ -21,7 +21,7 @@ import bpy
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, NamedTuple, Optional, cast
+from typing import Any, NamedTuple, cast
 from bpy.types import Context, Image, Material, Object, ShaderNode, ShaderNodeTree
 
 
@@ -148,7 +148,7 @@ def socket_constant(socket: Any) -> tuple[float, float, float]:
 
 # The constant that every material on the object agrees on, or `None` if they differ and Cycles
 # has to run. This only saves time, since the Cycles path also handles constants correctly.
-def uniform_constant(obj: Object, channel: Channel) -> Optional[tuple[float, float, float]]:
+def uniform_constant(obj: Object, channel: Channel) -> tuple[float, float, float] | None:
     if channel.pass_type != "EMIT":
         return None
 
@@ -330,5 +330,5 @@ def target_image(width: int, height: int) -> Image:
 
 
 # The stubs leave out `None`, which `get_output_node` returns if the tree has no Material Output.
-def _output_node(tree: ShaderNodeTree) -> Optional[ShaderNode]:
+def _output_node(tree: ShaderNodeTree) -> ShaderNode | None:
     return tree.get_output_node("CYCLES")

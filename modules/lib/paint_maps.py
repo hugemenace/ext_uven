@@ -20,8 +20,8 @@
 import hashlib
 import numpy as np
 
+from typing import Any
 from bpy.types import Image
-from typing import Any, Optional
 
 from ...common.images import create_data_image
 
@@ -62,7 +62,7 @@ def map_name(prefix: str, kind: str) -> str:
     return f"{prefix or 'bake'}_{MAP_SUFFIXES[kind]}"
 
 
-def resolve_map(settings: Any, kind: str) -> Optional[Image]:
+def resolve_map(settings: Any, kind: str) -> Image | None:
     return getattr(settings, MAP_PROPERTIES[kind])
 
 
@@ -94,7 +94,7 @@ def stamp_uv_state(image: Image, uvs: Any) -> None:
 
 # A different layout is a warning and not an error, because a small UV edit far from the painted
 # area does no harm, and only the user can judge that. A map with no stamp is never reported.
-def uv_state_differs(image: Optional[Image], uvs: Any) -> bool:
+def uv_state_differs(image: Image | None, uvs: Any) -> bool:
     if image is None:
         return False
 

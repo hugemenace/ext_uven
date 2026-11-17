@@ -27,7 +27,7 @@ from ...common.native import load_into, binary_path
 # These declarations give them types and have no runtime definition.
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from typing import Any, Optional
+    from typing import Any
 
     ROTATION_NONE: int
     ROTATION_AXIS_ALIGNED: int
@@ -165,15 +165,15 @@ if TYPE_CHECKING:
         density_maximum: float
         density_mean: float
         density_target: float
-        settle_failure: Optional[str]
+        settle_failure: str | None
 
         def mesh_uvs(self, index: int) -> Any: ...
 
     # How the search ended. It holds no UVs, because they were written to the mesh as the search found them.
     class PackResult:
-        error: Optional[str]
-        error_island: Optional[int]
-        error_detail: Optional[str]
+        error: str | None
+        error_island: int | None
+        error_detail: str | None
         island_count: int
         stacked_count: int
         locked_count: int
@@ -205,7 +205,7 @@ if TYPE_CHECKING:
         # Packs tried, elapsed milliseconds, the best layout's fill and scale,
         # milliseconds to the best layout, and the number of improvements.
         def stats(self) -> tuple[int, int, float, float, int, int]: ...
-        def take_improvement(self) -> Optional[PackImprovement]: ...
+        def take_improvement(self) -> PackImprovement | None: ...
         def stop(self) -> None: ...
         def is_finished(self) -> bool: ...
         def take_result(self) -> PackResult: ...
@@ -220,9 +220,9 @@ if TYPE_CHECKING:
         density: float
 
     class SolveResult:
-        error: Optional[str]
-        message: Optional[str]
-        winner: Optional[int]
+        error: str | None
+        message: str | None
+        winner: int | None
         packs_run: int
         duration_ms: float
         candidates: list[SolveCandidate]
@@ -253,11 +253,11 @@ if TYPE_CHECKING:
             triangle_polygons: Any,
             vertex_positions: Any,
             corner_normals: Any,
-            corner_uvs: Optional[Any] = None,
-            corner_tangents: Optional[Any] = None,
-            bitangent_signs: Optional[Any] = None,
-            polygon_materials: Optional[Any] = None,
-            attribute: Optional[Any] = None,
+            corner_uvs: Any | None = None,
+            corner_tangents: Any | None = None,
+            bitangent_signs: Any | None = None,
+            polygon_materials: Any | None = None,
+            attribute: Any | None = None,
             attribute_corners: bool = False,
         ) -> None: ...
 
@@ -283,14 +283,14 @@ if TYPE_CHECKING:
             maps: Sequence[int],
             map_paths: Sequence[str],
             ssaa: int = 1,
-            cage_map: Optional[Any] = None,
+            cage_map: Any | None = None,
             cage_map_size: tuple[int, int] = (0, 0),
             occluders: Sequence[Any] = (),
             average_sources: bool = False,
-            skew_map: Optional[Any] = None,
+            skew_map: Any | None = None,
             skew_map_size: tuple[int, int] = (0, 0),
             hit_policy: int = 1,
-            max_hit_angle: Optional[float] = None,
+            max_hit_angle: float | None = None,
             cull_backfaces: bool = False,
             max_ray_distance: float = 0.0,
             flip_x: bool = False,
@@ -299,26 +299,26 @@ if TYPE_CHECKING:
             axis: int = 0,
             normal_space: int = 1,
             position_space: int = 1,
-            height_extent: Optional[float] = None,
+            height_extent: float | None = None,
             wireframe_thickness: float = 0.01,
-            curvature_scale: Optional[float] = None,
-            position_scale: Optional[float] = None,
+            curvature_scale: float | None = None,
+            position_scale: float | None = None,
             derivative_scale: float = 1.0,
             id_source: int = 0,
-            material_colours: Optional[Any] = None,
-            object_from_world: Optional[Any] = None,
-            object_normals_from_world: Optional[Any] = None,
+            material_colours: Any | None = None,
+            object_from_world: Any | None = None,
+            object_normals_from_world: Any | None = None,
             bent_tangent_space: bool = True,
             bent_hemisphere: bool = True,
             occlusion_rays: int = 64,
             occlusion_distance: float = 0.0,
-            occlusion_cone: Optional[float] = None,
+            occlusion_cone: float | None = None,
             occlusion_bias: float = 0.001,
             occlusion_cull_backfaces: bool = False,
             thickness_distance: float = 0.0,
             exposure_mode: int = 0,
             exposure_falloff: float = 0.0,
-            exposure_spread: Optional[float] = None,
+            exposure_spread: float | None = None,
             seam_dilation: bool = True,
             smooth_dilation: bool = False,
             bit_depth: int = 8,
@@ -343,7 +343,7 @@ if TYPE_CHECKING:
         def __init__(
             self,
             source: int = 0,
-            key: Optional[str] = None,
+            key: str | None = None,
             swizzle: int = 0,
             invert: bool = False,
             constant: float = 0.0,
@@ -367,12 +367,12 @@ if TYPE_CHECKING:
             channels: Sequence[OutputChannel],
             bit_depth: int = 8,
             srgb: bool = False,
-            normal_key: Optional[str] = None,
+            normal_key: str | None = None,
             dither: int = 0,
         ) -> "BakeResult": ...
 
     class BakeResult:
-        error: Optional[str]
+        error: str | None
         output_path: str
         output_paths: list[str]
         height_extent: float
@@ -433,15 +433,15 @@ if TYPE_CHECKING:
     def bvh_cache_size() -> int: ...
 
     # The structures held and their bytes on the card, or `None` while a bake holds the cache.
-    def bvh_cache_usage() -> Optional[tuple[int, int]]: ...
+    def bvh_cache_usage() -> tuple[int, int] | None: ...
 
     def hue_colour(slot: int) -> list[float]: ...
 
     # Why this machine cannot bake, or `None` if it can. The survey runs once and is
     # cached, because `ctx_gpu_can_bake` calls this at redraw rate. It creates no device.
-    def gpu_problem() -> Optional[str]: ...
+    def gpu_problem() -> str | None: ...
 
-    def gpu_compute_problem() -> Optional[str]: ...
+    def gpu_compute_problem() -> str | None: ...
 
     # The survey on a thread of its own, started at registration, and waited for at unregistration, which Blender
     # runs as it quits. The driver must not be unloaded while the survey is inside it, or the exit deadlocks.
