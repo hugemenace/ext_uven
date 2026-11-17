@@ -147,3 +147,8 @@ def test_every_poll_message_matches_the_snapshot(blender: Session, tmp_path: Pat
 
     assert results["disagreements"] == []
     assert states == snapshot(SNAPSHOT, states)
+
+
+# Each operator, run from a script in each scene where its poll passes, finishes or reports a message.
+def test_no_operator_lets_an_exception_escape_when_run_from_a_script(blender: Session, tmp_path: Path) -> None:
+    assert run(blender, 'scenes.record("escaped", scenes.sweep_operators())\n', tmp_path).results["escaped"] == []
