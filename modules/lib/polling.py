@@ -19,20 +19,16 @@
 
 from bpy.types import Context
 
+from ... import HOST
 from .. import native
-from ..native import NATIVE_AVAILABLE
 from . import bake_cache, id_masks, output_textures
 from ...common.files import is_relative_to_unsaved_file
-from ...common.polling import ANY_SELECTED_MESH, EDIT_MESHES, IN_OBJECT_MODE, Check
 from ..properties.accessors import get_bake_set, get_pack_settings, get_shader_bake_settings
+from ...common.polling import ANY_SELECTED_MESH, EDIT_MESHES, IN_OBJECT_MODE, Check, native_checks
 
 
 NO_DENSITY_TARGET_MESSAGE = "Solving requires an explicit texel density (option: Set)"
 UNSAVED_OUTPUT_MESSAGE = "Save the .blend file, or choose an absolute output folder"
-
-
-def ctx_native_is_loaded(context: Context) -> bool:
-    return NATIVE_AVAILABLE
 
 
 # `native.gpu_problem()` checks the driver, so an out-of-date driver gets a message that says what to update, and
@@ -128,7 +124,7 @@ def ctx_active_image_has_id_colours(context: Context) -> bool:
 
 
 # UVen has no Python fallback for its native module, so every bundle that does any work starts with this one.
-NATIVE: tuple[Check, ...] = ((ctx_native_is_loaded, "UVen's native module is not loaded. Restart Blender"),)
+NATIVE: tuple[Check, ...] = native_checks(HOST, lambda: native.NATIVE_AVAILABLE)
 
 GPU_BAKE: tuple[Check, ...] = (*NATIVE, (ctx_gpu_can_bake, gpu_bake_problem))
 
