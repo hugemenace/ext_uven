@@ -378,4 +378,4 @@ with open(os.path.join(OUTPUT, profiles[0]), encoding="utf-8") as handle:
     outcome = run(blender, script, tmp_path)
 
     assert outcome.results == {"result": ["FINISHED"], "profiles": 1, "context": ["NORMAL", "HEIGHT"]}
-    assert "--- UVEN: profile written to" in outcome.output
+    assert "[uven] Profile written to" in outcome.output

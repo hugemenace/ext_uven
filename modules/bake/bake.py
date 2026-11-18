@@ -469,7 +469,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         wall_ms = self._profile.elapsed_milliseconds()
 
-        print(bake_profile.format_profile(self._profile, result, wall_ms))
+        log(bake_profile.format_profile(self._profile, result, wall_ms))
 
         context = {
             "resolution": [result.resolution_x, result.resolution_y],
@@ -494,7 +494,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
                 wall_ms,
                 context,
             )
-            print(f"--- UVEN: profile written to {path}")
+            log(f"Profile written to {path}")
         except OSError as error:
             log(f"Could not write the profile: {error}")
 
