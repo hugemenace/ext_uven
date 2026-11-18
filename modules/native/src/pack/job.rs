@@ -179,7 +179,7 @@ impl IslandSelection {
 
 #[pyfunction]
 pub fn island_selection(py: Python<'_>, meshes: Vec<PackMesh>, settings: PackSettings) -> IslandSelection {
-    py.allow_threads(|| {
+    py.detach(|| {
         let set = extract(&meshes, settings.selected_faces_only);
         let mut polygons: Vec<Vec<i32>> = meshes
             .iter()
@@ -354,7 +354,7 @@ impl SolveJob {
             return Err(PyRuntimeError::new_err("this job has no result to take"));
         };
 
-        py.allow_threads(|| handle.join())
+        py.detach(|| handle.join())
             .map_err(|_| PyRuntimeError::new_err("the solving thread failed"))?;
 
         let duration_ms = self
@@ -466,7 +466,7 @@ impl PackJob {
             return Err(PyRuntimeError::new_err("this job has no result to take"));
         };
 
-        py.allow_threads(|| handle.join())
+        py.detach(|| handle.join())
             .map_err(|_| PyRuntimeError::new_err("the packing thread failed"))?;
 
         let duration_ms = self

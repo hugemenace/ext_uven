@@ -65,7 +65,7 @@ pub const MAXIMUM_ROTATION_STEPS: u32 = 8;
 //
 // `polygon_stack_group` is 0 for an unstacked face, and a group number otherwise. Group numbers
 // are shared across the whole scope and not per mesh, so one stack can span several objects.
-#[pyclass(module = "_native")]
+#[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct PackMesh {
     pub triangle_loops: Vec<[u32; 3]>,
@@ -216,7 +216,7 @@ impl PackMesh {
 //
 // How much work to do is given as time and not as a quality setting, because
 // the search chooses its own sort orders, perturbations and band phases.
-#[pyclass(module = "_native")]
+#[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct PackSettings {
     pub resolution_x: u32,
@@ -375,7 +375,7 @@ impl PackSettings {
 // the padding already resolved, because its resolution never changes, but a solver changes
 // the resolution with every candidate, so it must derive the padding again for each size.
 // Manual values still come from the `PackSettings` it is given, so they have one source.
-#[pyclass(module = "_native")]
+#[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct SolveSettings {
     pub padding_mode: u8,

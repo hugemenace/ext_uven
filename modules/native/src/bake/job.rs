@@ -244,7 +244,7 @@ impl BakeJob {
             return Err(PyRuntimeError::new_err("this job has no result to take"));
         };
 
-        py.allow_threads(|| handle.join())
+        py.detach(|| handle.join())
             .map_err(|_| PyRuntimeError::new_err("the baking thread failed"))?;
 
         let duration_ms = self
@@ -367,7 +367,7 @@ pub fn averaged_normals<'py>(
         }
     }
 
-    let normals = py.allow_threads(|| {
+    let normals = py.detach(|| {
         average::averaged_normals(&positions, &triangles)
             .iter()
             .flat_map(|normal| [normal.x, normal.y, normal.z])
@@ -512,7 +512,7 @@ impl OutputBake {
 
         // An unwrapped low-poly has nothing to fill across, and the seam search
         // would index UVs it does not have. `write` reports the missing UVs.
-        let (seams, uvs) = py.allow_threads(|| {
+        let (seams, uvs) = py.detach(|| {
             if mesh.corner_uvs.is_empty() {
                 return (Vec::new(), Vec::new());
             }
@@ -554,7 +554,7 @@ impl OutputBake {
         }
 
         let image = py
-            .allow_threads(|| self.run(|| shade::resolve(&self.low, buffer, &options)))
+            .detach(|| self.run(|| shade::resolve(&self.low, buffer, &options)))
             .map_err(|error| PyValueError::new_err(error_code(error)))?;
 
         self.stats = image.stats;
@@ -653,7 +653,7 @@ impl OutputBake {
         timing::reset();
 
         let started_at = Instant::now();
-        let outcome = py.allow_threads(|| {
+        let outcome = py.detach(|| {
             self.run(|| self.compose_and_write(&specs, &output_path, bit_depth, space, layout, &normal_key, dither))
         });
         let duration_ms = timing::milliseconds(started_at.elapsed());

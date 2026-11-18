@@ -64,7 +64,7 @@ fn start_gpu_survey() {
 
 #[pyfunction]
 fn finish_gpu_survey(py: Python<'_>) {
-    py.allow_threads(crate::gpu::device::finish_survey);
+    py.detach(crate::gpu::device::finish_survey);
 }
 
 // The generated ID colour for one slot, so the legend stored on a baked

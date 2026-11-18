@@ -123,7 +123,7 @@ pub fn planar_decimate(
         .map(|pair| [pair[0] as u32, pair[1] as u32])
         .collect();
 
-    let decimated = py.allow_threads(|| {
+    let decimated = py.detach(|| {
         decimate::decimate(
             &PlanarMesh {
                 positions: &positions,

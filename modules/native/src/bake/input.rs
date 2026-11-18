@@ -94,7 +94,7 @@ pub const MAXIMUM_SHADE_SSAA: u32 = 4;
 //
 // The inner mesh is behind an `Arc`, so passing it to a job costs a
 // reference count and not a copy of a high-poly with millions of triangles.
-#[pyclass(module = "_native", name = "BakeMesh")]
+#[pyclass(module = "_native", name = "BakeMesh", from_py_object)]
 #[derive(Clone)]
 pub struct BakeMeshInput {
     pub mesh: Arc<mesh::BakeMesh>,
@@ -111,7 +111,7 @@ pub struct BakeMeshInput {
 // `isolate` removes this group from the set's hemisphere rays in both directions, so it gathers exactly
 // as it would on its own. This is for a part that moves at run time: a door baked with the frame's
 // shadow on it, and the door's shadow baked onto the frame, are both wrong once the door opens.
-#[pyclass(module = "_native", name = "BakeGroup")]
+#[pyclass(module = "_native", name = "BakeGroup", from_py_object)]
 #[derive(Clone)]
 pub struct BakeGroupInput {
     pub low: BakeMeshInput,
@@ -452,7 +452,7 @@ impl BakeMeshInput {
 // space is part of its own definition and not a user choice.
 //
 // `maps` and `map_paths` are in step, and one bake writes one image per requested map from a single trace.
-#[pyclass(module = "_native")]
+#[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct BakeSettings {
     pub maps: Vec<MapKind>,
@@ -873,7 +873,7 @@ fn id_source(value: u8) -> IdSource {
 //
 // It belongs to the whole shader bake and not to one image. A shader bake writes output textures and not one file per
 // socket, so the path, the bit depth, the colour space and the seam behaviour are arguments to `OutputBake::write`.
-#[pyclass(module = "_native")]
+#[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct ShadeSettings {
     pub resolution_x: u32,
@@ -979,7 +979,7 @@ impl ShadeSettings {
 
 // One channel of an output texture, as the panel sets it up. `key` names a source
 // the caller added to the bake, and is only read if `source` is `SOURCE_BUFFER`.
-#[pyclass(module = "_native")]
+#[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct OutputChannel {
     pub source: u8,
