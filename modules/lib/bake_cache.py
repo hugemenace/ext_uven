@@ -22,6 +22,7 @@ import bpy
 from bpy.types import Depsgraph, Object, Scene
 
 from .. import native
+from ...common import app_handlers
 
 
 def clear() -> int:
@@ -61,18 +62,12 @@ def _load_handler(path: str) -> None:
 
 
 def register() -> None:
-    if _depsgraph_handler not in bpy.app.handlers.depsgraph_update_post:
-        bpy.app.handlers.depsgraph_update_post.append(_depsgraph_handler)
-
-    if _load_handler not in bpy.app.handlers.load_post:
-        bpy.app.handlers.load_post.append(_load_handler)
+    app_handlers.add(bpy.app.handlers.depsgraph_update_post, _depsgraph_handler)
+    app_handlers.add(bpy.app.handlers.load_post, _load_handler)
 
 
 def unregister() -> None:
     clear()
 
-    if _depsgraph_handler in bpy.app.handlers.depsgraph_update_post:
-        bpy.app.handlers.depsgraph_update_post.remove(_depsgraph_handler)
-
-    if _load_handler in bpy.app.handlers.load_post:
-        bpy.app.handlers.load_post.remove(_load_handler)
+    app_handlers.remove(bpy.app.handlers.depsgraph_update_post, _depsgraph_handler)
+    app_handlers.remove(bpy.app.handlers.load_post, _load_handler)

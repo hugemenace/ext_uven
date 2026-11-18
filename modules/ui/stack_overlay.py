@@ -24,11 +24,14 @@ import numpy as np
 
 from typing import Any, cast
 from colorsys import hsv_to_rgb
+from dataclasses import dataclass
 from collections.abc import Sequence
 from gpu_extras.batch import batch_for_shader
 from bpy.types import Depsgraph, Object, Scene, SpaceImageEditor
 
+from . import shared
 from .. import native
+from ...common import app_handlers
 from ..native import NATIVE_AVAILABLE
 from ...common.mesh_arrays import corner_uvs
 from ..properties.pack_settings import UvenPackSettings
@@ -63,50 +66,40 @@ HUE_STEP = 0.6180339887
 FILL_SATURATION = 0.8
 LABEL_SATURATION = 0.45
 
-_fill_handle: Any = None
-_label_handle: Any = None
-_state: Any = None
-_state_key: Any = None
+
+@dataclass
+class _StackOverlay:
+    fill_handle: Any = None
+    label_handle: Any = None
+    state: Any = None
+    state_key: Any = None
+
+
+_overlay = _StackOverlay()
 
 
 def set_enabled(enabled: bool) -> None:
-    global _fill_handle, _label_handle
-
-    if enabled and _fill_handle is None:
-        _fill_handle = SpaceImageEditor.draw_handler_add(_draw_fill, (), "WINDOW", "POST_VIEW")
-        _label_handle = SpaceImageEditor.draw_handler_add(_draw_labels, (), "WINDOW", "POST_PIXEL")
-    elif not enabled and _fill_handle is not None:
-        SpaceImageEditor.draw_handler_remove(_fill_handle, "WINDOW")
-        SpaceImageEditor.draw_handler_remove(_label_handle, "WINDOW")
-        _fill_handle = None
-        _label_handle = None
+    if enabled and _overlay.fill_handle is None:
+        _overlay.fill_handle = SpaceImageEditor.draw_handler_add(_draw_fill, (), "WINDOW", "POST_VIEW")
+        _overlay.label_handle = SpaceImageEditor.draw_handler_add(_draw_labels, (), "WINDOW", "POST_PIXEL")
+    elif not enabled and _overlay.fill_handle is not None:
+        SpaceImageEditor.draw_handler_remove(_overlay.fill_handle, "WINDOW")
+        SpaceImageEditor.draw_handler_remove(_overlay.label_handle, "WINDOW")
+        _overlay.fill_handle = None
+        _overlay.label_handle = None
 
     invalidate()
 
 
 def invalidate() -> None:
-    global _state, _state_key
-
-    _state = None
-    _state_key = None
+    _overlay.state = None
+    _overlay.state_key = None
 
     refresh()
 
 
 def refresh() -> None:
-    _redraw()
-
-
-def _redraw() -> None:
-    window_manager = bpy.context.window_manager
-
-    if window_manager is None:
-        return
-
-    for window in window_manager.windows:
-        for area in window.screen.areas:
-            if area.type == "IMAGE_EDITOR":
-                area.tag_redraw()
+    shared.redraw_areas("IMAGE_EDITOR")
 
 
 def _settings() -> UvenPackSettings | None:
@@ -175,8 +168,6 @@ def _draw_labels() -> None:
 # `uven_stack`. The key holds what the depsgraph handler cannot detect: which meshes are in Edit Mode and which
 # UV map the packer uses. Every other change arrives as a depsgraph update, which invalidates the cache.
 def _resolve_state() -> Any:
-    global _state, _state_key
-
     settings = _settings()
 
     if settings is None:
@@ -189,13 +180,13 @@ def _resolve_state() -> Any:
 
     key = (tuple(obj.name for obj in objects), settings.uv_map)
 
-    if _state is not None and _state_key == key:
-        return _state
+    if _overlay.state is not None and _overlay.state_key == key:
+        return _overlay.state
 
-    _state = _build_state(objects, settings)
-    _state_key = key
+    _overlay.state = _build_state(objects, settings)
+    _overlay.state_key = key
 
-    return _state
+    return _overlay.state
 
 
 def _build_state(objects: Sequence[Object], settings: UvenPackSettings) -> Any:
@@ -349,14 +340,8 @@ def _draw_text(font_id: int, x: float, y: float, text: str, colour: tuple[float,
 # the overlay is off or its editor is closed costs nothing.
 @bpy.app.handlers.persistent
 def _depsgraph_handler(scene: Scene, depsgraph: Depsgraph) -> None:
-    if _fill_handle is None:
-        return
-
-    for update in depsgraph.updates:
-        if isinstance(update.id, Object) and update.is_updated_geometry:
-            invalidate()
-
-            return
+    if _overlay.fill_handle is not None and shared.objects_changed(depsgraph, transforms=False):
+        invalidate()
 
 
 # Draw handlers do not survive a file load, so the overlay is turned on again if the opened scene has it on.
@@ -368,18 +353,12 @@ def _load_handler(path: str) -> None:
 
 
 def register() -> None:
-    if _depsgraph_handler not in bpy.app.handlers.depsgraph_update_post:
-        bpy.app.handlers.depsgraph_update_post.append(_depsgraph_handler)
-
-    if _load_handler not in bpy.app.handlers.load_post:
-        bpy.app.handlers.load_post.append(_load_handler)
+    app_handlers.add(bpy.app.handlers.depsgraph_update_post, _depsgraph_handler)
+    app_handlers.add(bpy.app.handlers.load_post, _load_handler)
 
 
 def unregister() -> None:
     set_enabled(False)
 
-    if _depsgraph_handler in bpy.app.handlers.depsgraph_update_post:
-        bpy.app.handlers.depsgraph_update_post.remove(_depsgraph_handler)
-
-    if _load_handler in bpy.app.handlers.load_post:
-        bpy.app.handlers.load_post.remove(_load_handler)
+    app_handlers.remove(bpy.app.handlers.depsgraph_update_post, _depsgraph_handler)
+    app_handlers.remove(bpy.app.handlers.load_post, _load_handler)

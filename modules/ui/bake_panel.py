@@ -22,6 +22,7 @@ import bpy
 from typing import Any, cast
 from bpy.types import Context, Panel, UILayout, UIList
 
+from . import shared
 from ... import HOST
 from ...common.ui import sidebar_tab
 from ..native import NATIVE_AVAILABLE
@@ -85,7 +86,7 @@ class VIEW3D_PT_uven_bake(Panel):
         layout = cast(UILayout, self.layout)
 
         if not NATIVE_AVAILABLE:
-            self._draw_native_warning(layout)
+            shared.draw_native_warning(layout)
 
             return
 
@@ -166,12 +167,6 @@ class VIEW3D_PT_uven_bake(Panel):
         sub.prop(settings, "flip_x", toggle=True)
         sub.prop(settings, "flip_y", toggle=True)
         sub.prop(settings, "flip_z", toggle=True)
-
-    def _draw_native_warning(self, layout: UILayout) -> None:
-        col = layout.column(align=True)
-        col.alert = True
-        col.label(text="Native module not loaded", icon="ERROR")
-        col.label(text="Restart Blender, then check UVen's preferences")
 
 
 # The set comes from the naming convention, so this panel draws the groups it found, and the only
@@ -636,13 +631,8 @@ CLASSES: tuple[type[Panel] | type[UIList], ...] = (
 
 
 def register() -> None:
-    for cls in CLASSES:
-        bpy.utils.register_class(cls)
+    shared.register_classes(CLASSES)
 
 
 def unregister() -> None:
-    for cls in reversed(CLASSES):
-        try:
-            bpy.utils.unregister_class(cls)
-        except RuntimeError:
-            pass
+    shared.unregister_classes(CLASSES)

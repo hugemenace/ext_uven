@@ -118,8 +118,8 @@ scenes.record("painted", rounded(overlay._offsets(group, weights, len(positions)
 @pytest.mark.parametrize(
     ("settings", "flag", "module", "handle"),
     [
-        ("pack", "show_stacks", "stack_overlay", "_fill_handle"),
-        ("bake_set", "show_cage", "overlays", "_handle"),
+        ("pack", "show_stacks", "stack_overlay", "_overlay.fill_handle"),
+        ("bake_set", "show_cage", "overlays", "_shell.handle"),
     ],
 )
 def test_each_overlay_toggle_adds_and_removes_its_draw_handler(

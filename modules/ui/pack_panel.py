@@ -22,6 +22,7 @@ import bpy
 from typing import Any, cast
 from bpy.types import Context, Panel, UILayout
 
+from . import shared
 from ... import HOST
 from ...common.ui import sidebar_tab
 from ..native import NATIVE_AVAILABLE
@@ -50,7 +51,7 @@ class IMAGE_PT_uven_pack(Panel):
         layout = cast(UILayout, self.layout)
 
         if not NATIVE_AVAILABLE:
-            self._draw_native_warning(layout)
+            shared.draw_native_warning(layout)
 
             return
 
@@ -189,12 +190,6 @@ class IMAGE_PT_uven_pack(Panel):
 
         if settings.last_solve_packs:
             col.label(text=f"{settings.last_solve_packs} trial packs in {settings.last_solve_duration_ms:.0f} ms")
-
-    def _draw_native_warning(self, layout: UILayout) -> None:
-        col = layout.column(align=True)
-        col.alert = True
-        col.label(text="Native module not loaded", icon="ERROR")
-        col.label(text="Restart Blender, then check UVen's preferences")
 
 
 class IMAGE_PT_uven_pack_padding(Panel):
@@ -390,13 +385,8 @@ CLASSES: tuple[type[Panel], ...] = (
 
 
 def register() -> None:
-    for cls in CLASSES:
-        bpy.utils.register_class(cls)
+    shared.register_classes(CLASSES)
 
 
 def unregister() -> None:
-    for cls in reversed(CLASSES):
-        try:
-            bpy.utils.unregister_class(cls)
-        except RuntimeError:
-            pass
+    shared.unregister_classes(CLASSES)

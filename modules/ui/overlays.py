@@ -23,11 +23,14 @@ import hashlib
 import numpy as np
 
 from typing import Any, cast
+from dataclasses import dataclass
 from gpu_extras.batch import batch_for_shader
 from bpy.types import Depsgraph, Object, Scene, SpaceView3D
 
+from . import shared
 from .. import native
 from ...common import images
+from ...common import app_handlers
 from ..properties.bake_set import UvenBakeSet
 from ..properties.bake_group import UvenBakeGroup
 from ...common.meshes import resolve_uv_layer, temporary_mesh
@@ -39,29 +42,33 @@ SHELL_COLOUR = (0.35, 0.65, 1.0, 0.25)
 # How often the cage map is read again while a brush is out. See `_poll_paint`.
 PAINT_POLL_SECONDS = 0.25
 
-_handle: Any = None
-_geometry: Any = None
-_geometry_key: Any = None
-_weights: Any = None
-_weights_key: Any = None
-_batch: Any = None
-_key: Any = None
-# The cage map's pixels as `_poll_paint` last read them. It is part of the
-# weights key, so a stroke rebuilds the shell the same way as any other change.
-_paint_token: Any = None
+
+@dataclass
+class _Shell:
+    handle: Any = None
+    geometry: Any = None
+    geometry_key: Any = None
+    weights: Any = None
+    weights_key: Any = None
+    batch: Any = None
+    key: Any = None
+    # The cage map's pixels as `_poll_paint` last read them. It is part of the
+    # weights key, so a stroke rebuilds the shell the same way as any other change.
+    paint_token: Any = None
+
+
+_shell = _Shell()
 
 
 def set_enabled(enabled: bool) -> None:
-    global _handle
-
-    if enabled and _handle is None:
-        _handle = SpaceView3D.draw_handler_add(_draw, (), "WINDOW", "POST_VIEW")
+    if enabled and _shell.handle is None:
+        _shell.handle = SpaceView3D.draw_handler_add(_draw, (), "WINDOW", "POST_VIEW")
 
         if not bpy.app.timers.is_registered(_poll_paint):
             bpy.app.timers.register(_poll_paint, persistent=True)
-    elif not enabled and _handle is not None:
-        SpaceView3D.draw_handler_remove(_handle, "WINDOW")
-        _handle = None
+    elif not enabled and _shell.handle is not None:
+        SpaceView3D.draw_handler_remove(_shell.handle, "WINDOW")
+        _shell.handle = None
 
         if bpy.app.timers.is_registered(_poll_paint):
             bpy.app.timers.unregister(_poll_paint)
@@ -73,32 +80,16 @@ def set_enabled(enabled: bool) -> None:
 # changes under the same object name, and the map sample, which a paint stroke changes under
 # the same image name. Every other change rebuilds through the keys in `_resolve_batch`.
 def invalidate() -> None:
-    global _geometry, _geometry_key, _weights, _weights_key
-
-    _geometry = None
-    _geometry_key = None
-    _weights = None
-    _weights_key = None
+    _shell.geometry = None
+    _shell.geometry_key = None
+    _shell.weights = None
+    _shell.weights_key = None
 
     refresh()
 
 
-# The panels are in the sidebar, so changing a property there redraws the sidebar and not the
-# viewport. Without this redraw, the overlay keeps its old shell, however correct the keys are.
 def refresh() -> None:
-    _redraw()
-
-
-def _redraw() -> None:
-    window_manager = bpy.context.window_manager
-
-    if window_manager is None:
-        return
-
-    for window in window_manager.windows:
-        for area in window.screen.areas:
-            if area.type == "VIEW_3D":
-                area.tag_redraw()
+    shared.redraw_areas("VIEW_3D")
 
 
 def _settings() -> UvenBakeSet | None:
@@ -148,8 +139,6 @@ def _draw() -> None:
 #
 # So a slider drag costs one multiply-add over the vertices and an upload, with no mesh evaluation and no image read.
 def _resolve_batch(settings: UvenBakeSet, group: UvenBakeGroup, low: Object) -> Any:
-    global _batch, _key
-
     geometry = _resolve_geometry(settings, low)
 
     if geometry is None:
@@ -160,45 +149,41 @@ def _resolve_batch(settings: UvenBakeSet, group: UvenBakeGroup, low: Object) -> 
     if weights is None and settings.cage_map is not None:
         return None
 
-    key = (_weights_key, group.cage_minimum, group.cage_maximum)
+    key = (_shell.weights_key, group.cage_minimum, group.cage_maximum)
 
-    if _batch is not None and _key == key:
-        return _batch
+    if _shell.batch is not None and _shell.key == key:
+        return _shell.batch
 
-    _batch = _build_batch(geometry, weights, group)
-    _key = key
+    _shell.batch = _build_batch(geometry, weights, group)
+    _shell.key = key
 
-    return _batch
+    return _shell.batch
 
 
 # The active group's low-poly is in the key, so switching groups rebuilds the shell without a handler of its own.
 def _resolve_geometry(settings: UvenBakeSet, low: Object) -> Any:
-    global _geometry, _geometry_key
-
     key = (low.name, settings.uv_map)
 
-    if _geometry is not None and _geometry_key == key:
-        return _geometry
+    if _shell.geometry is not None and _shell.geometry_key == key:
+        return _shell.geometry
 
-    _geometry = _build_geometry(settings, low)
-    _geometry_key = key
+    _shell.geometry = _build_geometry(settings, low)
+    _shell.geometry_key = key
 
-    return _geometry
+    return _shell.geometry
 
 
 def _resolve_weights(settings: UvenBakeSet, geometry: tuple[Any, Any, Any, Any]) -> Any:
-    global _weights, _weights_key
-
     _, _, _, vertex_uvs = geometry
-    key = (_geometry_key, getattr(settings.cage_map, "name", ""), _paint_token)
+    key = (_shell.geometry_key, getattr(settings.cage_map, "name", ""), _shell.paint_token)
 
-    if _weights is not None and _weights_key == key:
-        return _weights
+    if _shell.weights is not None and _shell.weights_key == key:
+        return _shell.weights
 
-    _weights = None if settings.cage_map is None else _sample_map(settings.cage_map, vertex_uvs)
-    _weights_key = key
+    _shell.weights = None if settings.cage_map is None else _sample_map(settings.cage_map, vertex_uvs)
+    _shell.weights_key = key
 
-    return _weights
+    return _shell.weights
 
 
 # Everything the shell is built from that a brush stroke or a cage distance does not change.
@@ -285,9 +270,7 @@ def _sample_map(image: Any, vertex_uvs: Any) -> Any | None:
 # can only be detected by reading the pixels, so they are polled. The poll only runs while a brush is out, and it
 # compares a hash and not a copy. The read takes longer for a larger map, so a very large map slows the viewport down.
 def _poll_paint() -> float | None:
-    global _paint_token
-
-    if _handle is None:
+    if _shell.handle is None:
         return None
 
     settings = _settings()
@@ -297,8 +280,8 @@ def _poll_paint() -> float | None:
 
     token = hashlib.blake2b(images.read_data_values(settings.cage_map).tobytes(), digest_size=8).digest()
 
-    if token != _paint_token:
-        _paint_token = token
+    if token != _shell.paint_token:
+        _shell.paint_token = token
         refresh()
 
     return PAINT_POLL_SECONDS
@@ -326,14 +309,8 @@ def _is_painting() -> bool:
 # The batch is only rebuilt on the next draw, and only if the overlay is on, so this handler is cheap.
 @bpy.app.handlers.persistent
 def _depsgraph_handler(scene: Scene, depsgraph: Depsgraph) -> None:
-    if _handle is None:
-        return
-
-    for update in depsgraph.updates:
-        if isinstance(update.id, Object) and (update.is_updated_geometry or update.is_updated_transform):
-            invalidate()
-
-            return
+    if _shell.handle is not None and shared.objects_changed(depsgraph, transforms=True):
+        invalidate()
 
 
 # Draw handlers do not survive a file load, so the overlay is turned on again if the opened scene has it on.
@@ -345,11 +322,8 @@ def _load_handler(path: str) -> None:
 
 
 def register() -> None:
-    if _depsgraph_handler not in bpy.app.handlers.depsgraph_update_post:
-        bpy.app.handlers.depsgraph_update_post.append(_depsgraph_handler)
-
-    if _load_handler not in bpy.app.handlers.load_post:
-        bpy.app.handlers.load_post.append(_load_handler)
+    app_handlers.add(bpy.app.handlers.depsgraph_update_post, _depsgraph_handler)
+    app_handlers.add(bpy.app.handlers.load_post, _load_handler)
 
 
 def unregister() -> None:
@@ -361,8 +335,5 @@ def unregister() -> None:
     if bpy.app.timers.is_registered(_poll_paint):
         bpy.app.timers.unregister(_poll_paint)
 
-    if _depsgraph_handler in bpy.app.handlers.depsgraph_update_post:
-        bpy.app.handlers.depsgraph_update_post.remove(_depsgraph_handler)
-
-    if _load_handler in bpy.app.handlers.load_post:
-        bpy.app.handlers.load_post.remove(_load_handler)
+    app_handlers.remove(bpy.app.handlers.depsgraph_update_post, _depsgraph_handler)
+    app_handlers.remove(bpy.app.handlers.load_post, _load_handler)

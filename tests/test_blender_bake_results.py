@@ -292,11 +292,11 @@ import bpy
 preview = scenes.addon("modules.ui.map_preview")
 settings = bpy.context.scene.uven.bake_set
 settings.show_map_preview = True
-scenes.record("on", preview._handle is not None)
+scenes.record("on", preview._preview.handle is not None)
 settings.show_map_preview = {enabled}
-scenes.record("after", preview._handle is not None)
+scenes.record("after", preview._preview.handle is not None)
 bpy.ops.wm.read_homefile(use_factory_startup=True)
-scenes.record("after loading", preview._handle is not None)
+scenes.record("after loading", preview._preview.handle is not None)
 """
     results = run(blender, script, tmp_path).results
 
