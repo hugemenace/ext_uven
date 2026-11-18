@@ -34,7 +34,6 @@ class UV_OT_uven_reset_pack_settings(UvenOperatorBase):
     bl_idname = "uv.uven_reset_pack_settings"
     bl_label = "Reset Pack Settings"
     bl_description = "Reset all pack settings to their defaults and clear the results"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     def invoke(self, context: Context, event: Event) -> OperatorResult:
         window_manager = context.window_manager

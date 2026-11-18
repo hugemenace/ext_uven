@@ -45,7 +45,6 @@ class NODE_OT_uven_add_output(UvenOperatorBase):
     bl_idname = "node.uven_add_output"
     bl_label = "Add Output"
     bl_description = "Add an output texture to the list"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     preset: EnumProperty(
         name="Preset",
@@ -77,7 +76,6 @@ class NODE_OT_uven_remove_output(UvenOperatorBase):
     bl_idname = "node.uven_remove_output"
     bl_label = "Remove Output"
     bl_description = "Remove the active output texture"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     @classmethod
     def poll(cls, context: Context) -> bool:
@@ -98,7 +96,6 @@ class NODE_OT_uven_move_output(UvenOperatorBase):
     bl_idname = "node.uven_move_output"
     bl_label = "Move Output"
     bl_description = "Move the active output texture up or down the list"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     offset: IntProperty(name="Offset", description="How far to move it", default=-1, options={"HIDDEN"})
 

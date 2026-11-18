@@ -42,7 +42,6 @@ class UV_OT_uven_unstack_islands(UvenOperatorBase):
     bl_idname = "uv.uven_unstack_islands"
     bl_label = "Unstack Selected"
     bl_description = "Remove the selected islands from their stack group"
-    bl_options = {"REGISTER", "UNDO"}
 
     all_groups: BoolProperty(
         name="All Stacks",

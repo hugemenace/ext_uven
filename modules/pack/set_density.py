@@ -33,7 +33,6 @@ class UV_OT_uven_set_density(UvenOperatorBase):
     bl_idname = "uv.uven_set_density"
     bl_label = "Set Target Density"
     bl_description = "Set the target texel density to this value"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     value: FloatProperty(
         name="Target Density",

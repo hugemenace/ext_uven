@@ -223,6 +223,7 @@
       "bl_idname": "object.uven_bake",
       "bl_label": "Bake Maps",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -233,6 +234,7 @@
       "bl_idname": "object.uven_bake_shader",
       "bl_label": "Bake Textures",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -243,6 +245,7 @@
       "bl_idname": "object.uven_clear_bake_set",
       "bl_label": "Clear Bake Set",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -253,6 +256,7 @@
       "bl_idname": "object.uven_create_bake_material",
       "bl_label": "Create Material",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -269,6 +273,7 @@
       "bl_idname": "object.uven_create_bake_set",
       "bl_label": "Create Bake Set",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -279,6 +284,7 @@
       "bl_idname": "object.uven_free_gpu_memory",
       "bl_label": "Free GPU Memory",
       "bl_options": [
+        "INTERNAL",
         "REGISTER"
       ],
       "properties": {}
@@ -288,6 +294,7 @@
       "bl_idname": "object.uven_paint_cage",
       "bl_label": "Paint Cage",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -298,6 +305,7 @@
       "bl_idname": "object.uven_paint_skew",
       "bl_label": "Paint Skew",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -421,6 +429,7 @@
       "bl_idname": "uv.uven_pack_islands",
       "bl_label": "Pack Islands",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -486,6 +495,7 @@
       "bl_idname": "uv.uven_solve_texture_size",
       "bl_label": "Solve Texture Size",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -496,6 +506,7 @@
       "bl_idname": "uv.uven_stack_islands",
       "bl_label": "Stack Selected",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],
@@ -517,6 +528,7 @@
       "bl_idname": "uv.uven_unstack_islands",
       "bl_label": "Unstack Selected",
       "bl_options": [
+        "INTERNAL",
         "REGISTER",
         "UNDO"
       ],

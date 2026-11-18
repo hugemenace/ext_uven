@@ -35,7 +35,6 @@ class UV_OT_uven_set_resolution(UvenOperatorBase):
     bl_idname = "uv.uven_set_resolution"
     bl_label = "Set Resolution"
     bl_description = "Set the texture width and height to this size"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     value: IntProperty(
         name="Resolution",
@@ -59,7 +58,6 @@ class UV_OT_uven_swap_resolution(UvenOperatorBase):
     bl_idname = "uv.uven_swap_resolution"
     bl_label = "Swap Resolution"
     bl_description = "Swap the texture width and height"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     @classmethod
     def poll(cls, context: Context) -> bool:
@@ -76,7 +74,6 @@ class OBJECT_OT_uven_set_resolution(UvenOperatorBase):
     bl_idname = "object.uven_set_resolution"
     bl_label = "Set Resolution"
     bl_description = "Set the bake width and height to this size"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     value: IntProperty(
         name="Resolution",
@@ -100,7 +97,6 @@ class NODE_OT_uven_set_resolution(UvenOperatorBase):
     bl_idname = "node.uven_set_resolution"
     bl_label = "Set Resolution"
     bl_description = "Set the bake width and height to this size"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     value: IntProperty(
         name="Resolution",

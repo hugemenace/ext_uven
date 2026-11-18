@@ -117,7 +117,6 @@ class UV_OT_uven_stack_islands(UvenOperatorBase):
     bl_idname = "uv.uven_stack_islands"
     bl_label = "Stack Selected"
     bl_description = "Stack the selected islands, so they pack on top of each other, or spread across U/V space"
-    bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
     def poll(cls, context: Context) -> bool:

@@ -35,7 +35,7 @@ class OBJECT_OT_uven_free_gpu_memory(UvenOperatorBase):
         "Free the high-polys' acceleration structures that UVen keeps on the GPU between bakes. "
         "The next bake builds them again"
     )
-    bl_options = {"REGISTER"}
+    bl_options = {"REGISTER", "INTERNAL"}
 
     @classmethod
     def poll(cls, context: Context) -> bool:

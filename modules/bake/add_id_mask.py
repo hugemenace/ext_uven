@@ -52,6 +52,7 @@ class NODE_OT_uven_add_id_mask(UvenOperatorBase):
     bl_idname = "node.uven_add_id_mask"
     bl_label = "ID Mask"
     bl_description = "Add a black and white mask for the chosen IDs of the active ID map"
+    bl_options = {"REGISTER", "UNDO"}
 
     targets: CollectionProperty(type=UvenIdMaskTarget)
 

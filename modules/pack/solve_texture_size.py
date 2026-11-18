@@ -230,7 +230,6 @@ class UV_OT_uven_load_texture_size(UvenOperatorBase):
         "Use this texture size. If scaling was required to fit, it also sets Texel Density to Equalize and turns "
         "on Maximize UV Fill"
     )
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     index: IntProperty(name="Index", default=0, min=0, options={"HIDDEN"})
 
@@ -260,7 +259,6 @@ class UV_OT_uven_clear_solve(UvenOperatorBase):
     bl_idname = "uv.uven_clear_solve"
     bl_label = "Clear Results"
     bl_description = "Clear the texture size results"
-    bl_options = {"REGISTER", "UNDO", "INTERNAL"}
 
     def execute(self, context: Context) -> OperatorResult:
         settings = get_pack_settings(context.scene)
