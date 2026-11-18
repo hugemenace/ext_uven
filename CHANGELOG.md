@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-11-19
+
+### Features
+
+- Keep the panels' buttons out of the operator search
+
 ## 1.2.0 — 2026-11-11
 
 ### Features
