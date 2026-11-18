@@ -180,10 +180,11 @@ fn ray_tracing_refusal(capabilities: &Capabilities) -> Option<String> {
 
 static SESSION: Mutex<Option<Device>> = Mutex::new(None);
 
-// The session's device, opened by the first caller and kept until the process ends. The whole add-on uses one device:
-// the packer and the baker both need the card, and a second logical device would be a second allocator and a second
-// command pool on the same hardware for no gain. The lock is held for a whole operation and not per call, because two
-// jobs at once would compete for one card anyway, and otherwise two threads could each build the same thing.
+// The session's device, opened by the first caller and kept until the process ends. The whole
+// extension uses one device: the packer and the baker both need the card, and a second logical
+// device would be a second allocator and a second command pool on the same hardware for no
+// gain. The lock is held for a whole operation and not per call, because two jobs at once would
+// compete for one card anyway, and otherwise two threads could each build the same thing.
 pub fn with_device<T>(work: impl FnOnce(&mut Device) -> Result<T, String>) -> Result<T, String> {
     let mut held = hold()?;
 

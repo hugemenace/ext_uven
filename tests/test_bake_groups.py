@@ -24,7 +24,7 @@ from pathlib import Path
 from types import ModuleType
 
 
-# The add-on's package imports `bpy`, so this module, which imports nothing from Blender, is loaded from its file.
+# The extension's package imports `bpy`, so this module, which imports nothing from Blender, is loaded from its file.
 def _load() -> ModuleType:
     path = Path(__file__).resolve().parents[1] / "modules" / "lib" / "bake_groups.py"
     spec = importlib.util.spec_from_file_location("bake_groups", path)

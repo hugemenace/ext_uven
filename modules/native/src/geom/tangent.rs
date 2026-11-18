@@ -63,8 +63,8 @@ impl TangentBasis {
 }
 
 // A missing or collapsed tangent must still give an orthonormal basis, or the encode
-// divides by zero. Crossing with the axis the normal leans on least is never degenerate,
-// and is deterministic, so two texels with the same normal get the same basis.
+// divides by zero. Crossing with the axis most nearly perpendicular to the normal is never
+// degenerate, and is deterministic, so two texels with the same normal get the same basis.
 fn fallback_tangent(normal: Vec3) -> Vec3 {
     let axis = if normal.x.abs() <= normal.y.abs() && normal.x.abs() <= normal.z.abs() {
         Vec3::new(1.0, 0.0, 0.0)

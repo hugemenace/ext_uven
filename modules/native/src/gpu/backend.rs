@@ -24,7 +24,7 @@ pub struct Capabilities {
     pub driver: String,
     pub vendor: Vendor,
     // Whether this card supports the ray tracing tier as well as the compute tier. False means a
-    // card that can pack and cannot bake, which is half of the add-on working, and not a refusal.
+    // card that can pack and cannot bake, which is half of the extension working, and not a refusal.
     pub ray_tracing: bool,
 }
 

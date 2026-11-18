@@ -468,7 +468,8 @@ def register() -> None:
         start_gpu_survey()
 
 
-# Blender disables every add-on as it quits, and a survey still running then deadlocks the exit (`finish_gpu_survey`).
+# Blender disables every extension as it quits, and a survey
+# still running then deadlocks the exit (`finish_gpu_survey`).
 def unregister() -> None:
     if NATIVE_AVAILABLE:
         finish_gpu_survey()

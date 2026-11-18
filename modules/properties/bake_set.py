@@ -628,8 +628,8 @@ class UvenBakeSet(PropertyGroup):
 
         return (pack.resolution_x, pack.resolution_y)
 
-    # Every named preset is a set of channel flips on the encoded result. So Custom is
-    # the same three flags set by hand, and Rust never needs to know the engine names.
+    # Every named preset is a set of channel flips on the encoded result. So Custom
+    # is the same three flags set by hand, and Rust does not need the engine names.
     def resolve_flips(self) -> tuple[bool, bool, bool]:
         return NORMAL_PRESET_FLIPS.get(self.normal_preset, (self.flip_x, self.flip_y, self.flip_z))
 

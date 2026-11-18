@@ -17,7 +17,7 @@
 // ~~~
 
 // A pack's input exactly as it arrived, so the bench can replay a real asset outside Blender.
-// The format is flat little-endian and versioned, and the add-on never reads a dump back.
+// The format is flat little-endian and versioned, and the extension never reads a dump back.
 
 use std::io::{self, Read, Write};
 use std::path::Path;
