@@ -55,7 +55,7 @@ python tooling/bootstrap.py --hook
 python tooling/check.py
 ```
 
-- `--recursive` checks out the submodules: `tooling/`, the shared tooling, and `common/`, the shared add-on code. In a clone made without it, run `git submodule update --init`.
+- `--recursive` checks out the submodules: `tooling/`, the shared tooling, and `common/`, the shared extension code. In a clone made without it, run `git submodule update --init`.
 - `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
 - `check.py` runs every check a release needs. The smoke test needs `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release. Leave it out with `--skip smoke`.
 
