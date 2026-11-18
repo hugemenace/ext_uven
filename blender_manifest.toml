@@ -9,6 +9,8 @@ type = "add-on"
 
 website = "https://extensions.hugemenace.co/uven"
 
+tags = ["Bake", "Material", "UV"]
+
 blender_version_min = "4.5.0"
 
 license = [
