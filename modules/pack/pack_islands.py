@@ -25,7 +25,7 @@ from bpy.types import Context, Event, Object, Operator
 from ... import HOST
 from .. import native
 from ..lib.polling import PACK
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.preferences import get_preferences
 from ..core.operator_base import UvenOperatorBase
 from ..properties.accessors import get_pack_settings
@@ -69,27 +69,23 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *PACK)
 
+    @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def invoke(self, context: Context, event: Event) -> OperatorResult:
-        try:
-            if not self._prepare(context):
-                self._cleanup(context)
-
-                return {"CANCELLED"}
-
-            self._job.start()
-
-            # The best layout so far is kept, so Esc stops the search rather than cancelling it.
-            self.begin_progress(context, cancel_label="Stop")
-
-            return {"RUNNING_MODAL"}
-        except Exception as error:
+        if not self._prepare(context):
             self._cleanup(context)
-            report_error(context, HOST, error)
 
             return {"CANCELLED"}
 
+        self._job.start()
+
+        # The best layout so far is kept, so Esc stops the search rather than cancelling it.
+        self.begin_progress(context, cancel_label="Stop")
+
+        return {"RUNNING_MODAL"}
+
     # Esc stops the search and does not undo it. The best layout found so far is
     # already on the mesh, so nothing is rolled back and no cancellation is reported.
+    @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def modal(self, context: Context, event: Event) -> OperatorResult:
         if event.type == "ESC" and event.value == "PRESS":
             self._job.stop()
@@ -99,30 +95,26 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
         if event.type != "TIMER":
             return {"RUNNING_MODAL"}
 
-        try:
-            self._drain()
-            self._report_progress(context)
+        self._drain()
+        self._report_progress(context)
 
-            if not self._job.is_finished():
-                return {"RUNNING_MODAL"}
+        if not self._job.is_finished():
+            return {"RUNNING_MODAL"}
 
-            result = self._job.take_result()
+        result = self._job.take_result()
 
-            # The search publishes its last improvement as it exits, which can be
-            # after the last timer event, so the improvements are read once more here.
-            self._drain()
+        # The search publishes its last improvement as it exits, which can be
+        # after the last timer event, so the improvements are read once more here.
+        self._drain()
 
-            outcome: OperatorResult = self._finish(context, result)
-        except Exception as error:
-            report_error(context, HOST, error)
-            outcome = {"CANCELLED"}
-
+        outcome = self._finish(context, result)
         self._cleanup(context)
 
         return outcome
 
     # Scripts and the redo panel call `execute`, so the search runs synchronously with the
     # same time limits. `take_result` releases the GIL while it waits for the search thread.
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
         try:
             if not self._prepare(context):
@@ -133,10 +125,6 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
             self._drain()
 
             return self._finish(context, result)
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             self._cleanup(context)
 

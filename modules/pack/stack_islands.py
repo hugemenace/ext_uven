@@ -28,7 +28,7 @@ from bpy.types import Context, Object, Operator
 from ... import HOST
 from .. import native
 from ..lib.polling import STACK
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.operators import OperatorResult
 from ...common.polling import poll_with_message
 from ..core.operator_base import UvenOperatorBase
@@ -123,6 +123,7 @@ class UV_OT_uven_stack_islands(UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *STACK)
 
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
         was_edit_mode = ctx_is_edit_mesh_mode(context)
 
@@ -153,10 +154,6 @@ class UV_OT_uven_stack_islands(UvenOperatorBase):
             self.report({"INFO"}, f"Stacked {len(islands)} UV islands in stack group {group}{dropped_message(dropped)}")
 
             return {"FINISHED"}
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             if was_edit_mode:
                 bpy.ops.object.mode_set(mode="EDIT")

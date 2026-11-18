@@ -22,22 +22,18 @@ import bpy
 from bpy.types import Context, Event
 
 from ... import HOST
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.operators import OperatorResult
 
 
 class UvenOperatorBase(bpy.types.Operator):
     bl_options = {"REGISTER", "UNDO"}
 
+    @reports_errors(HOST)
     def invoke(self, context: Context, event: Event) -> OperatorResult:
-        try:
-            self._on_invoke(context, event)
+        self._on_invoke(context, event)
 
-            return self.execute(context)
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
+        return self.execute(context)
 
     def _on_invoke(self, context: Context, event: Event) -> None:
         pass

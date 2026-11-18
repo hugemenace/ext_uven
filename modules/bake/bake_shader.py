@@ -28,7 +28,7 @@ from ... import HOST
 from .. import native
 from ...common import images
 from ..lib.polling import SHADER_BAKE
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.objects import selected_alone
 from ...common.files import prepare_directory
 from ..lib.mesh_data import marshal_bake_mesh
@@ -92,22 +92,18 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *SHADER_BAKE)
 
+    @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def invoke(self, context: Context, event: Event) -> OperatorResult:
-        try:
-            if not self._prepare(context):
-                self._cleanup(context)
-
-                return {"CANCELLED"}
-
-            self.begin_progress(context)
-
-            return {"RUNNING_MODAL"}
-        except Exception as error:
+        if not self._prepare(context):
             self._cleanup(context)
-            report_error(context, HOST, error)
 
             return {"CANCELLED"}
 
+        self.begin_progress(context)
+
+        return {"RUNNING_MODAL"}
+
+    @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def modal(self, context: Context, event: Event) -> OperatorResult:
         if event.type == "ESC" and event.value == "PRESS":
             self._cancelled = True
@@ -124,27 +120,21 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
             return {"RUNNING_MODAL"}
 
-        try:
-            if self._running is not None:
-                self._cancelled = self._cancelled or OBJECT_OT_uven_watch_bake.escaped
-                self._take_shade(keep=not self._cancelled)
-                self._done += 1
+        if self._running is not None:
+            self._cancelled = self._cancelled or OBJECT_OT_uven_watch_bake.escaped
+            self._take_shade(keep=not self._cancelled)
+            self._done += 1
 
-            if self._cancelled:
-                self.report({"WARNING"}, f"Bake cancelled after {self._shaded} of {self._total} sockets")
-                self._cleanup(context)
-
-                return {"CANCELLED"}
-
-            # The queue is empty if the enabled outputs use only raytraced maps and
-            # constants. Then nothing is shaded, and the outputs are composed straight away.
-            if self._queue:
-                self._advance(context, wait=False)
-        except Exception as error:
+        if self._cancelled:
+            self.report({"WARNING"}, f"Bake cancelled after {self._shaded} of {self._total} sockets")
             self._cleanup(context)
-            report_error(context, HOST, error)
 
             return {"CANCELLED"}
+
+        # The queue is empty if the enabled outputs use only raytraced maps and
+        # constants. Then nothing is shaded, and the outputs are composed straight away.
+        if self._queue:
+            self._advance(context, wait=False)
 
         if self._queue or self._running is not None:
             return {"RUNNING_MODAL"}
@@ -156,6 +146,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
     # Scripts call `execute`, which bakes every socket with a blocking call to Cycles. A bake job needs a window
     # and its own modal handler, and a script that runs to the end gives Blender no chance to start either one.
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
         try:
             if not self._prepare(context):
@@ -167,10 +158,6 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
             self._finish(context)
 
             return {"FINISHED"}
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             self._cleanup(context)
 

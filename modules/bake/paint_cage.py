@@ -24,7 +24,7 @@ from bpy.types import Context, Operator
 from ... import HOST
 from ..lib import paint_maps
 from ..lib.polling import PAINT_MAP
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.operators import OperatorResult
 from ..properties.accessors import get_bake_set
 from ...common.polling import poll_with_message
@@ -43,27 +43,23 @@ class OBJECT_OT_uven_paint_cage(UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *PAINT_MAP)
 
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
-        try:
-            settings = get_bake_set(context.scene)
-            low = settings.active_low()
+        settings = get_bake_set(context.scene)
+        low = settings.active_low()
 
-            if low is None:
-                self.report({"ERROR"}, "The active group has no low-poly to paint on")
-
-                return {"CANCELLED"}
-
-            image = paint_maps.ensure_map(settings, paint_maps.CAGE)
-
-            stamp_layout(context, settings, image)
-            start_painting(context, low, image)
-            self.report({"INFO"}, f"Painting {image.name}. Black moves the cage in, white moves it out")
-
-            return {"FINISHED"}
-        except Exception as error:
-            report_error(context, HOST, error)
+        if low is None:
+            self.report({"ERROR"}, "The active group has no low-poly to paint on")
 
             return {"CANCELLED"}
+
+        image = paint_maps.ensure_map(settings, paint_maps.CAGE)
+
+        stamp_layout(context, settings, image)
+        start_painting(context, low, image)
+        self.report({"INFO"}, f"Painting {image.name}. Black moves the cage in, white moves it out")
+
+        return {"FINISHED"}
 
 
 CLASSES: tuple[type[Operator], ...] = (

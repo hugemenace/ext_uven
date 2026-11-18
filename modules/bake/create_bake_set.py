@@ -23,7 +23,7 @@ from bpy.types import Context, Event, Operator
 
 from ... import HOST
 from ..lib import paint_maps
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.operators import OperatorResult
 from ..properties.accessors import get_bake_set
 from ...common.polling import poll_with_message
@@ -53,66 +53,62 @@ class OBJECT_OT_uven_create_bake_set(UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *CREATE_BAKE_SET)
 
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
-        try:
-            settings = get_bake_set(context.scene)
-            selected = {obj.name: obj for obj in context.selected_objects or () if obj.type == "MESH"}
+        settings = get_bake_set(context.scene)
+        selected = {obj.name: obj for obj in context.selected_objects or () if obj.type == "MESH"}
 
-            resolution = resolve_groups(
-                list(selected),
-                settings.low_suffix,
-                settings.high_suffix,
+        resolution = resolve_groups(
+            list(selected),
+            settings.low_suffix,
+            settings.high_suffix,
+        )
+
+        if not resolution.groups:
+            self.report(
+                {"WARNING"},
+                f"No selected meshes end in '{settings.low_suffix}' or '{settings.high_suffix}'",
             )
 
-            if not resolution.groups:
-                self.report(
-                    {"WARNING"},
-                    f"No selected meshes end in '{settings.low_suffix}' or '{settings.high_suffix}'",
-                )
-
-                return {"CANCELLED"}
-
-            settings.groups.clear()
-            depsgraph = context.evaluated_depsgraph_get()
-
-            for entry in resolution.groups:
-                group = settings.groups.add()
-                group.name = entry.name
-                group.low = selected.get(entry.low) if entry.low else None
-
-                # The evaluated object is read, because the original's `dimensions` leaves out a modifier added
-                # since the last depsgraph update. A group with no low-poly, or an empty one, keeps the defaults.
-                if group.low is not None:
-                    dimensions = group.low.evaluated_get(depsgraph).dimensions
-                    distance = cage_distance((dimensions.x, dimensions.y, dimensions.z))
-
-                    if distance > 0.0:
-                        group.cage_maximum = distance
-                        group.cage_inward = distance
-
-                for name in entry.highs:
-                    group.highs.add().object = selected[name]
-
-            settings.active_group_index = 0
-            _refresh_overlay()
-
-            # Both paint maps are created with the set, ready to paint on. `ensure_map`
-            # keeps a map that already exists, so creating the set again keeps the paint.
-            for kind in (paint_maps.CAGE, paint_maps.SKEW):
-                paint_maps.ensure_map(settings, kind)
-
-            self._report_gaps(resolution)
-
-            groups = len(resolution.groups)
-            highs = sum(len(entry.highs) for entry in resolution.groups)
-
-            self.report({"INFO"}, f"Created a bake set with {groups} groups and {highs} high-poly meshes")
-
-            return {"FINISHED"}
-        except Exception as error:
-            report_error(context, HOST, error)
-
             return {"CANCELLED"}
+
+        settings.groups.clear()
+        depsgraph = context.evaluated_depsgraph_get()
+
+        for entry in resolution.groups:
+            group = settings.groups.add()
+            group.name = entry.name
+            group.low = selected.get(entry.low) if entry.low else None
+
+            # The evaluated object is read, because the original's `dimensions` leaves out a modifier added
+            # since the last depsgraph update. A group with no low-poly, or an empty one, keeps the defaults.
+            if group.low is not None:
+                dimensions = group.low.evaluated_get(depsgraph).dimensions
+                distance = cage_distance((dimensions.x, dimensions.y, dimensions.z))
+
+                if distance > 0.0:
+                    group.cage_maximum = distance
+                    group.cage_inward = distance
+
+            for name in entry.highs:
+                group.highs.add().object = selected[name]
+
+        settings.active_group_index = 0
+        _refresh_overlay()
+
+        # Both paint maps are created with the set, ready to paint on. `ensure_map`
+        # keeps a map that already exists, so creating the set again keeps the paint.
+        for kind in (paint_maps.CAGE, paint_maps.SKEW):
+            paint_maps.ensure_map(settings, kind)
+
+        self._report_gaps(resolution)
+
+        groups = len(resolution.groups)
+        highs = sum(len(entry.highs) for entry in resolution.groups)
+
+        self.report({"INFO"}, f"Created a bake set with {groups} groups and {highs} high-poly meshes")
+
+        return {"FINISHED"}
 
     # Each of these gaps still leaves a set that bakes, so they are warnings and not errors. Only
     # the user knows whether a high-poly with no low-poly is a mistake or a mesh to pair later.

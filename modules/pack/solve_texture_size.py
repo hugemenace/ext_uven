@@ -25,7 +25,7 @@ from bpy.types import Context, Event, Operator
 
 from ... import HOST
 from .. import native
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.preferences import get_preferences
 from ..core.operator_base import UvenOperatorBase
 from ..properties.accessors import get_pack_settings
@@ -61,24 +61,20 @@ class UV_OT_uven_solve_texture_size(ModalProgress, UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *SOLVE)
 
+    @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def invoke(self, context: Context, event: Event) -> OperatorResult:
-        try:
-            if not self._prepare(context):
-                self._cleanup(context)
-
-                return {"CANCELLED"}
-
-            self._job.start()
-
-            self.begin_progress(context)
-
-            return {"RUNNING_MODAL"}
-        except Exception as error:
+        if not self._prepare(context):
             self._cleanup(context)
-            report_error(context, HOST, error)
 
             return {"CANCELLED"}
 
+        self._job.start()
+
+        self.begin_progress(context)
+
+        return {"RUNNING_MODAL"}
+
+    @reports_errors(HOST)
     def modal(self, context: Context, event: Event) -> OperatorResult:
         if event.type == "ESC" and event.value == "PRESS":
             self._job.cancel()
@@ -95,13 +91,10 @@ class UV_OT_uven_solve_texture_size(ModalProgress, UvenOperatorBase):
 
         try:
             return self._apply(context, self._job.take_result())
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             self._cleanup(context)
 
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
         try:
             if not self._prepare(context):
@@ -110,10 +103,6 @@ class UV_OT_uven_solve_texture_size(ModalProgress, UvenOperatorBase):
             self._job.start()
 
             return self._apply(context, self._job.take_result())
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             self._cleanup(context)
 

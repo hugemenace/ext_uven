@@ -28,7 +28,7 @@ from bpy.types import (
 from ... import HOST
 from ..lib import id_masks
 from ..lib.polling import ADD_ID_MASK
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.operators import OperatorResult
 from ...common.polling import poll_with_message
 from ..core.operator_base import UvenOperatorBase
@@ -59,24 +59,20 @@ class NODE_OT_uven_add_id_mask(UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *ADD_ID_MASK)
 
+    @reports_errors(HOST)
     def invoke(self, context: Context, event: Event) -> OperatorResult:
-        try:
-            image_node = id_masks.active_image_node(context)
-            window_manager = context.window_manager
-            assert image_node is not None and window_manager is not None
+        image_node = id_masks.active_image_node(context)
+        window_manager = context.window_manager
+        assert image_node is not None and window_manager is not None
 
-            self.targets.clear()
+        self.targets.clear()
 
-            for name, colour in id_masks.read(image_node.image):
-                target = self.targets.add()
-                target.name = name
-                target.color = colour
+        for name, colour in id_masks.read(image_node.image):
+            target = self.targets.add()
+            target.name = name
+            target.color = colour
 
-            return window_manager.invoke_props_dialog(self)
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
+        return window_manager.invoke_props_dialog(self)
 
     def draw(self, context: Context) -> None:
         layout = cast(UILayout, self.layout)

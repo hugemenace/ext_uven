@@ -30,7 +30,7 @@ from ...common.host import log
 from ..lib.polling import BAKE
 from ..lib.id_masks import Legend
 from ...common import images, profiling
-from ...common.errors import report_error
+from ...common.errors import reports_errors
 from ...common.files import prepare_directory
 from ..lib.mesh_data import marshal_bake_mesh
 from ...common.polling import poll_with_message
@@ -82,24 +82,20 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
     def poll(cls, context: Context) -> bool:
         return poll_with_message(cls, context, *BAKE)
 
+    @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def invoke(self, context: Context, event: Event) -> OperatorResult:
-        try:
-            if not self._prepare(context):
-                self._cleanup(context)
-
-                return {"CANCELLED"}
-
-            self._job.start()
-
-            self.begin_progress(context)
-
-            return {"RUNNING_MODAL"}
-        except Exception as error:
+        if not self._prepare(context):
             self._cleanup(context)
-            report_error(context, HOST, error)
 
             return {"CANCELLED"}
 
+        self._job.start()
+
+        self.begin_progress(context)
+
+        return {"RUNNING_MODAL"}
+
+    @reports_errors(HOST)
     def modal(self, context: Context, event: Event) -> OperatorResult:
         if event.type == "ESC" and event.value == "PRESS":
             self._job.cancel()
@@ -116,15 +112,12 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         try:
             return self._apply(context, self._job.take_result())
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             self._finish(context)
 
     # Scripts and the redo panel call `execute`, so the bake runs synchronously.
     # `take_result` releases the GIL while it waits for the bake thread.
+    @reports_errors(HOST)
     def execute(self, context: Context) -> OperatorResult:
         try:
             if not self._prepare(context):
@@ -133,10 +126,6 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
             self._job.start()
 
             return self._apply(context, self._job.take_result())
-        except Exception as error:
-            report_error(context, HOST, error)
-
-            return {"CANCELLED"}
         finally:
             self._finish(context)
 
