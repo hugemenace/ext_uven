@@ -17,10 +17,9 @@
 # ~~~
 
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...common.native import load_into, binary_path
+from ...common.native import load_into
 
 
 # `register()` adds the native module's exports to this module's globals.
@@ -452,10 +451,6 @@ if TYPE_CHECKING:
 ORDER = -90
 
 NATIVE_AVAILABLE: bool = False
-
-
-def native_path() -> Path:
-    return binary_path(Path(__file__).parent)
 
 
 def register() -> None:

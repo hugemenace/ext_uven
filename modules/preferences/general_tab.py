@@ -19,34 +19,15 @@
 
 from bpy.types import UILayout, AddonPreferences
 
+from ... import HOST
 from .. import native
+from ...common import ui
 
 
-NATIVE_MISSING = "UVen's native module failed to load — every tool is disabled until it does."
+NATIVE_UNAVAILABLE = "every tool is disabled"
 
 PERFORMANCE_LABEL = "Performance"
 PERFORMANCE_ICON = "SYSTEM"
-
-
-def draw_native(layout: UILayout) -> None:
-    if native.NATIVE_AVAILABLE:
-        layout.label(text=f"Native module loaded — v{native.version()}", icon="CHECKMARK")
-        layout.separator()
-
-        return
-
-    column = layout.box().column(align=True)
-    row = column.row()
-    row.alert = True
-    row.label(text=NATIVE_MISSING, icon="ERROR")
-
-    # If Blender extensions do not support this platform, there is no binary path to show.
-    try:
-        column.label(text=f"Expected: {native.native_path()}")
-    except ImportError as error:
-        column.label(text=str(error))
-
-    layout.separator()
 
 
 def draw_performance(layout: UILayout, preferences: AddonPreferences) -> None:
@@ -60,5 +41,5 @@ def draw_performance(layout: UILayout, preferences: AddonPreferences) -> None:
 
 
 def draw_general(layout: UILayout, preferences: AddonPreferences) -> None:
-    draw_native(layout)
+    ui.draw_native_state(layout, HOST, native, NATIVE_UNAVAILABLE)
     draw_performance(layout, preferences)

@@ -45,7 +45,7 @@ The crate, in `modules/native/`:
 
 ```
 modules/native/
-├── __init__.py               NATIVE_AVAILABLE, native_path() and the stubs
+├── __init__.py               NATIVE_AVAILABLE and the stubs
 ├── src/
 │   ├── lib.rs                the Python module: its functions, classes and constants
 │   ├── pack/                 islands, sort orders, the GPU search, the size solver, stacking and density
