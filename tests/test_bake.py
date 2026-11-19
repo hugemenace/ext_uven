@@ -24,8 +24,8 @@ import numpy as np
 from pathlib import Path
 from tests.native_module import NEEDS_GPU, native
 from tests.bake_scenes import (
-    RGBA, SHEET_SIZE, EDGE_TEXELS, SIXTEEN_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM, run_bake, interior, low_plane, texel_values,
-    plane, group, encoded_unit, encoded_component,
+    RGBA, CAGE_DEPTH, SHEET_SIZE, EDGE_TEXELS, SIXTEEN_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM, run_bake, interior, low_plane,
+    texel_values, plane, group, encoded_unit, encoded_component,
 )
 
 
@@ -54,6 +54,9 @@ OPEN_OCCLUSION_MINIMUM = 240
 
 RIDGE_HEIGHT = 0.1
 RIDGE_FALLOFF = 0.02
+
+# Low enough that neither curvature bake at two sizes clips, so the brightest texel reads the curvature it was given.
+LOCKED_CURVATURE_SCALE = 0.3
 
 
 def bumpy(x: float, y: float) -> float:
@@ -219,6 +222,32 @@ def test_the_height_map_reports_and_uses_its_range(tmp_path: Path) -> None:
     assert texel_values(fitted).tolist() == [[EIGHT_BIT_MAXIMUM, EIGHT_BIT_MAXIMUM]]
     assert locked.height_extent == pytest.approx(offset * 2)
     assert texel_values(fixed).tolist() == [[encoded_component(0.5), EIGHT_BIT_MAXIMUM]]
+
+
+# The same asset at full and half size, with the low-poly and the cage scaled with it.
+def bake_convexity(folder: Path, size: float, **settings: float) -> tuple[native.BakeResult, int]:
+    baked = native.BakeGroup(
+        plane(1, size=size),
+        [plane(32, bumpy, size=size)],
+        cage_maximum=CAGE_DEPTH * size,
+        cage_inward=CAGE_DEPTH * size,
+    )
+    result, (image,) = run_bake(folder, [native.MAP_CONVEXITY], [baked], **settings)
+
+    return result, int(interior(image)[..., 0].max())
+
+
+# Curvature is measured in inverse scene units, so an asset at half the size has bends twice as tight. With the
+# same locked scale, its map is twice as strong, and Auto Fit picks half the scale to give it the same strength.
+def test_a_smaller_asset_needs_a_lower_curvature_scale(tmp_path: Path) -> None:
+    _, full = bake_convexity(tmp_path, 1.0, curvature_scale=LOCKED_CURVATURE_SCALE)
+    _, half = bake_convexity(tmp_path, 0.5, curvature_scale=LOCKED_CURVATURE_SCALE)
+    full_fit, _ = bake_convexity(tmp_path, 1.0)
+    half_fit, _ = bake_convexity(tmp_path, 0.5)
+
+    assert 0 < full < EIGHT_BIT_MAXIMUM // 2
+    assert half == pytest.approx(full * 2, abs=2)
+    assert half_fit.curvature_scale == pytest.approx(full_fit.curvature_scale / 2, rel=1e-3)
 
 
 # Two ridges along Y, 0.1 high at x = ¼ and x = ¾. The outer slopes are on the convex hull, and

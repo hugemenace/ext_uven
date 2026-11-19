@@ -420,7 +420,7 @@ class UvenBakeSet(PropertyGroup):
 
     curvature_scale: FloatProperty(
         name="Curvature Scale",
-        description="Curvature contrast. Smaller assets need higher values",
+        description="Curvature contrast. Higher values make the map stronger",
         default=1.0,
         min=0.0,
         soft_max=100.0,

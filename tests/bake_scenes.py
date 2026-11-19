@@ -47,9 +47,9 @@ def flat(x: float, y: float) -> float:
     return 0.0
 
 
-# A unit square in X and Y, split into `cells` by `cells` quads, with each vertex at
-# `height(x, y)`. Its UVs are its X and Y, so the square covers the whole sheet. The corner normals
-# are the averaged vertex normals, so a high-poly built this way is shaded by its own shape.
+# A unit square in X and Y, split into `cells` by `cells` quads, with each vertex at `height(x, y)`, then
+# scaled by `size`. Its UVs are its unscaled X and Y, so the square covers the whole sheet. The corner
+# normals are the averaged vertex normals, so a high-poly built this way is shaded by its own shape.
 def plane(
     cells: int,
     height: Callable[[float, float], float] = flat,
@@ -58,9 +58,11 @@ def plane(
     materials: Callable[[int, int], int] | None = None,
     attribute: Sequence[float] | None = None,
     attribute_corners: bool = False,
+    size: float = 1.0,
 ) -> native.BakeMesh:
     steps = np.linspace(0.0, 1.0, cells + 1)
-    positions = np.array([[x, y, height(x, y)] for y in steps for x in steps], dtype=np.float32)
+    unscaled = np.array([[x, y, height(x, y)] for y in steps for x in steps], dtype=np.float32)
+    positions = unscaled * size
     triangles: list[tuple[int, int, int]] = []
     polygons: list[int] = []
 
@@ -77,7 +79,7 @@ def plane(
     options: dict[str, Any] = {}
 
     if uvs:
-        options["corner_uvs"] = np.ascontiguousarray(positions[triangle_vertices][:, :2].ravel())
+        options["corner_uvs"] = np.ascontiguousarray(unscaled[triangle_vertices][:, :2].ravel())
 
     if uvs and tangents:
         options["corner_tangents"] = np.tile(np.array([1.0, 0.0, 0.0], dtype=np.float32), corner_count)
