@@ -384,7 +384,7 @@ pub fn normalise_heights(pixels: &mut [f32], valid: &[bool], channels: usize, lo
 // returns the scale that puts it at the edge of the image's range, so a later bake can use the same value.
 //
 // The measurement is in inverse scene units, so the scale is in scene units, and a
-// small asset gets a large scale. The user could not reasonably guess a value instead.
+// small asset gets a small scale. The user could not reasonably guess a value instead.
 pub fn fit_curvature_scale(measured: &[f32], valid: &[bool]) -> f32 {
     let mut magnitudes: Vec<f32> = measured
         .iter()
