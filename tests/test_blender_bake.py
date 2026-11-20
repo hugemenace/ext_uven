@@ -18,8 +18,10 @@
 
 
 import math
+import numpy as np
 
 from pathlib import Path
+from tests.png_files import read_png
 from tests.native_module import NEEDS_GPU
 from tooling.lib.blender_session import Session, run
 
@@ -68,6 +70,9 @@ settings.resolution_y = 64
 settings.output_directory = OUTPUT
 scenes.make_active([low, high])
 """
+
+# Two bakes of the same map in the same space can differ by a step of the encoding, from rounding in the transforms.
+WORLD_TOLERANCE = 1
 
 
 def bake_scene(folder: Path) -> str:
@@ -379,3 +384,45 @@ with open(os.path.join(OUTPUT, profiles[0]), encoding="utf-8") as handle:
 
     assert outcome.results == {"result": ["FINISHED"], "profiles": 1, "context": ["NORMAL", "HEIGHT"]}
     assert "[uven] Profile written to" in outcome.output
+
+
+# A World map stores directions, and positions within a cube centred on the high-poly's bounds, so moving the
+# objects together leaves it the same and only a rotation changes it. In Object space a rotation changes nothing.
+@NEEDS_GPU
+def test_only_a_rotation_changes_a_world_space_map(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+import os
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"POSITION", "NORMAL_OBJECT"}
+# The high-poly is parented to the low-poly, so the two move and rotate as one. The rays start halfway up the
+# cage on a new set, so the cage is raised past the high-poly for every ray to hit it, and none to fall back to
+# the closest surface, which is searched along fixed directions in the scene.
+high.parent = low
+settings.groups[0].cage_maximum = 0.05
+def bake(name, space, location=(0.0, 0.0, 0.0), rotation=(0.0, 0.0, 0.0)):
+    settings.position_space = space
+    settings.normal_space = space
+    settings.output_directory = os.path.join(OUTPUT, name) + "/"
+    low.location = location
+    low.rotation_euler = rotation
+    scenes.record(name, [scenes.call("object.uven_bake"), settings.last_recovered + settings.last_nearest])
+bake("world", "WORLD")
+bake("world_moved", "WORLD", location=(3.0, -2.0, 1.0))
+bake("world_rotated", "WORLD", rotation=(0.4, 0.0, 0.0))
+bake("object", "OBJECT")
+bake("object_rotated", "OBJECT", rotation=(0.4, 0.0, 0.0))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert all(result == [["FINISHED"], 0] for result in results.values())
+
+    def difference(first: str, second: str, suffix: str) -> int:
+        before = read_png(tmp_path / first / f"bake_{suffix}.png").astype(np.int32)
+        after = read_png(tmp_path / second / f"bake_{suffix}.png").astype(np.int32)
+
+        return int(np.abs(before - after).max())
+
+    for suffix in ("position", "normal_object"):
+        assert difference("world", "world_moved", suffix) <= WORLD_TOLERANCE
+        assert difference("object", "object_rotated", suffix) <= WORLD_TOLERANCE
+        assert difference("world", "world_rotated", suffix) > WORLD_TOLERANCE

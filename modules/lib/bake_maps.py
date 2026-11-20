@@ -47,8 +47,8 @@ AXIS_ITEMS: list[tuple[str, str, str]] = [
 ]
 
 SPACE_ITEMS: list[tuple[str, str, str]] = [
-    ("OBJECT", "Object", "Relative to the low-poly. Moving the object does not change the map"),
-    ("WORLD", "World", "Relative to the scene. Moving the object changes the map"),
+    ("OBJECT", "Object", "Relative to the low-poly. Rotating the object does not change the map"),
+    ("WORLD", "World", "Relative to the scene. Rotating the object changes the map"),
 ]
 
 ID_SOURCE_ITEMS: list[tuple[str, str, str]] = [
