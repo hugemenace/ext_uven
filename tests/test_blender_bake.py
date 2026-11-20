@@ -46,8 +46,9 @@ MAP_SUFFIXES = {
     "TRANSFER": "transfer",
 }
 
-# A low-poly plane and a high-poly plane above it, named so they form one
-# group. The low-poly is triangulated by a modifier, as the bake requires.
+# A low-poly plane and a high-poly plane above it, named so they form one group. The low-poly
+# is triangulated by a modifier, as the bake requires. A new bake set's rays start halfway up
+# its cage, so the high-poly is placed below that, for every ray to hit it without a fallback.
 BAKE_SCENE = """
 import bpy
 
@@ -56,7 +57,7 @@ bpy.ops.mesh.primitive_plane_add(size=2.0)
 low = bpy.context.object
 low.name = "panel_low"
 low.modifiers.new("Triangulate", "TRIANGULATE")
-bpy.ops.mesh.primitive_plane_add(size=2.0, location=(0.0, 0.0, 0.02))
+bpy.ops.mesh.primitive_plane_add(size=2.0, location=(0.0, 0.0, 0.01))
 high = bpy.context.object
 high.name = "panel_high"
 for name in ("Red", "Blue"):
@@ -228,7 +229,8 @@ loaded = {image.name: [image.colorspace_settings.name, image.use_fake_user] for 
 scenes.record("loaded", loaded)
 legend = scenes.addon("modules.lib.id_masks").read(bpy.data.images.get("bake_id.png"))
 scenes.record("legend", [name for name, _ in legend])
-scenes.record("stats", [settings.last_maps, settings.last_valid_texels, settings.last_misses])
+counts = [settings.last_recovered, settings.last_nearest, settings.last_misses]
+scenes.record("stats", [settings.last_maps, settings.last_valid_texels, *counts])
 scenes.record("baked", sorted(settings.baked_maps))
 scenes.record("extent", round(settings.last_height_extent, 4))
 """
@@ -241,7 +243,7 @@ scenes.record("extent", round(settings.last_height_extent, 4))
     assert results["loaded"] == {name: ["Non-Color", True] for name in names}
     assert results["legend"] == ["Red", "Blue"]
     assert results["stats"][0] == 4
-    assert results["stats"][1] > 0 and results["stats"][2] == 0
+    assert results["stats"][1] > 0 and results["stats"][2:] == [0, 0, 0]
     assert results["baked"] == ["AMBIENT_OCCLUSION", "HEIGHT", "MATERIAL_ID", "NORMAL"]
     assert results["extent"] > 0.0
     assert "Fitted Extent to" in outcome.output
@@ -394,11 +396,8 @@ def test_only_a_rotation_changes_a_world_space_map(blender: Session, tmp_path: P
 import os
 scenes.call("object.uven_create_bake_set")
 settings.maps = {"POSITION", "NORMAL_OBJECT"}
-# The high-poly is parented to the low-poly, so the two move and rotate as one. The rays start halfway up the
-# cage on a new set, so the cage is raised past the high-poly for every ray to hit it, and none to fall back to
-# the closest surface, which is searched along fixed directions in the scene.
+# The high-poly is parented to the low-poly, so the two move and rotate as one.
 high.parent = low
-settings.groups[0].cage_maximum = 0.05
 def bake(name, space, location=(0.0, 0.0, 0.0), rotation=(0.0, 0.0, 0.0)):
     settings.position_space = space
     settings.normal_space = space
