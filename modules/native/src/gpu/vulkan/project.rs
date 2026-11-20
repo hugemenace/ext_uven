@@ -107,12 +107,12 @@ impl Projection {
     }
 }
 
-// What the transfer, material ID and object ID maps need from the hit that `Projection` has
-// no room for: which triangle of which object was hit, where on it, and its material slot.
+// What the transfer, material ID, object ID and ray outcome maps need from the hit that `Projection` has no
+// room for: which triangle of which object was hit, where on it, its material slot, and how the ray found it.
 //
-// 24 bytes. The buffer is one element on a bake that asks for none of the three maps,
-// because hundreds of megabytes per tile is not worth paying on every bake for a field most
-// bakes never read. The descriptor is bound either way, as the neutral paint maps are.
+// 24 bytes. The buffer is one element on a bake that asks for none of those maps, because
+// hundreds of megabytes per tile is not worth paying on every bake for a field most bakes
+// never read. The descriptor is bound either way, as the neutral paint maps are.
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub struct HitSurface {
@@ -121,7 +121,8 @@ pub struct HitSurface {
     // `instanceCustomIndex`, numbered across the whole set by `job.rs` and not within the group.
     pub object: u32,
     pub triangle: u32,
-    pub padding_triangle: u32,
+    // One of the `OUTCOME_*` slots, for the ray outcome map, or `OUTCOMES` where the raster covered nothing.
+    pub outcome: u32,
 }
 
 // The push constant block. It has only scalars, so it is the same bytes under any block layout rule. The tile fields
@@ -151,7 +152,7 @@ struct ProjectSettings {
     skew_height: u32,
     // A hard limit on the traced length, separate from the cage. Zero is no limit.
     max_ray_distance: f32,
-    // Whether one of the three transfer maps is in the set, and so whether `surfaces`
+    // Whether a map that reads `HitSurface` is in the set, and so whether `surfaces`
     // is a real buffer or a single placeholder element that nothing writes.
     wants_surface: u32,
     policy: u32,
@@ -257,8 +258,8 @@ fn surface(device: &mut Device, name: &str, map: Option<&PaintMap>) -> Result<(B
 // One tile's results, still on the card, where the resolve reads them.
 pub struct Projections {
     pub buffer: Buffer,
-    // The transfer part of the hit: one per AA sample if the map
-    // set asked for it, and one element in total if it did not.
+    // The `HitSurface` part of the hit: one per AA sample if the
+    // map set asked for it, and one element in total if it did not.
     pub surfaces: Buffer,
     pub count: u32,
 }
@@ -537,7 +538,7 @@ pub struct RaySettings<'a> {
     pub grid: &'a RasterSettings,
     pub cage: &'a Cage,
     pub selection: &'a HitSelection,
-    // Whether one of the three transfer maps is in the set, which decides
+    // Whether a map that reads `HitSurface` is in the set, which decides
     // whether the second output is a real buffer or a placeholder.
     pub wants_surface: bool,
     // A hard limit on the traced length, separate from the cage. Zero is no limit.
@@ -712,7 +713,7 @@ mod tests {
 
         assert_eq!(shader.push_constant_bytes, size_of::<ProjectSettings>());
         assert_eq!(shader.bindings, PROJECT_BINDINGS);
-        assert_eq!(reflect::constant("project.slang", "OUTCOMES"), OUTCOMES as f64);
+        assert_eq!(reflect::constant("shared/bake.slang", "OUTCOMES"), OUTCOMES as f64);
         assert_eq!(
             reflect::constant("project.slang", "NO_MATERIAL"),
             f64::from(NO_MATERIAL)
@@ -762,7 +763,7 @@ mod tests {
         assert_eq!(std::mem::offset_of!(HitSurface, material), 8);
         assert_eq!(std::mem::offset_of!(HitSurface, object), 12);
         assert_eq!(std::mem::offset_of!(HitSurface, triangle), 16);
-        assert_eq!(std::mem::offset_of!(HitSurface, padding_triangle), 20);
+        assert_eq!(std::mem::offset_of!(HitSurface, outcome), 20);
 
         // It has only scalars, so it is the same under any block layout rule, but the shader
         // declares nineteen fields and so does this struct, and that is what can drift.

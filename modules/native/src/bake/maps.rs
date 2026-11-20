@@ -44,6 +44,7 @@ pub const MAP_DERIVATIVE: u8 = 12;
 pub const MAP_TRANSFER: u8 = 13;
 pub const MAP_OBJECT_ID: u8 = 14;
 pub const MAP_EXPOSURE: u8 = 15;
+pub const MAP_RAY_OUTCOME: u8 = 16;
 
 // The golden ratio conjugate. Stepping a hue by it spreads any number of materials
 // around the wheel, and two adjacent slots never get neighbouring colours.
@@ -86,6 +87,7 @@ pub enum MapKind {
     Derivative,
     Transfer,
     Exposure,
+    RayOutcome,
 }
 
 // Averaging two material colours across a texel gives a third colour that belongs to
@@ -210,6 +212,7 @@ impl MapKind {
             MAP_DERIVATIVE => Some(MapKind::Derivative),
             MAP_TRANSFER => Some(MapKind::Transfer),
             MAP_EXPOSURE => Some(MapKind::Exposure),
+            MAP_RAY_OUTCOME => Some(MapKind::RayOutcome),
             _ => None,
         }
     }
@@ -277,10 +280,19 @@ impl MapKind {
         matches!(self, MapKind::Curvature | MapKind::Convexity | MapKind::Concavity)
     }
 
-    // The maps that read which surface the ray hit and not its shape, so the
-    // projection must keep the triangle, the barycentric and the object with the hit.
+    // The maps that read which surface the ray hit and not its shape, so the projection must keep the
+    // triangle, the barycentric and the object with the hit. The ray outcome map reads how the ray found it.
     pub fn needs_surface(&self) -> bool {
-        matches!(self, MapKind::MaterialId | MapKind::ObjectId | MapKind::Transfer)
+        matches!(
+            self,
+            MapKind::MaterialId | MapKind::ObjectId | MapKind::Transfer | MapKind::RayOutcome
+        )
+    }
+
+    // The ray outcome map describes each texel's own rays, so it is not
+    // dilated, to keep a filled texel from showing an outcome that no ray had.
+    pub fn dilates(&self) -> bool {
+        !matches!(self, MapKind::RayOutcome)
     }
 
     // The only map that reads a marshalled attribute, and so the
@@ -485,6 +497,7 @@ mod tests {
             (MAP_THICKNESS, MapKind::Thickness),
             (MAP_BENT_NORMAL, MapKind::BentNormal),
             (MAP_EXPOSURE, MapKind::Exposure),
+            (MAP_RAY_OUTCOME, MapKind::RayOutcome),
         ] {
             assert_eq!(MapKind::from_id(id), Some(kind));
         }

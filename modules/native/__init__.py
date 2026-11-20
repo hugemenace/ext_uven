@@ -92,6 +92,7 @@ if TYPE_CHECKING:
     MAP_TRANSFER: int
     MAP_OBJECT_ID: int
     MAP_EXPOSURE: int
+    MAP_RAY_OUTCOME: int
 
     def version() -> str: ...
 

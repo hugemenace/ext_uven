@@ -172,6 +172,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("MAP_TRANSFER", crate::bake::maps::MAP_TRANSFER)?;
     m.add("MAP_OBJECT_ID", crate::bake::maps::MAP_OBJECT_ID)?;
     m.add("MAP_EXPOSURE", crate::bake::maps::MAP_EXPOSURE)?;
+    m.add("MAP_RAY_OUTCOME", crate::bake::maps::MAP_RAY_OUTCOME)?;
 
     Ok(())
 }

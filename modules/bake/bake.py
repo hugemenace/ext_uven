@@ -149,6 +149,9 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         self._maps = bake_maps.maps_in_order(set(settings.maps))
 
+        if settings.ray_outcome_map:
+            self._maps.append(bake_maps.RAY_OUTCOME)
+
         if not self._maps:
             self.report({"ERROR"}, ERROR_MESSAGES["no_maps"])
 

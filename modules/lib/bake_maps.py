@@ -230,7 +230,24 @@ MAPS: tuple[BakeMap, ...] = (
     ),
 )
 
-BY_IDENTIFIER: dict[str, BakeMap] = {entry.identifier: entry for entry in MAPS}
+# The ray outcome map is for checking the cage and not for use in a game. It is not in `MAPS`, so the
+# map list and Create Material, which read `MAPS`, leave it out, and the Info panel turns it on instead.
+RAY_OUTCOME = BakeMap(
+    "RAY_OUTCOME",
+    16,
+    "Ray Outcomes",
+    (
+        "A color-coded map detailing how each pixel's rays found the high-poly, indicating where the cage needs "
+        "adjustment. Green hit, yellow needed a fallback, orange took the closest surface, magenta missed"
+    ),
+    "ray_outcomes",
+    srgb=False,
+)
+
+# Every map a bake can write, so every map the Results panel can preview.
+ALL_MAPS: tuple[BakeMap, ...] = (*MAPS, RAY_OUTCOME)
+
+BY_IDENTIFIER: dict[str, BakeMap] = {entry.identifier: entry for entry in ALL_MAPS}
 
 # An `ENUM_FLAG` property needs a power of two for each item. The bit comes from
 # `native_id` and not from the position in `MAPS`, so that adding a map does not
@@ -240,16 +257,27 @@ MAP_ITEMS: list[tuple[str, str, str, str, int]] = [
     for entry in MAPS
 ]
 
+# The same bits for every map a bake can write, for the record of the maps that have been baked.
+ALL_MAP_ITEMS: list[tuple[str, str, str, str, int]] = [
+    (entry.identifier, entry.label, entry.description, "", 1 << entry.native_id)
+    for entry in ALL_MAPS
+]
+
 # The same maps as a single-select enum, for an output texture's channel, which reads one map.
 SINGLE_MAP_ITEMS: list[tuple[str, str, str]] = [
     (entry.identifier, entry.label, entry.description) for entry in MAPS
 ]
 
+# Every map a bake can write as a single-select enum, for the map the preview shows.
+PREVIEW_MAP_ITEMS: list[tuple[str, str, str]] = [
+    (entry.identifier, entry.label, entry.description) for entry in ALL_MAPS
+]
+
 DEFAULT_MAPS: set[str] = {"NORMAL"}
 
 
-def maps_in_order(selected: set[str]) -> list[BakeMap]:
-    return [entry for entry in MAPS if entry.identifier in selected]
+def maps_in_order(selected: set[str], table: tuple[BakeMap, ...] = MAPS) -> list[BakeMap]:
+    return [entry for entry in table if entry.identifier in selected]
 
 
 # This only looks for an image that is already loaded, because a draw

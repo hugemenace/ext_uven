@@ -27,14 +27,6 @@ static const uint POLICY_FRONT_FACING = 1;
 static const uint POLICY_BEST_ALIGNED = 2;
 static const uint POLICY_MATCH_ID = 3;
 
-// Slots of the `counts` buffer, in the order `RayCounts::read`
-// returns them. A subtexel the raster never covered is none of them.
-static const uint OUTCOME_HIT = 0;
-static const uint OUTCOME_RECOVERED = 1;
-static const uint OUTCOME_NEAREST = 2;
-static const uint OUTCOME_MISS = 3;
-static const uint OUTCOMES = 4;
-
 // The material of a mesh marshalled without materials. Two of these must not count as a match,
 // so the `MatchId` tier checks the low-poly's slot for it, and does not only compare the pair.
 static const int NO_MATERIAL = -1;
@@ -86,7 +78,7 @@ struct ProjectSettings {
     uint skew_height;
     // A hard limit on the traced length, separate from the cage. Zero is no limit.
     float max_ray_distance;
-    // Whether one of the three transfer maps is in the set, and so whether `surfaces`
+    // Whether a map that reads `HitSurface` is in the set, and so whether `surfaces`
     // is a real buffer or a single placeholder element that nothing writes.
     uint wants_surface;
     uint policy;
@@ -118,8 +110,8 @@ struct ProjectSettings {
 [[vk::binding(8, 0)]] StructuredBuffer<float> skew_map;
 // One material slot per high-poly triangle, for the `MatchId` policy.
 [[vk::binding(9, 0)]] StructuredBuffer<int> high_materials;
-// The transfer maps' part of the hit. One per AA sample if `wants_surface` is
-// set, and one element in total if it is not. The descriptor is bound either way,
+// The part of the hit that `HitSurface` holds. One per AA sample if `wants_surface`
+// is set, and one element in total if it is not. The descriptor is bound either way,
 // because an unbound descriptor is a validation error, and a placeholder is not.
 [[vk::binding(10, 0)]] RWStructuredBuffer<HitSurface> surfaces;
 
@@ -185,7 +177,7 @@ void found_nothing(out HitSurface surface) {
     surface.material = NO_MATERIAL;
     surface.object = 0;
     surface.triangle = 0;
-    surface.pad0 = 0;
+    surface.outcome = OUTCOMES;
 }
 
 
@@ -502,6 +494,7 @@ void main(uint3 id: SV_DispatchThreadID, uint lane: SV_GroupIndex) {
         } else {
             uint outcome = cast_sample(sample, uint2(id.x % stride, id.x / stride), answer, surface);
 
+            surface.outcome = outcome;
             InterlockedAdd(tally[outcome], 1);
         }
 

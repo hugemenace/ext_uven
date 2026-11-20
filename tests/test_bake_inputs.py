@@ -135,7 +135,7 @@ def test_a_bake_group_refuses_unusable_distances(changes: dict[str, Any], messag
         ({"maps": [], "map_paths": []}, "maps must name at least one map to bake"),
         ({"map_paths": []}, "maps and map_paths must run in step"),
         ({"map_paths": [""]}, "every map must name a file to write"),
-        ({"maps": [native.MAP_EXPOSURE + 1]}, "unknown map"),
+        ({"maps": [native.MAP_RAY_OUTCOME + 1]}, "unknown map"),
         ({"height_extent": 0.0}, "a locked height extent must be finite and above zero"),
         ({"height_extent": math.nan}, "a locked height extent must be finite and above zero"),
         ({"curvature_scale": -1.0}, "a locked curvature scale must be finite and above zero"),

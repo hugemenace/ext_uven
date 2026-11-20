@@ -31,8 +31,8 @@ from .accessors import get_pack_settings
 from ..config.paint_maps import PAINT_MAP_RESOLUTION
 from ..lib.bake_groups import DEFAULT_HIGH_SUFFIX, DEFAULT_LOW_SUFFIX
 from ..lib.bake_maps import (
-    AXIS_ITEMS, BENT_SPACE_ITEMS, CURVATURE_SCALE_ITEMS, DEFAULT_MAPS, EXPOSURE_MODE_ITEMS, HEIGHT_RANGE_ITEMS,
-    ID_SOURCE_ITEMS, MAP_ITEMS, POSITION_SCALE_ITEMS, SINGLE_MAP_ITEMS, SPACE_ITEMS,
+    ALL_MAP_ITEMS, AXIS_ITEMS, BENT_SPACE_ITEMS, CURVATURE_SCALE_ITEMS, DEFAULT_MAPS, EXPOSURE_MODE_ITEMS,
+    HEIGHT_RANGE_ITEMS, ID_SOURCE_ITEMS, MAP_ITEMS, POSITION_SCALE_ITEMS, PREVIEW_MAP_ITEMS, SPACE_ITEMS,
 )
 
 
@@ -187,9 +187,19 @@ class UvenBakeSet(PropertyGroup):
     # so that the panel can mark them. It is cleared with the set.
     baked_maps: EnumProperty(
         name="Baked Maps",
-        items=MAP_ITEMS,
+        items=ALL_MAP_ITEMS,
         options={"ENUM_FLAG", "HIDDEN"},
         default=set(),
+    )
+
+    ray_outcome_map: BoolProperty(
+        name="Ray Outcome Map",
+        description=(
+            "Also bake a color-coded map detailing how each pixel's rays found "
+            "the high-poly, indicating where the cage needs adjustment. Green hit, "
+            "yellow needed a fallback, orange took the closest surface, magenta missed"
+        ),
+        default=False,
     )
 
     resolution_x: IntProperty(
@@ -291,7 +301,7 @@ class UvenBakeSet(PropertyGroup):
     preview_map: EnumProperty(
         name="Preview Map",
         description="The baked map to show on the low-polys",
-        items=SINGLE_MAP_ITEMS,
+        items=PREVIEW_MAP_ITEMS,
         default="NORMAL",
         update=_update_preview_map,
     )

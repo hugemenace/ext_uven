@@ -729,7 +729,8 @@
             "CONCAVITY",
             "EXPOSURE",
             "DERIVATIVE",
-            "TRANSFER"
+            "TRANSFER",
+            "RAY_OUTCOME"
           ],
           "name": "Baked Maps",
           "type": "ENUM"
@@ -1293,10 +1294,16 @@
             "CONCAVITY",
             "EXPOSURE",
             "DERIVATIVE",
-            "TRANSFER"
+            "TRANSFER",
+            "RAY_OUTCOME"
           ],
           "name": "Preview Map",
           "type": "ENUM"
+        },
+        "ray_outcome_map": {
+          "default": false,
+          "name": "Ray Outcome Map",
+          "type": "BOOLEAN"
         },
         "resolution_x": {
           "default": 1024,

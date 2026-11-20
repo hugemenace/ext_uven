@@ -89,11 +89,11 @@ for path, expected in tables.items():
         if table.get(key) != getattr(native, constant):
             mismatches.append([path, key, table.get(key), constant])
 maps = scenes.addon("modules.lib.bake_maps")
-for entry in maps.MAPS:
+for entry in maps.ALL_MAPS:
     if entry.native_id != getattr(native, "MAP_" + entry.identifier):
-        mismatches.append(["MAPS", entry.identifier, entry.native_id])
+        mismatches.append(["ALL_MAPS", entry.identifier, entry.native_id])
 scenes.record("mismatches", mismatches)
-scenes.record("maps", sorted(entry.identifier for entry in maps.MAPS))
+scenes.record("maps", sorted(entry.identifier for entry in maps.ALL_MAPS))
 scenes.record("native maps", sorted(name[4:] for name in dir(native) if name.startswith("MAP_")))
 """
     results = run(blender, script, tmp_path).results

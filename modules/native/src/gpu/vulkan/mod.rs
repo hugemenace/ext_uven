@@ -150,7 +150,7 @@ mod tests {
     use super::*;
     use crate::gpu::reflect::{self, Reflection};
 
-    const COMPUTE: [(&str, &[u8]); 20] = [
+    const COMPUTE: [(&str, &[u8]); 21] = [
         ("probe", shaders::PROBE),
         ("trace", shaders::TRACE),
         ("pack_scan", shaders::PACK_SCAN),
@@ -171,6 +171,7 @@ mod tests {
         ("resolve_material_id", shaders::RESOLVE_MATERIAL_ID),
         ("resolve_object_id", shaders::RESOLVE_OBJECT_ID),
         ("resolve_transfer", shaders::RESOLVE_TRANSFER),
+        ("resolve_outcome", shaders::RESOLVE_OUTCOME),
     ];
 
     #[test]

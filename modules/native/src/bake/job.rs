@@ -1760,11 +1760,13 @@ fn write_set(
             );
         }
 
-        let dilated = dilate::dilate(image, &merged, &seams, &uvs, &settings.dilation(*kind, options));
-
         // Every map of a set shares one trace, so its counts are the set's, except dilation, which
         // runs per map. The set's dilated count is the largest of the maps, and not the last map's.
-        stats.dilated_texels = stats.dilated_texels.max(dilated);
+        if kind.dilates() {
+            let dilated = dilate::dilate(image, &merged, &seams, &uvs, &settings.dilation(*kind, options));
+
+            stats.dilated_texels = stats.dilated_texels.max(dilated);
+        }
 
         let _timed = timing::scope(Phase::Encode);
 

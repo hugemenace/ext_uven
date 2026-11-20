@@ -409,3 +409,39 @@ def test_an_unwrapped_low_poly_is_needed_for_every_group(tmp_path: Path) -> None
 
 def test_the_low_poly_helper_covers_the_whole_sheet() -> None:
     assert low_plane().triangle_count == 2
+
+
+# The ray outcome map's colours for a clean hit and a miss, as `resolve_outcome.slang` writes them.
+OUTCOME_HIT = (0.0, 0.62, 0.45)
+OUTCOME_MISS = (1.0, 0.0, 1.0)
+
+
+# Each texel takes the worst outcome among its rays, so a cage that reaches the high-poly is green everywhere, and
+# one that falls short of it is magenta everywhere. Neither changes the counts, which come from the same rays.
+@pytest.mark.parametrize(("cage", "colour"), [(CAGE_DEPTH, OUTCOME_HIT), (0.05, OUTCOME_MISS)])
+def test_the_ray_outcome_map_colours_each_texel_by_its_worst_ray(
+    tmp_path: Path, cage: float, colour: tuple[float, float, float]
+) -> None:
+    result, (image,) = run_bake(
+        tmp_path,
+        [native.MAP_RAY_OUTCOME],
+        [group(plane(4, lambda x, y: 0.2), cage_maximum=cage, cage_inward=cage)],
+        hit_policy=native.HIT_CLOSEST,
+    )
+
+    assert texel_values(image).tolist() == [[*(encoded_unit(value) for value in colour), EIGHT_BIT_MAXIMUM]]
+    assert (result.misses > 0) == (colour == OUTCOME_MISS)
+    assert result.dilated_texels == 0
+
+
+# The ray outcome map is not dilated, so the texels outside the low-poly's island stay empty, while the
+# normal map from the same bake fills them. The island covers a quarter of the sheet, in its corner.
+def test_the_ray_outcome_map_leaves_the_texels_outside_the_islands_empty(tmp_path: Path) -> None:
+    low = plane(1, uv_scale=0.5)
+    baked = native.BakeGroup(low, [plane(4, bumpy)], cage_maximum=CAGE_DEPTH, cage_inward=CAGE_DEPTH)
+    result, (outcomes, normals) = run_bake(tmp_path, [native.MAP_RAY_OUTCOME, native.MAP_NORMAL], [baked])
+    outside = (slice(SHEET_SIZE // 2 + 1, None), slice(SHEET_SIZE // 2 + 1, None))
+
+    assert result.dilated_texels > 0
+    assert (normals[outside][..., 3] > 0).all()
+    assert (outcomes[outside] == 0).all()

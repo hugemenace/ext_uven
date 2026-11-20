@@ -426,3 +426,36 @@ bake("object_rotated", "OBJECT", rotation=(0.4, 0.0, 0.0))
         assert difference("world", "world_moved", suffix) <= WORLD_TOLERANCE
         assert difference("object", "object_rotated", suffix) <= WORLD_TOLERANCE
         assert difference("world", "world_rotated", suffix) > WORLD_TOLERANCE
+
+
+# The ray outcome map is turned on beside the ray counts and not chosen with the maps. It is baked with
+# them and can be previewed, and Create Material leaves it out, because it is not for use in a game.
+@NEEDS_GPU
+def test_the_ray_outcome_map_is_baked_and_previewed_but_left_out_of_the_material(
+    blender: Session, tmp_path: Path
+) -> None:
+    script = bake_scene(tmp_path) + """
+import os
+bake_maps = scenes.addon("modules.lib.bake_maps")
+scenes.call("object.uven_create_bake_set")
+settings.maps = {"NORMAL"}
+settings.ray_outcome_map = True
+scenes.record("result", scenes.call("object.uven_bake"))
+scenes.record("files", sorted(name for name in os.listdir(OUTPUT) if name.endswith(".png")))
+scenes.record("baked", sorted(settings.baked_maps))
+settings.preview_map = "RAY_OUTCOME"
+scenes.record("previewed", bake_maps.find_map_image(settings, bake_maps.RAY_OUTCOME) is not None)
+scenes.record("material", scenes.call("object.uven_create_bake_material"))
+nodes = low.active_material.node_tree.nodes
+scenes.record("images", sorted(node.label for node in nodes if node.type == "TEX_IMAGE"))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {
+        "result": ["FINISHED"],
+        "files": ["bake_normal.png", "bake_ray_outcomes.png"],
+        "baked": ["NORMAL", "RAY_OUTCOME"],
+        "previewed": True,
+        "material": ["FINISHED"],
+        "images": ["Normal"],
+    }

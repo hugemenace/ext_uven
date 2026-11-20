@@ -70,9 +70,9 @@ public struct LowCorner {
 };
 
 
-// What the transfer, material ID and object ID maps need from the hit that the projection
-// does not keep. It is only written if one of the three maps is in the map set, because a
-// large tile would otherwise pay hundreds of megabytes for data most bakes never read.
+// What the transfer, material ID, object ID and ray outcome maps need from the hit that the
+// projection does not keep. It is only written if one of those maps is in the map set, because
+// a large tile would otherwise pay hundreds of megabytes for data most bakes never read.
 public struct HitSurface {
     public float2 bary;
     // The high-poly's material slot at the hit, or `NO_MATERIAL` on a mesh marshalled without one.
@@ -82,8 +82,19 @@ public struct HitSurface {
     public uint object;
     // The global triangle index, the same one `high_normals` is indexed by.
     public uint triangle;
-    public uint pad0;
+    // One of the `OUTCOME_*` values, for the ray outcome map, or `OUTCOMES` where the raster covered nothing.
+    public uint outcome;
 };
+
+
+// How one AA sample's ray found the high-poly, from best to worst, so the worst of a texel's
+// samples is the largest. They are also the slots of the `counts` buffer, in the order
+// `RayCounts::read` returns them. A subtexel the raster never covered is none of them.
+public static const uint OUTCOME_HIT = 0;
+public static const uint OUTCOME_RECOVERED = 1;
+public static const uint OUTCOME_NEAREST = 2;
+public static const uint OUTCOME_MISS = 3;
+public static const uint OUTCOMES = 4;
 
 
 // Numbered as `AXIS_VALUES` in `lib/bake_maps.py`.

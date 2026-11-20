@@ -81,6 +81,9 @@ pub const RESOLVE_MATERIAL_ID: &[u8] = include_bytes!("../shaders/resolve_materi
 pub const RESOLVE_OBJECT_ID: &[u8] = include_bytes!("../shaders/resolve_object_id.spv");
 pub const RESOLVE_TRANSFER: &[u8] = include_bytes!("../shaders/resolve_transfer.spv");
 
+// How each texel's rays found the high-poly, from the outcome the projection keeps in `HitSurface`.
+pub const RESOLVE_OUTCOME: &[u8] = include_bytes!("../shaders/resolve_outcome.spv");
+
 // The only map here that traces nothing: the low-poly's own edges, from the visibility buffer and
 // the corner positions alone. The derivative has no shader of its own. It is the tangent normal
 // read as a slope, and `normal::slope_from_normal` is the only implementation of that conversion.

@@ -555,6 +555,11 @@ pub fn resolve(
                 bytemuck::bytes_of(&shape).to_vec(),
             )
         }
+        MapKind::RayOutcome => (
+            shaders::RESOLVE_OUTCOME,
+            vec![&visibility.samples, &accumulators.projections.surfaces],
+            bytemuck::bytes_of(&shape).to_vec(),
+        ),
         MapKind::Thickness => {
             let thicknesses = accumulators
                 .thicknesses
@@ -792,7 +797,7 @@ mod tests {
 
     // Each resolve shader, its push constant block, and how many buffers it
     // reads before the two it writes, as `resolve` and `guide` bind them.
-    const SHADERS: [(&str, &[u8], usize, usize); 13] = [
+    const SHADERS: [(&str, &[u8], usize, usize); 14] = [
         (
             "resolve_normal",
             shaders::RESOLVE_NORMAL,
@@ -846,6 +851,12 @@ mod tests {
         (
             "resolve_thickness",
             shaders::RESOLVE_THICKNESS,
+            size_of::<TileSettings>(),
+            2,
+        ),
+        (
+            "resolve_outcome",
+            shaders::RESOLVE_OUTCOME,
             size_of::<TileSettings>(),
             2,
         ),

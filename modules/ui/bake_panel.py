@@ -503,7 +503,7 @@ class VIEW3D_PT_uven_bake_results(Panel):
     def draw(self, context: Context) -> None:
         layout = cast(UILayout, self.layout)
         settings = get_bake_set(context.scene)
-        baked = bake_maps.maps_in_order(set(settings.baked_maps))
+        baked = bake_maps.maps_in_order(set(settings.baked_maps), bake_maps.ALL_MAPS)
 
         if not baked:
             layout.label(text="Nothing baked yet")
@@ -536,8 +536,12 @@ class VIEW3D_PT_uven_bake_info(Panel):
         layout = cast(UILayout, self.layout)
         settings = get_bake_set(context.scene)
 
+        # The ray outcome map is turned on here, beside the ray counts it locates, and
+        # not in the map list, because it is for checking the cage and not for use in
+        # a game. It is set before the bake, so it is drawn before the first bake too.
         if not settings.last_path:
             layout.label(text="Nothing baked yet")
+            layout.prop(settings, "ray_outcome_map")
             self._draw_memory(layout)
 
             return
@@ -586,6 +590,9 @@ class VIEW3D_PT_uven_bake_info(Panel):
 
         if settings.last_skipped:
             col.label(text=f"{settings.last_skipped} triangles skipped", icon="ERROR")
+
+        col.separator(factor=0.5)
+        col.prop(settings, "ray_outcome_map")
 
         self._draw_memory(layout)
 
