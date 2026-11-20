@@ -26,7 +26,7 @@ from .common import host, bootstrap, registration
 registration.reload_package(f"{__name__}.common")
 
 METADATA: host.Metadata = {
-    "version": (1, 3, 0),
+    "version": (1, 4, 0),
     "hash": None,
     "rev": None,
     "formal_release": False,

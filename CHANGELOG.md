@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-11-20
+
+### Features
+
+- Add a ray outcome map that shows where rays fell back or missed
+
+### Bug Fixes
+
+- Correct the curvature scale tooltip
+- Say that rotating the object, not moving it, changes a World space map
+- Show Spread for Thickness, and hide Ignore Backfaces, which Thickness does not use
+- Make a closest-surface hit the same however the object is rotated
+
 ## 1.3.0 — 2026-11-19
 
 ### Features
