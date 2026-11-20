@@ -55,8 +55,25 @@ OPEN_OCCLUSION_MINIMUM = 240
 RIDGE_HEIGHT = 0.1
 RIDGE_FALLOFF = 0.02
 
+# A high-poly this far above the low-poly is past where a cage this deep starts its rays, so every ray along
+# the cage misses it, and within the cage's whole depth, where the closest-surface search still finds it.
+NEAREST_GAP = 0.07
+NEAREST_CAGE = 0.05
+
 # Low enough that neither curvature bake at two sizes clips, so the brightest texel reads the curvature it was given.
 LOCKED_CURVATURE_SCALE = 0.3
+
+
+def rotation_about_x(angle: float) -> np.ndarray:
+    cosine, sine = math.cos(angle), math.sin(angle)
+
+    return np.array([[1.0, 0.0, 0.0], [0.0, cosine, -sine], [0.0, sine, cosine]], dtype=np.float32)
+
+
+def rotation_about_z(angle: float) -> np.ndarray:
+    cosine, sine = math.cos(angle), math.sin(angle)
+
+    return np.array([[cosine, -sine, 0.0], [sine, cosine, 0.0], [0.0, 0.0, 1.0]], dtype=np.float32)
 
 
 def bumpy(x: float, y: float) -> float:
@@ -445,3 +462,36 @@ def test_the_ray_outcome_map_leaves_the_texels_outside_the_islands_empty(tmp_pat
     assert result.dilated_texels > 0
     assert (normals[outside][..., 3] > 0).all()
     assert (outcomes[outside] == 0).all()
+
+
+# The high-poly is above the cage's reach and within the closest-surface search, so every ray falls back to the
+# closest surface. Rotating the low-poly and high-poly together, with the object space turned to match, must
+# find the same point on the high-poly, so the object space Position map is the same, and so are the counts.
+def test_a_closest_surface_hit_is_the_same_at_any_rotation(tmp_path: Path) -> None:
+    def bake(rotation: np.ndarray) -> tuple[native.BakeResult, np.ndarray]:
+        object_from_world = np.zeros((3, 4), dtype=np.float32)
+        object_from_world[:, :3] = rotation.T
+        baked = native.BakeGroup(
+            plane(1, rotation=rotation),
+            [plane(4, lambda x, y: NEAREST_GAP, rotation=rotation)],
+            cage_maximum=NEAREST_CAGE,
+            cage_inward=NEAREST_CAGE,
+        )
+        result, (image,) = run_bake(
+            tmp_path,
+            [native.MAP_POSITION],
+            [baked],
+            position_space=native.SPACE_OBJECT,
+            object_from_world=object_from_world.ravel(),
+            bit_depth=16,
+        )
+
+        return result, interior(image).astype(np.int64)
+
+    turned = rotation_about_x(0.4) @ rotation_about_z(0.3)
+    plain_result, plain = bake(np.identity(3, dtype=np.float32))
+    turned_result, rotated = bake(turned)
+
+    assert plain_result.nearest > 0 and plain_result.hits == 0
+    assert (turned_result.hits, turned_result.nearest) == (plain_result.hits, plain_result.nearest)
+    assert int(np.abs(plain - rotated).max()) <= 1

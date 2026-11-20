@@ -51,6 +51,10 @@ static const uint NEAREST_RAYS = 32;
 // π × (3 − √5), the increment that spaces a Fibonacci sphere evenly. It is deterministic and needs no seed.
 static const float GOLDEN_ANGLE = 2.39996322972865332;
 
+// A tangent shorter than this once it is made perpendicular to the projection direction is too
+// close to parallel to it, or to zero, to give the closest-surface fan a stable starting direction.
+static const float FAN_SIDE_MINIMUM = 1e-4;
+
 
 struct ProjectSettings {
     // AA samples in the tile, which is this dispatch's extent.
@@ -315,14 +319,33 @@ bool cast_along(
 }
 
 
-// One direction of the fan, spaced by the golden angle, so `NEAREST_RAYS`
-// directions cover the sphere about as evenly as that many directions can.
-float3 fan(uint index) {
+// One direction of the fan, spaced by the golden angle, so `NEAREST_RAYS` directions cover the sphere about as evenly
+// as that many directions can. The fan is placed around `axis`, starting from `side`, which both come from the
+// low-poly. So the fan turns with the object, and a closest-surface hit does not depend on how the object is rotated.
+float3 fan(uint index, float3 axis, float3 side) {
     float z = 1.0 - (2.0 * float(index) + 1.0) / float(NEAREST_RAYS);
     float radius = sqrt(max(1.0 - z * z, 0.0));
     float phi = float(index) * GOLDEN_ANGLE;
 
-    return float3(radius * cos(phi), radius * sin(phi), z);
+    return side * (radius * cos(phi)) + cross(axis, side) * (radius * sin(phi)) + axis * z;
+}
+
+
+// The fan's starting direction: the low-poly's tangent, made perpendicular to `axis`. If the tangent
+// is zero or parallel to `axis`, such as on a triangle with degenerate UVs, the world axis furthest
+// from `axis` is used instead. Only that texel's fan then depends on the object's rotation.
+float3 fan_side(float3 axis, float3 tangent) {
+    float3 side = tangent - axis * dot(tangent, axis);
+
+    if (length(side) > FAN_SIDE_MINIMUM) {
+        return normalize(side);
+    }
+
+    float3 size = abs(axis);
+    float3 furthest = size.x <= size.y && size.x <= size.z ? float3(1.0, 0.0, 0.0)
+        : (size.y <= size.z ? float3(0.0, 1.0, 0.0) : float3(0.0, 0.0, 1.0));
+
+    return normalize(furthest - axis * dot(furthest, axis));
 }
 
 
@@ -337,6 +360,7 @@ float3 fan(uint index) {
 bool nearest_surface(
     float3 origin,
     float3 axis,
+    float3 side,
     float reach,
     int low_material,
     out Projection answer,
@@ -352,7 +376,7 @@ bool nearest_surface(
         RayDesc desc;
         desc.Origin = origin;
         desc.TMin = 0.0;
-        desc.Direction = fan(index);
+        desc.Direction = fan(index, axis, side);
         desc.TMax = best;
 
         RayQuery<RAY_FLAG_NONE> query;
@@ -458,7 +482,9 @@ uint cast_sample(RasterSample sample, uint2 subtexel, out Projection answer, out
         }
     }
 
-    if (nearest_surface(position, direction, reach, a.material, answer, surface)) {
+    float3 tangent = a.tangent * weights.x + b.tangent * weights.y + c.tangent * weights.z;
+
+    if (nearest_surface(position, direction, fan_side(direction, tangent), reach, a.material, answer, surface)) {
         return OUTCOME_NEAREST;
     }
 
