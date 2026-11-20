@@ -17,6 +17,8 @@
 # ~~~
 
 
+import pytest
+
 from pathlib import Path
 from tests.test_blender_bake import bake_scene
 from tooling.lib.blender_session import Session, run
@@ -151,3 +153,33 @@ scenes.record("problems", problems)
         "check: no menu NOT_MT_a_menu",
         "check: anything is drawn from None",
     ]
+
+
+# Thickness casts its rays into the Spread cone but never culls, because the far side of a solid is a backface
+# from inside it. So with only Thickness selected, the Occlusion box draws Spread and not Ignore Backfaces.
+@pytest.mark.parametrize(
+    ("maps", "drawn"),
+    [
+        ({"THICKNESS"}, {"occlusion_cone", "thickness_distance"}),
+        ({"AMBIENT_OCCLUSION"}, {"occlusion_cone", "occlusion_cull_backfaces", "occlusion_distance"}),
+        ({"BENT_NORMAL"}, {"occlusion_cone", "occlusion_cull_backfaces", "occlusion_distance"}),
+    ],
+)
+def test_the_occlusion_box_draws_only_the_settings_its_maps_read(
+    blender: Session, tmp_path: Path, maps: set[str], drawn: set[str]
+) -> None:
+    script = bake_scene(tmp_path) + f"""
+scenes.call("object.uven_create_bake_set")
+settings.maps = {maps!r}
+def props(items):
+    for item in items:
+        if "prop" in item:
+            yield item["prop"]
+        yield from props(item.get("items") or [])
+recorded = scenes.record_draw(bpy.types.VIEW3D_PT_uven_bake_maps)
+scenes.record("props", sorted(props(recorded["items"])))
+"""
+    props = set(run(blender, script, tmp_path).results["props"])
+    gather = {"occlusion_cone", "occlusion_cull_backfaces", "occlusion_distance", "thickness_distance"}
+
+    assert props & gather == drawn

@@ -339,11 +339,12 @@ class VIEW3D_PT_uven_bake_maps(Panel):
             col.label(text="Occlusion")
             col.prop(settings, "occlusion_rays")
             col.prop(settings, "occlusion_bias")
-            col.prop(settings, "occlusion_cull_backfaces")
+            col.prop(settings, "occlusion_cone")
 
+            # Thickness never culls, because the far side of a solid is a backface from inside it.
             if selected & {"AMBIENT_OCCLUSION", "BENT_NORMAL"}:
+                col.prop(settings, "occlusion_cull_backfaces")
                 col.prop(settings, "occlusion_distance")
-                col.prop(settings, "occlusion_cone")
 
             if "THICKNESS" in selected:
                 col.prop(settings, "thickness_distance")
