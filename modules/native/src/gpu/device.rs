@@ -201,9 +201,11 @@ fn hold() -> Result<MutexGuard<'static, Option<Device>>, String> {
         .map_err(|_| "The GPU was left locked by an earlier failure. Restart Blender".to_string())
 }
 
-// A live device, held for the session and destroyed in `unregister()`. The field order is the drop
-// order, and it matters in two ways: `ash::Entry` owns `libvulkan`, so dropping it first would
-// unload the library under every function pointer loaded through it. And `Allocator` must return
+// A live device. The session's device stays in `SESSION` until the process ends, and a static is never
+// dropped, so `Drop` only runs for a device that a test opens itself. Python never unloads a native
+// library, so if the extension is disabled and enabled again, it uses the same device. The field order
+// is the drop order, and it matters in two ways: `ash::Entry` owns `libvulkan`, so dropping it first
+// would unload the library under every function pointer loaded through it. And `Allocator` must return
 // its memory before `destroy_device`, so it is an `Option` that this type's `Drop` can take.
 pub struct Device {
     pub allocator: Option<Allocator>,
@@ -233,23 +235,21 @@ impl Device {
         // creation for another reason would give two bug reports about one card.
         survey().as_ref().map_err(Clone::clone)?;
 
-        // SAFETY: every handle below is either stored in the returned `Device`,
-        // which destroys it, or destroyed on the error path before returning.
+        // SAFETY: every handle below is held by `opening` from when it is created, which destroys
+        // it on any early return, until the returned `Device` takes it and destroys it instead.
         unsafe {
             // A clone of the loader that lives as long as the process. It shares the same library handle,
             // so the `Entry` this device keeps can be dropped with it without unloading anything.
             let entry = loader()?.clone();
             let validating = validation_requested(&entry);
-            let instance = create_instance(&entry, validating)?;
-            let messenger = if validating {
-                Some(attach_messenger(&entry, &instance)?)
-            } else {
-                None
-            };
+            let mut opening = Opening::new(create_instance(&entry, validating)?);
+            let instance = opening.instance.clone();
+
+            if validating {
+                opening.messenger = Some(attach_messenger(&entry, &instance)?);
+            }
 
             let Some(physical) = choose(&instance) else {
-                instance.destroy_instance(None);
-
                 return Err("No graphics card supports Vulkan 1.3. Update your graphics driver".to_string());
             };
 
@@ -333,14 +333,11 @@ impl Device {
                     .push_next(&mut pipeline);
             }
 
-            let device = match instance.create_device(physical, &info, None) {
-                Ok(device) => device,
-                Err(error) => {
-                    instance.destroy_instance(None);
+            let device = instance
+                .create_device(physical, &info, None)
+                .map_err(|error| format!("Could not open the graphics card: {error}"))?;
 
-                    return Err(format!("Could not open the graphics card: {error}"));
-                }
-            };
+            opening.device = Some(device.clone());
 
             let acceleration = ash::khr::acceleration_structure::Device::new(&instance, &device);
             let queue = device.get_device_queue(queue_family, 0);
@@ -351,6 +348,8 @@ impl Device {
                     None,
                 )
                 .map_err(|error| format!("the command pool could not be created: {error}"))?;
+
+            opening.pool = Some(pool);
 
             let allocator = Allocator::new(&AllocatorCreateDesc {
                 instance: instance.clone(),
@@ -366,6 +365,8 @@ impl Device {
             let mut all = vk::PhysicalDeviceProperties2::default().push_next(&mut structure_properties);
 
             instance.get_physical_device_properties2(physical, &mut all);
+
+            let messenger = opening.finish();
 
             Ok(Device {
                 allocator: Some(allocator),
@@ -416,8 +417,8 @@ impl Device {
     // One command buffer, recorded, submitted and waited on. Every submit in the engine is a barrier between two phases
     // that must be ordered anyway, such as an upload before a build, so a fence is all the synchronisation it needs.
     pub fn submit<F: FnOnce(&ash::Device, vk::CommandBuffer)>(&self, record: F) -> Result<(), String> {
-        // SAFETY: the command buffer and fence are created, used and destroyed here,
-        // and the queue is waited on until it completes before either is freed.
+        // SAFETY: the command buffer is allocated and freed here. `run` returns only once
+        // the queue has completed it, or once recording, the submit or the wait has failed.
         unsafe {
             let info = vk::CommandBufferAllocateInfo::default()
                 .command_pool(self.pool)
@@ -428,6 +429,22 @@ impl Device {
                 .device
                 .allocate_command_buffers(&info)
                 .map_err(|error| format!("command buffer: {error}"))?[0];
+            let ran = self.run(command, record);
+
+            self.device.free_command_buffers(self.pool, &[command]);
+
+            ran
+        }
+    }
+
+    // SAFETY: `command` must be a primary command buffer from `self.pool` that is not in use.
+    unsafe fn run<F: FnOnce(&ash::Device, vk::CommandBuffer)>(
+        &self,
+        command: vk::CommandBuffer,
+        record: F,
+    ) -> Result<(), String> {
+        // SAFETY: the fence is created, used and destroyed here, after the wait on it.
+        unsafe {
             let begin = vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
 
             self.device
@@ -453,9 +470,62 @@ impl Device {
                 .and_then(|()| self.device.wait_for_fences(&[fence], true, u64::MAX));
 
             self.device.destroy_fence(fence, None);
-            self.device.free_command_buffers(self.pool, &commands);
 
             waited.map_err(|error| format!("submit: {}", self.noted(error)))
+        }
+    }
+}
+
+// The handles `Device::open` has created so far. If `open` returns early, dropping this destroys them in
+// the reverse order of their creation. `finish` empties it once the `Device` that destroys them is built.
+struct Opening {
+    instance: ash::Instance,
+    messenger: Option<(ash::ext::debug_utils::Instance, vk::DebugUtilsMessengerEXT)>,
+    device: Option<ash::Device>,
+    pool: Option<vk::CommandPool>,
+    finished: bool,
+}
+
+impl Opening {
+    fn new(instance: ash::Instance) -> Opening {
+        Opening {
+            instance,
+            messenger: None,
+            device: None,
+            pool: None,
+            finished: false,
+        }
+    }
+
+    // Returns the messenger, the one handle that moves into the `Device` and is not a clone.
+    fn finish(&mut self) -> Option<(ash::ext::debug_utils::Instance, vk::DebugUtilsMessengerEXT)> {
+        self.finished = true;
+
+        self.messenger.take()
+    }
+}
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+
+        // SAFETY: nothing has been submitted to the device yet, and every handle here was created by `open`.
+        unsafe {
+            if let Some(device) = &self.device {
+                if let Some(pool) = self.pool {
+                    device.destroy_command_pool(pool, None);
+                }
+
+                device.destroy_device(None);
+            }
+
+            if let Some((utils, messenger)) = self.messenger.take() {
+                utils.destroy_debug_utils_messenger(messenger, None);
+            }
+
+            self.instance.destroy_instance(None);
         }
     }
 }
