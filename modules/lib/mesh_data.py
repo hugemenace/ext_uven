@@ -20,8 +20,9 @@
 import numpy as np
 
 from mathutils import Matrix
-from typing import Any, cast
+from numpy.typing import NDArray
 from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, cast
 from bpy.types import Mesh, MeshUVLoopLayer, Object
 
 from .. import native
@@ -31,6 +32,9 @@ from ...common.mesh_arrays import (
     corner_pins, corner_uvs, loop_triangles, world_normals, world_tangents, world_positions, corner_selection,
     reversed_winding, read_attribute_rgba,
 )
+
+if TYPE_CHECKING:
+    from ..native import PackMesh
 
 
 # Which islands share a footprint is the user's choice and cannot be detected from the UVs, so it is marked on each
@@ -53,7 +57,7 @@ class PackTarget:
         self,
         mesh: Mesh,
         uv_map_name: str,
-        native_mesh: Any,
+        native_mesh: "PackMesh",
         object_name: str,
         non_uniform_scale: bool,
     ) -> None:
@@ -71,7 +75,7 @@ class PackTarget:
 
 # Marshalling goes through loop triangles, so Blender does the triangulation. Every
 # buffer is a preallocated flat array, to avoid per-element Python loops on the hot path.
-def marshal_mesh(mesh: Mesh, uv_layer: MeshUVLoopLayer, matrix_world: Matrix) -> Any:
+def marshal_mesh(mesh: Mesh, uv_layer: MeshUVLoopLayer, matrix_world: Matrix) -> "PackMesh":
     triangle_loops, triangle_vertices, triangle_polygons = loop_triangles(mesh)
 
     polygon_selection = np.empty(len(mesh.polygons), dtype=bool)
@@ -90,7 +94,7 @@ def marshal_mesh(mesh: Mesh, uv_layer: MeshUVLoopLayer, matrix_world: Matrix) ->
     )
 
 
-def read_stack_groups(mesh: Mesh) -> Any:
+def read_stack_groups(mesh: Mesh) -> NDArray[np.int32]:
     groups = np.zeros(len(mesh.polygons), dtype=np.int32)
     attribute = mesh.attributes.get(STACK_ATTRIBUTE)
 
@@ -100,7 +104,7 @@ def read_stack_groups(mesh: Mesh) -> Any:
     return groups
 
 
-def write_stack_groups(mesh: Mesh, groups: Any) -> None:
+def write_stack_groups(mesh: Mesh, groups: NDArray[np.int32]) -> None:
     attribute = mesh.attributes.get(STACK_ATTRIBUTE)
 
     if attribute is not None and (attribute.domain != "FACE" or attribute.data_type != "INT"):

@@ -22,10 +22,12 @@ import gpu
 import hashlib
 import numpy as np
 
-from typing import Any, cast
+from gpu.types import GPUBatch
+from numpy.typing import NDArray
 from dataclasses import dataclass
+from typing import Any, NamedTuple, cast
 from gpu_extras.batch import batch_for_shader
-from bpy.types import Depsgraph, Object, Scene, SpaceView3D
+from bpy.types import Mesh, Image, Scene, Object, Depsgraph, SpaceView3D, MeshUVLoopLayer
 
 from . import shared
 from .. import native
@@ -43,18 +45,35 @@ SHELL_COLOUR = (0.35, 0.65, 1.0, 0.25)
 PAINT_POLL_SECONDS = 0.25
 
 
+class _Geometry(NamedTuple):
+    positions: NDArray[np.float32]
+    triangles: NDArray[np.int32]
+    normals: NDArray[np.float32]
+    vertex_uvs: NDArray[np.float32]
+
+
+# The low-poly's name and the UV map.
+_GeometryKey = tuple[str, str]
+
+# The geometry key, the cage map's name and the paint token.
+_WeightsKey = tuple[_GeometryKey | None, str, bytes | None]
+
+# The weights key and the group's two cage distances.
+_BatchKey = tuple[_WeightsKey | None, float, float]
+
+
 @dataclass
 class _Shell:
-    handle: Any = None
-    geometry: Any = None
-    geometry_key: Any = None
-    weights: Any = None
-    weights_key: Any = None
-    batch: Any = None
-    key: Any = None
+    handle: object | None = None
+    geometry: _Geometry | None = None
+    geometry_key: _GeometryKey | None = None
+    weights: NDArray[np.float32] | None = None
+    weights_key: _WeightsKey | None = None
+    batch: GPUBatch | None = None
+    key: _BatchKey | None = None
     # The cage map's pixels as `_poll_paint` last read them. It is part of the
     # weights key, so a stroke rebuilds the shell the same way as any other change.
-    paint_token: Any = None
+    paint_token: bytes | None = None
 
 
 _shell = _Shell()
@@ -141,7 +160,7 @@ def _draw() -> None:
 #   batch     the shell itself. The group's two distances change it, while a slider is dragged.
 #
 # So a slider drag costs one multiply-add over the vertices and an upload, with no mesh evaluation and no image read.
-def _resolve_batch(settings: UvenBakeSet, group: UvenBakeGroup, low: Object) -> Any:
+def _resolve_batch(settings: UvenBakeSet, group: UvenBakeGroup, low: Object) -> GPUBatch | None:
     geometry = _resolve_geometry(settings, low)
 
     if geometry is None:
@@ -164,7 +183,7 @@ def _resolve_batch(settings: UvenBakeSet, group: UvenBakeGroup, low: Object) -> 
 
 
 # The active group's low-poly is in the key, so switching groups rebuilds the shell without a handler of its own.
-def _resolve_geometry(settings: UvenBakeSet, low: Object) -> Any:
+def _resolve_geometry(settings: UvenBakeSet, low: Object) -> _Geometry | None:
     key = (low.name, settings.uv_map)
 
     if _shell.geometry is not None and _shell.geometry_key == key:
@@ -176,21 +195,20 @@ def _resolve_geometry(settings: UvenBakeSet, low: Object) -> Any:
     return _shell.geometry
 
 
-def _resolve_weights(settings: UvenBakeSet, geometry: tuple[Any, Any, Any, Any]) -> Any:
-    _, _, _, vertex_uvs = geometry
+def _resolve_weights(settings: UvenBakeSet, geometry: _Geometry) -> NDArray[np.float32] | None:
     key = (_shell.geometry_key, getattr(settings.cage_map, "name", ""), _shell.paint_token)
 
     if _shell.weights is not None and _shell.weights_key == key:
         return _shell.weights
 
-    _shell.weights = None if settings.cage_map is None else _sample_map(settings.cage_map, vertex_uvs)
+    _shell.weights = None if settings.cage_map is None else _sample_map(settings.cage_map, geometry.vertex_uvs)
     _shell.weights_key = key
 
     return _shell.weights
 
 
 # Everything the shell is built from that a brush stroke or a cage distance does not change.
-def _build_geometry(settings: UvenBakeSet, low: Object) -> tuple[Any, Any, Any, Any] | None:
+def _build_geometry(settings: UvenBakeSet, low: Object) -> _Geometry | None:
     depsgraph = bpy.context.evaluated_depsgraph_get()
 
     with temporary_mesh(low, depsgraph) as mesh:
@@ -216,17 +234,17 @@ def _build_geometry(settings: UvenBakeSet, low: Object) -> tuple[Any, Any, Any, 
             triangles,
         ).reshape(-1, 3)
 
-        return positions, triangles, normals, _vertex_uvs(mesh, uv_layer, positions.shape[0])
+        return _Geometry(positions, triangles, normals, _vertex_uvs(mesh, uv_layer, positions.shape[0]))
 
 
-def _build_batch(geometry: tuple[Any, Any, Any, Any], weights: Any, group: UvenBakeGroup) -> Any:
+def _build_batch(geometry: _Geometry, weights: NDArray[np.float32] | None, group: UvenBakeGroup) -> GPUBatch:
     positions, triangles, normals, _ = geometry
     shell = positions + normals * _offsets(group, weights, positions.shape[0]).reshape(-1, 1)
 
     return batch_for_shader(
         gpu.shader.from_builtin("UNIFORM_COLOR"),
         "TRIS",
-        {"pos": shell.astype(np.float32)},
+        cast(Any, {"pos": shell.astype(np.float32)}),
         indices=triangles.reshape(-1, 3),
     )
 
@@ -234,7 +252,7 @@ def _build_batch(geometry: tuple[Any, Any, Any, Any], weights: Any, group: UvenB
 # One distance per vertex, resolved the same way as the bake: the set's painted map between the group's two
 # offsets. With no map assigned, that is the maximum everywhere, which is also what a missing map means to
 # the bake. An unpainted map is mid-grey and reads as the middle of the range (`paint_maps.CREATED_AT`).
-def _offsets(group: UvenBakeGroup, weights: Any | None, vertex_count: int) -> Any:
+def _offsets(group: UvenBakeGroup, weights: NDArray[np.float32] | None, vertex_count: int) -> NDArray[np.float32]:
     if weights is None:
         return np.full(vertex_count, group.cage_maximum, dtype=np.float32)
 
@@ -243,7 +261,7 @@ def _offsets(group: UvenBakeGroup, weights: Any | None, vertex_count: int) -> An
 
 # One UV per vertex and not per corner, because this is a viewport shell and not the bake's
 # sample. The UVs are kept with the geometry, so a brush stroke only reads the image again.
-def _vertex_uvs(mesh: Any, uv_layer: Any, vertex_count: int) -> Any:
+def _vertex_uvs(mesh: Mesh, uv_layer: MeshUVLoopLayer, vertex_count: int) -> NDArray[np.float32]:
     corner_verts = np.empty(len(mesh.loops), dtype=np.int32)
     mesh.loops.foreach_get("vertex_index", corner_verts)
 
@@ -255,7 +273,7 @@ def _vertex_uvs(mesh: Any, uv_layer: Any, vertex_count: int) -> Any:
 
 
 # The shell is only drawn in the viewport, so it samples the nearest texel and not bilinearly as the bake does.
-def _sample_map(image: Any, vertex_uvs: Any) -> Any | None:
+def _sample_map(image: Image, vertex_uvs: NDArray[np.float32]) -> NDArray[np.float32] | None:
     width, height = images.image_size(image)
     values = images.read_data_values(image)
 

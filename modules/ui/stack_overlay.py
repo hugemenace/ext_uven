@@ -22,12 +22,14 @@ import blf
 import gpu
 import numpy as np
 
-from typing import Any, cast
+from gpu.types import GPUBatch
 from colorsys import hsv_to_rgb
+from numpy.typing import NDArray
 from dataclasses import dataclass
 from collections.abc import Sequence
+from typing import Any, NamedTuple, cast
 from gpu_extras.batch import batch_for_shader
-from bpy.types import Depsgraph, Object, Scene, SpaceImageEditor
+from bpy.types import Mesh, Scene, Object, Region, Depsgraph, SpaceImageEditor
 
 from . import shared
 from .. import native
@@ -67,12 +69,36 @@ FILL_SATURATION = 0.8
 LABEL_SATURATION = 0.45
 
 
+# One mesh's stacked triangle corners, in UV space, with each corner's stack
+# group, each triangle's source face, and the mesh as the native module reads it.
+class _MeshRead(NamedTuple):
+    corners: NDArray[np.float32]
+    corner_groups: NDArray[np.int32]
+    polygons: NDArray[np.int32]
+    native_mesh: "native.PackMesh"
+
+
+class _Label(NamedTuple):
+    u: float
+    v: float
+    group: int
+
+
+class _State(NamedTuple):
+    fill: GPUBatch
+    labels: list[_Label]
+
+
+# The names of the meshes in Edit Mode, and the UV map.
+_StateKey = tuple[tuple[str, ...], str]
+
+
 @dataclass
 class _StackOverlay:
-    fill_handle: Any = None
-    label_handle: Any = None
-    state: Any = None
-    state_key: Any = None
+    fill_handle: object | None = None
+    label_handle: object | None = None
+    state: _State | None = None
+    state_key: _StateKey | None = None
 
 
 _overlay = _StackOverlay()
@@ -131,7 +157,7 @@ def _draw_fill() -> None:
         return
 
     gpu.state.blend_set("ALPHA")
-    state[0].draw(gpu.shader.from_builtin("SMOOTH_COLOR"))
+    state.fill.draw(gpu.shader.from_builtin("SMOOTH_COLOR"))
     gpu.state.blend_set("NONE")
 
 
@@ -156,7 +182,7 @@ def _draw_labels() -> None:
     size = LABEL_SIZE * preferences.system.ui_scale
     blf.size(font_id, size)
 
-    for x, y, group in _cluster(state[1], region, size * CLUSTER_CELLS):
+    for x, y, group in _cluster(state.labels, region, size * CLUSTER_CELLS):
         text = str(group)
         width, height = blf.dimensions(font_id, text)
 
@@ -167,7 +193,7 @@ def _draw_labels() -> None:
 # bmesh. So the evaluated mesh is the only place a vectorised read can get the UVs on screen, and it also carries
 # `uven_stack`. The key holds what the depsgraph handler cannot detect: which meshes are in Edit Mode and which
 # UV map the packer uses. Every other change arrives as a depsgraph update, which invalidates the cache.
-def _resolve_state() -> Any:
+def _resolve_state() -> _State | None:
     settings = _settings()
 
     if settings is None:
@@ -189,9 +215,9 @@ def _resolve_state() -> Any:
     return _overlay.state
 
 
-def _build_state(objects: Sequence[Object], settings: UvenPackSettings) -> Any:
+def _build_state(objects: Sequence[Object], settings: UvenPackSettings) -> _State | None:
     depsgraph = bpy.context.evaluated_depsgraph_get()
-    reads: list[tuple[Any, Any, Any, Any]] = []
+    reads: list[_MeshRead] = []
 
     for obj in objects:
         with temporary_mesh(obj, depsgraph) as mesh:
@@ -203,16 +229,16 @@ def _build_state(objects: Sequence[Object], settings: UvenPackSettings) -> Any:
     if not reads:
         return None
 
-    corners = np.concatenate([read[0] for read in reads])
-    corner_groups = np.concatenate([read[1] for read in reads])
+    corners = np.concatenate([read.corners for read in reads])
+    corner_groups = np.concatenate([read.corner_groups for read in reads])
 
-    return _build_batch(corners, corner_groups), _build_labels(reads, settings)
+    return _State(_build_batch(corners, corner_groups), _build_labels(reads, settings))
 
 
 # Triangle corners and not faces, because a batch draws corners and the marshalled mesh is indexed
 # by them. Faces outside a group are dropped here, so everything after this is stacked geometry
 # only. The source faces are kept, because they place the island analysis back on screen.
-def _read_mesh(mesh: Any, obj: Object, settings: UvenPackSettings) -> tuple[Any, Any, Any, Any] | None:
+def _read_mesh(mesh: Mesh, obj: Object, settings: UvenPackSettings) -> _MeshRead | None:
     uv_layer = resolve_uv_layer(mesh, settings.uv_map)
 
     if uv_layer is None or len(mesh.polygons) == 0:
@@ -241,7 +267,7 @@ def _read_mesh(mesh: Any, obj: Object, settings: UvenPackSettings) -> tuple[Any,
     uvs = corner_uvs(uv_layer).reshape(-1, 2)
     loops = triangle_loops.reshape(-1, 3)[stacked].ravel()
 
-    return (
+    return _MeshRead(
         uvs[loops],
         np.repeat(triangle_groups[stacked], 3),
         triangle_polygons[stacked],
@@ -249,7 +275,7 @@ def _read_mesh(mesh: Any, obj: Object, settings: UvenPackSettings) -> tuple[Any,
     )
 
 
-def _build_batch(corners: Any, corner_groups: Any) -> Any:
+def _build_batch(corners: NDArray[np.float32], corner_groups: NDArray[np.int32]) -> GPUBatch:
     positions = np.zeros((corners.shape[0], 3), dtype=np.float32)
     positions[:, :2] = corners
     colours = np.empty((corners.shape[0], 4), dtype=np.float32)
@@ -268,9 +294,9 @@ def _build_batch(corners: Any, corner_groups: Any) -> Any:
 # One label per island, at the island's own centre, so a stack that was offset by a tile is numbered where it
 # is. The native module decides which faces make an island, so these are the same islands a pack would see.
 # The labels are in UV space, because only UV space can be cached: the position on screen depends on the zoom.
-def _build_labels(reads: list[tuple[Any, Any, Any, Any]], settings: UvenPackSettings) -> list[Any]:
+def _build_labels(reads: Sequence[_MeshRead], settings: UvenPackSettings) -> list[_Label]:
     selection = native.island_selection(
-        [read[3] for read in reads],
+        [read.native_mesh for read in reads],
         native.PackSettings(
             resolution_x=settings.resolution_x,
             resolution_y=settings.resolution_y,
@@ -282,21 +308,21 @@ def _build_labels(reads: list[tuple[Any, Any, Any, Any]], settings: UvenPackSett
     sums = np.zeros((groups.size, 2), dtype=np.float64)
     counts = np.zeros(groups.size, dtype=np.float64)
 
-    for index, (corners, _, polygons, _) in enumerate(reads):
+    for index, read in enumerate(reads):
         # One island index per corner, and then only the corners in an island, since a degenerate face belongs to none.
-        islands = np.repeat(selection.mesh_polygons(index)[polygons], 3)
+        islands = np.repeat(selection.mesh_polygons(index)[read.polygons], 3)
         found = islands >= 0
         islands = islands[found]
 
         for axis in (0, 1):
-            sums[:, axis] += np.bincount(islands, weights=corners[found, axis], minlength=groups.size)
+            sums[:, axis] += np.bincount(islands, weights=read.corners[found, axis], minlength=groups.size)
 
         counts += np.bincount(islands, minlength=groups.size)
 
     labelled = (groups > 0) & (counts > 0)
     centres = sums[labelled] / counts[labelled].reshape(-1, 1)
 
-    return [(float(u), float(v), int(group)) for (u, v), group in zip(centres, groups[labelled], strict=True)]
+    return [_Label(float(u), float(v), int(group)) for (u, v), group in zip(centres, groups[labelled], strict=True)]
 
 
 # Two versions of the same hue: the eye groups islands by the fill, and the number must stay readable on top of it.
@@ -310,7 +336,7 @@ def _label_colour(group: int) -> tuple[float, float, float]:
 
 # Screen cells at the size the numbers are drawn. Each cell gets one
 # number per group, placed at the mean of the labels it replaces.
-def _cluster(labels: list[Any], region: Any, radius: float) -> list[tuple[float, float, int]]:
+def _cluster(labels: Sequence[_Label], region: Region, radius: float) -> list[tuple[float, float, int]]:
     cells: dict[tuple[int, int, int], list[float]] = {}
 
     for u, v, group in labels:

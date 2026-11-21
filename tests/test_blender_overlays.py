@@ -130,7 +130,7 @@ def resolve():
         third = overlay._resolve_state()
     scenes.record("kept", first is second)
     scenes.record("rebuilt", third is not first)
-    scenes.record("labels", sorted([round(u, 4), round(v, 4), group] for u, v, group in third[1]))
+    scenes.record("labels", sorted([round(u, 4), round(v, 4), group] for u, v, group in third.labels))
 scenes.in_edit_mode([grid], resolve)
 """
     results = run(blender, "import bpy\n" + script, tmp_path).results
