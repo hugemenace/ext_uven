@@ -177,9 +177,9 @@ mod tests {
         let path = std::env::temp_dir().join(name);
         write_png(&path, width, height, pixels, depth, space, layout, dither).expect("write");
 
-        let decoder = png::Decoder::new(File::open(&path).expect("open"));
+        let decoder = png::Decoder::new(std::io::BufReader::new(File::open(&path).expect("open")));
         let mut reader = decoder.read_info().expect("header");
-        let mut data = vec![0; reader.output_buffer_size()];
+        let mut data = vec![0; reader.output_buffer_size().expect("the frame fits in memory")];
         let info = reader.next_frame(&mut data).expect("frame");
 
         std::fs::remove_file(&path).ok();

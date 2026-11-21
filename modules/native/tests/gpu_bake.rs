@@ -706,8 +706,10 @@ fn run(groups: &[BakeGroupInput], settings: &BakeSettings) -> Option<Result<Bake
 // down would pass every test whose fixture is symmetric, and none of the ones that matter.
 fn decoded(path: &PathBuf) -> (u32, u32, usize, Vec<f32>) {
     let file = std::fs::File::open(path).expect("the bake wrote its map");
-    let mut reader = png::Decoder::new(file).read_info().expect("the file is a PNG");
-    let mut raw = vec![0u8; reader.output_buffer_size()];
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("the file is a PNG");
+    let mut raw = vec![0u8; reader.output_buffer_size().expect("the frame fits in memory")];
     let info = reader.next_frame(&mut raw).expect("the frame decodes");
 
     assert_eq!(info.bit_depth, png::BitDepth::Sixteen, "the set bakes at sixteen bits");
