@@ -78,12 +78,15 @@ def set_enabled(enabled: bool) -> None:
 
 # This clears what the keys cannot detect: the evaluated mesh, which a modifier or a transform
 # changes under the same object name, and the map sample, which a paint stroke changes under
-# the same image name. Every other change rebuilds through the keys in `_resolve_batch`.
+# the same image name. The shell built from them is cleared too, because its key holds the same
+# values after the rebuild. Every other change rebuilds through the keys in `_resolve_batch`.
 def invalidate() -> None:
     _shell.geometry = None
     _shell.geometry_key = None
     _shell.weights = None
     _shell.weights_key = None
+    _shell.batch = None
+    _shell.key = None
 
     refresh()
 

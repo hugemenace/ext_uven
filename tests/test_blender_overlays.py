@@ -115,6 +115,76 @@ scenes.record("painted", rounded(overlay._offsets(group, weights, len(positions)
     assert results["painted"] == [0.0602] * 4
 
 
+# The state is built once and kept until a change the key holds, or an invalidation. Recording the
+# drawing replaces `gpu` and `batch_for_shader`, so the fill batch can be built in background Blender.
+def test_the_stack_overlay_keeps_its_state_until_it_is_invalidated(blender: Session, tmp_path: Path) -> None:
+    script = PACK_SCENE + """
+uven_scenes.select_quads(grid, [0, 2])
+scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))
+overlay = scenes.addon("modules.ui.stack_overlay")
+def resolve():
+    with scenes.recorded_drawing():
+        first = overlay._resolve_state()
+        second = overlay._resolve_state()
+        overlay.invalidate()
+        third = overlay._resolve_state()
+    scenes.record("kept", first is second)
+    scenes.record("rebuilt", third is not first)
+    scenes.record("labels", sorted([round(u, 4), round(v, 4), group] for u, v, group in third[1]))
+scenes.in_edit_mode([grid], resolve)
+"""
+    results = run(blender, "import bpy\n" + script, tmp_path).results
+
+    assert results == {"kept": True, "rebuilt": True, "labels": [[0.025, 0.025, 1], [0.225, 0.025, 1]]}
+
+
+def test_the_stack_overlay_has_no_state_without_a_stack(blender: Session, tmp_path: Path) -> None:
+    script = PACK_SCENE + """
+overlay = scenes.addon("modules.ui.stack_overlay")
+scenes.record("state", scenes.in_edit_mode([grid], overlay._resolve_state))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {"state": None}
+
+
+# Each of the shell's three caches is rebuilt only by a change to its own key or to a key above it.
+def test_the_cage_overlay_rebuilds_only_the_caches_a_change_reaches(blender: Session, tmp_path: Path) -> None:
+    script = bake_scene(tmp_path) + """
+scenes.call("object.uven_create_bake_set")
+group = settings.groups[0]
+overlay = scenes.addon("modules.ui.overlays")
+shell = overlay._shell
+def snapshot():
+    batch = overlay._resolve_batch(settings, group, low)
+    return {"geometry": shell.geometry, "weights": shell.weights, "batch": batch}
+def changed(before, after):
+    return sorted(name for name in before if before[name] is not after[name])
+with scenes.recorded_drawing():
+    overlay.invalidate()
+    first = snapshot()
+    scenes.record("weights sampled", shell.weights is not None)
+    scenes.record("same", changed(first, snapshot()))
+    group.cage_maximum += 0.05
+    second = snapshot()
+    scenes.record("distance", changed(first, second))
+    shell.paint_token = b"stroke"
+    third = snapshot()
+    scenes.record("stroke", changed(second, third))
+    overlay.invalidate()
+    scenes.record("invalidated", changed(third, snapshot()))
+"""
+    results = run(blender, script, tmp_path).results
+
+    assert results == {
+        "weights sampled": True,
+        "same": [],
+        "distance": ["batch"],
+        "stroke": ["batch", "weights"],
+        "invalidated": ["batch", "geometry", "weights"],
+    }
+
+
 @pytest.mark.parametrize(
     ("settings", "flag", "module", "handle"),
     [
