@@ -44,7 +44,7 @@ INTEGER_ARRAYS = {"triangle_loops", "triangle_vertices", "triangle_polygons", "p
 
 def mesh(**changes: Any) -> native.BakeMesh:
     arrays = {**ONE_TRIANGLE, **changes}
-    options = {
+    options: dict[str, Any] = {
         name: np.array(value, dtype=np.int32 if name in INTEGER_ARRAYS else np.float32)
         for name, value in arrays.items()
         if name != "attribute_corners"

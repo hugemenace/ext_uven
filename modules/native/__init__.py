@@ -25,8 +25,10 @@ from ...common.native import load_into
 # `register()` adds the native module's exports to this module's globals.
 # These declarations give them types and have no runtime definition.
 if TYPE_CHECKING:
+    import numpy as np
+
+    from numpy.typing import NDArray
     from collections.abc import Sequence
-    from typing import Any
 
     ROTATION_NONE: int
     ROTATION_AXIS_ALIGNED: int
@@ -104,15 +106,15 @@ if TYPE_CHECKING:
 
         def __init__(
             self,
-            triangle_loops: Any,
-            triangle_vertices: Any,
-            triangle_polygons: Any,
-            corner_uvs: Any,
-            vertex_positions: Any,
-            polygon_selection: Any,
-            corner_pinned: Any,
-            corner_selected: Any,
-            polygon_stack_group: Any,
+            triangle_loops: NDArray[np.int32],
+            triangle_vertices: NDArray[np.int32],
+            triangle_polygons: NDArray[np.int32],
+            corner_uvs: NDArray[np.float32],
+            vertex_positions: NDArray[np.float32],
+            polygon_selection: NDArray[np.bool],
+            corner_pinned: NDArray[np.bool],
+            corner_selected: NDArray[np.bool],
+            polygon_stack_group: NDArray[np.int32],
         ) -> None: ...
 
     class PackSettings:
@@ -169,7 +171,7 @@ if TYPE_CHECKING:
         density_target: float
         settle_failure: str | None
 
-        def mesh_uvs(self, index: int) -> Any: ...
+        def mesh_uvs(self, index: int) -> NDArray[np.float32]: ...
 
     # How the search ended. It holds no UVs, because they were written to the mesh as the search found them.
     class PackResult:
@@ -190,7 +192,7 @@ if TYPE_CHECKING:
         selected: list[bool]
         stack_groups: list[int]
 
-        def mesh_polygons(self, index: int) -> Any: ...
+        def mesh_polygons(self, index: int) -> NDArray[np.int32]: ...
 
     def island_selection(meshes: Sequence[PackMesh], settings: PackSettings) -> IslandSelection: ...
 
@@ -250,16 +252,16 @@ if TYPE_CHECKING:
 
         def __init__(
             self,
-            triangle_loops: Any,
-            triangle_vertices: Any,
-            triangle_polygons: Any,
-            vertex_positions: Any,
-            corner_normals: Any,
-            corner_uvs: Any | None = None,
-            corner_tangents: Any | None = None,
-            bitangent_signs: Any | None = None,
-            polygon_materials: Any | None = None,
-            attribute: Any | None = None,
+            triangle_loops: NDArray[np.int32],
+            triangle_vertices: NDArray[np.int32],
+            triangle_polygons: NDArray[np.int32],
+            vertex_positions: NDArray[np.float32],
+            corner_normals: NDArray[np.float32],
+            corner_uvs: NDArray[np.float32] | None = None,
+            corner_tangents: NDArray[np.float32] | None = None,
+            bitangent_signs: NDArray[np.float32] | None = None,
+            polygon_materials: NDArray[np.int32] | None = None,
+            attribute: NDArray[np.float32] | None = None,
             attribute_corners: bool = False,
         ) -> None: ...
 
@@ -285,11 +287,11 @@ if TYPE_CHECKING:
             maps: Sequence[int],
             map_paths: Sequence[str],
             ssaa: int = 1,
-            cage_map: Any | None = None,
+            cage_map: NDArray[np.float32] | None = None,
             cage_map_size: tuple[int, int] = (0, 0),
-            occluders: Sequence[Any] = (),
+            occluders: Sequence[BakeMesh] = (),
             average_sources: bool = False,
-            skew_map: Any | None = None,
+            skew_map: NDArray[np.float32] | None = None,
             skew_map_size: tuple[int, int] = (0, 0),
             hit_policy: int = 1,
             max_hit_angle: float | None = None,
@@ -307,9 +309,9 @@ if TYPE_CHECKING:
             position_scale: float | None = None,
             derivative_scale: float = 1.0,
             id_source: int = 0,
-            material_colours: Any | None = None,
-            object_from_world: Any | None = None,
-            object_normals_from_world: Any | None = None,
+            material_colours: NDArray[np.float32] | None = None,
+            object_from_world: NDArray[np.float32] | None = None,
+            object_normals_from_world: NDArray[np.float32] | None = None,
             bent_tangent_space: bool = True,
             bent_hemisphere: bool = True,
             occlusion_rays: int = 64,
@@ -358,9 +360,9 @@ if TYPE_CHECKING:
         skipped_triangles: int
 
         def __init__(self, low: BakeMesh, settings: ShadeSettings) -> None: ...
-        def add_socket(self, key: str, shaded: Any) -> None: ...
+        def add_socket(self, key: str, shaded: NDArray[np.float32]) -> None: ...
         def add_constant(self, key: str, value: tuple[float, float, float]) -> None: ...
-        def add_sheet(self, key: str, pixels: Any, width: int, height: int) -> None: ...
+        def add_sheet(self, key: str, pixels: NDArray[np.float32], width: int, height: int) -> None: ...
         def has_source(self, key: str) -> bool: ...
 
         def write(
@@ -408,24 +410,26 @@ if TYPE_CHECKING:
         def is_finished(self) -> bool: ...
         def take_result(self) -> BakeResult: ...
 
-    def averaged_normals(vertex_positions: Any, triangle_vertices: Any) -> Any: ...
+    def averaged_normals(
+        vertex_positions: NDArray[np.float32], triangle_vertices: NDArray[np.int32],
+    ) -> NDArray[np.float32]: ...
 
     # Each output vertex, triangle and corner as the index of the input element it came from,
     # the triangles as output vertex indices, and each corner's normal. Every array is flat.
     class PlanarDecimation:
-        vertex_sources: Any
-        triangle_vertices: Any
-        triangle_sources: Any
-        corner_sources: Any
-        corner_normals: Any
+        vertex_sources: NDArray[np.uint32]
+        triangle_vertices: NDArray[np.uint32]
+        triangle_sources: NDArray[np.uint32]
+        corner_sources: NDArray[np.uint32]
+        corner_normals: NDArray[np.float32]
 
     def planar_decimate(
-        vertex_positions: Any,
-        triangle_vertices: Any,
-        triangle_loops: Any,
-        corner_normals: Any,
-        triangle_groups: Any,
-        sharp_edges: Any,
+        vertex_positions: NDArray[np.float32],
+        triangle_vertices: NDArray[np.int32],
+        triangle_loops: NDArray[np.int32],
+        corner_normals: NDArray[np.float32],
+        triangle_groups: NDArray[np.int32],
+        sharp_edges: NDArray[np.int32],
         max_angle: float,
         margin: int,
     ) -> PlanarDecimation: ...

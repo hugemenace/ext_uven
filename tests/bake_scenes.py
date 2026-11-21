@@ -66,7 +66,7 @@ def plane(
     steps = np.linspace(0.0, 1.0, cells + 1)
     unscaled = np.array([[x, y, height(x, y)] for y in steps for x in steps], dtype=np.float32)
     turn = np.identity(3, dtype=np.float32) if rotation is None else rotation
-    positions = (unscaled * size) @ turn.T
+    positions = np.asarray((unscaled * size) @ turn.T, dtype=np.float32)
     triangles: list[tuple[int, int, int]] = []
     polygons: list[int] = []
 
