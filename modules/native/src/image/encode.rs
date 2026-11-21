@@ -16,9 +16,10 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+use std::ffi::OsString;
 use std::fs::File;
-use std::io::BufWriter;
-use std::path::Path;
+use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
 
 use png::EncodingError;
 
@@ -121,19 +122,70 @@ pub fn write_png(
         }
     }
 
-    let mut encoder = png::Encoder::new(BufWriter::new(File::create(path)?), width, height);
-    encoder.set_color(match layout {
+    let color = match layout {
         Layout::Rgb => png::ColorType::Rgb,
         Layout::Rgba => png::ColorType::Rgba,
         Layout::GreyAlpha => png::ColorType::GrayscaleAlpha,
-    });
-    encoder.set_depth(if sixteen_bit {
+    };
+    let bit_depth = if sixteen_bit {
         png::BitDepth::Sixteen
     } else {
         png::BitDepth::Eight
-    });
+    };
 
-    encoder.write_header()?.write_image_data(&data)
+    replace(path, |file| {
+        let mut buffered = BufWriter::new(file);
+
+        encode(&mut buffered, width, height, color, bit_depth, &data)?;
+
+        buffered.into_inner().map_err(|error| error.into_error())?.sync_all()?;
+
+        Ok(())
+    })
+}
+
+// `finish` writes the last chunk and flushes, and returns any error from either. The writer's `Drop`
+// would also write the last chunk, but it discards any error, so a full disk would go unseen.
+fn encode<W: Write>(
+    output: W,
+    width: u32,
+    height: u32,
+    color: png::ColorType,
+    bit_depth: png::BitDepth,
+    data: &[u8],
+) -> Result<(), EncodingError> {
+    let mut encoder = png::Encoder::new(output, width, height);
+    encoder.set_color(color);
+    encoder.set_depth(bit_depth);
+
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(data)?;
+
+    writer.finish()
+}
+
+// Writes a temporary file beside `path` and renames it into place only if `write`
+// succeeds, so a write that fails part way leaves the previous bake's file as it was. The
+// temporary file is in the same folder so that the rename does not cross file systems.
+fn replace(path: &Path, write: impl FnOnce(&mut File) -> Result<(), EncodingError>) -> Result<(), EncodingError> {
+    let temporary = temporary_path(path);
+    let written = File::create(&temporary)
+        .map_err(EncodingError::from)
+        .and_then(|mut file| write(&mut file))
+        .and_then(|()| std::fs::rename(&temporary, path).map_err(EncodingError::from));
+
+    if written.is_err() {
+        std::fs::remove_file(&temporary).ok();
+    }
+
+    written
+}
+
+fn temporary_path(path: &Path) -> PathBuf {
+    let mut name = path.file_name().map(OsString::from).unwrap_or_default();
+    name.push(".partial");
+
+    path.with_file_name(name)
 }
 
 #[cfg(test)]
@@ -185,6 +237,88 @@ mod tests {
         std::fs::remove_file(&path).ok();
 
         (info, data)
+    }
+
+    // Accepts `limit` bytes, then fails every write and flush, as a disk that fills up would.
+    struct FullDisk {
+        written: Vec<u8>,
+        limit: usize,
+    }
+
+    impl Write for FullDisk {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let room = self.limit - self.written.len();
+
+            if room == 0 {
+                return Err(std::io::Error::from(std::io::ErrorKind::StorageFull));
+            }
+
+            let taken = bytes.len().min(room);
+            self.written.extend_from_slice(&bytes[..taken]);
+
+            Ok(taken)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            if self.written.len() == self.limit {
+                Err(std::io::Error::from(std::io::ErrorKind::StorageFull))
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    fn encode_quad(output: impl Write) -> Result<(), EncodingError> {
+        let data = [0u8; 16];
+
+        encode(output, 2, 2, png::ColorType::Rgba, png::BitDepth::Eight, &data)
+    }
+
+    // The last chunk is the twelve bytes of `IEND`, which `finish` writes, so a limit
+    // one byte short of the whole file makes the last write the one that fails.
+    #[test]
+    fn a_write_that_fails_on_the_last_chunk_is_an_error() {
+        let mut whole = Vec::new();
+        encode_quad(&mut whole).expect("encode");
+
+        let mut disk = FullDisk {
+            written: Vec::new(),
+            limit: whole.len() - 1,
+        };
+
+        assert!(encode_quad(&mut disk).is_err());
+        assert_eq!(disk.written, whole[..whole.len() - 1]);
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_previous_file_as_it_was() {
+        let path = std::env::temp_dir().join("uven_encode_replace.png");
+        std::fs::write(&path, b"previous").expect("write");
+
+        let result = replace(&path, |file| {
+            file.write_all(b"partial")?;
+
+            Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into())
+        });
+
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&path).expect("read"), b"previous");
+        assert!(!temporary_path(&path).exists());
+
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn a_write_replaces_the_previous_file() {
+        let path = std::env::temp_dir().join("uven_encode_overwrite.png");
+        std::fs::write(&path, b"previous").expect("write");
+
+        write_png(&path, 2, 2, &quad(), 8, ColourSpace::Linear, Layout::Rgba, Dither::Off).expect("write");
+
+        assert_eq!(&std::fs::read(&path).expect("read")[..8], b"\x89PNG\r\n\x1a\n");
+        assert!(!temporary_path(&path).exists());
+
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]
