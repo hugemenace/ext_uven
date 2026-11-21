@@ -45,6 +45,8 @@ const REACH: f64 = 1.0;
 
 const EPSILON: f64 = 1e-3;
 
+pub const STOPPED: &str = "the settle was stopped";
+
 pub struct Settled {
     pub uvs: Vec<Vec2>,
     pub boost: f32,
@@ -59,6 +61,11 @@ pub struct Settled {
 // pack worse. Otherwise it returns an error that says why, and the caller keeps the grid layout.
 //
 // `grow` is Scale to Fit, taking the layout at 1/tightness. Preserve returns what it packed.
+//
+// `halted` is called once per island in each step. If it returns true, the settle gives up with an
+// error, and the caller keeps the grid layout. An island's shape at texel resolution grows with its
+// size and with the padding, so on a large image the shapes alone can take many seconds to build.
+#[allow(clippy::too_many_arguments)]
 pub fn settle(
     set: &IslandSet,
     settings: &PackSettings,
@@ -67,6 +74,7 @@ pub fn settle(
     search_grid: &PackGrid,
     grow: bool,
     grid_tightness: f32,
+    halted: &dyn Fn() -> bool,
 ) -> Result<Settled, String> {
     let grid = PackGrid::new(settings, settings.resolution_x.max(settings.resolution_y));
 
@@ -77,6 +85,10 @@ pub fn settle(
     let mut choices = Vec::with_capacity(placed.len());
 
     for item in placed {
+        if halted() {
+            return Err(STOPPED.into());
+        }
+
         let shape = Shape::island(set, item.island, item.orientation, item.scale, &grid)
             .ok_or_else(|| format!("island {} has no shape at texel resolution", item.island))?;
 
@@ -93,12 +105,16 @@ pub fn settle(
     fill::stamp_locked(&mut base, set, &grid, &blueprint.locked);
 
     let ratio = grid.scale / search_grid.scale;
-    let pass = |region: f32| slide(&base, &grid, &choices, placed, ratio, region);
+    let pass = |region: f32| slide(&base, &grid, &choices, placed, ratio, region, halted);
 
     // The best layout's own region first. Every island can only move down and left, so this cannot fail, but it
     // cannot score better either: bottom-left fills the full width of whatever region it is given, so the score
     // stays at that width however much slack is removed. What this pass does is turn the slack into spare height.
     let Some(mut best) = pass(grid_tightness.min(1.0)) else {
+        if halted() {
+            return Err(STOPPED.into());
+        }
+
         return Err("the layout would not slide into the region it was packed in".into());
     };
 
@@ -110,6 +126,10 @@ pub fn settle(
     let mut high = grid_tightness;
 
     for _ in 0..ATTEMPTS {
+        if halted() {
+            return Err(STOPPED.into());
+        }
+
         let middle = (low + high) * 0.5;
 
         match pass(middle) {
@@ -119,6 +139,11 @@ pub fn settle(
             }
             _ => low = middle,
         }
+    }
+
+    // A halted pass returns `None`, the same as a region that is too narrow, so the stop is checked again here.
+    if halted() {
+        return Err(STOPPED.into());
     }
 
     let Layout { settled, tightness, .. } = best;
@@ -149,6 +174,8 @@ struct Layout {
 // the limits capped at where it already is, so it can only reach positions down and to the
 // left of that: this settles the best layout and does not repack the same islands. They move
 // in placement order, so an island slides into room the islands below it have already left.
+//
+// `None` if an island has nowhere to go, or if `halted` returns true.
 fn slide(
     base: &Atlas,
     grid: &PackGrid,
@@ -156,6 +183,7 @@ fn slide(
     placed: &[Placed],
     ratio: f32,
     region: f32,
+    halted: &dyn Fn() -> bool,
 ) -> Option<Layout> {
     let limits = grid.limits(region.min(1.0));
     let mut atlas = base.clone();
@@ -164,6 +192,10 @@ fn slide(
     let mut extent_y = 0;
 
     for (item, choice) in placed.iter().zip(choices) {
+        if halted() {
+            return None;
+        }
+
         let shape = &choice.shapes[0];
         let (start_x, start_y) = texel_start(item, shape, ratio, &limits);
         let capped = Limits {
@@ -247,4 +279,80 @@ fn verify(set: &IslandSet, settings: &PackSettings, blueprint: &PackPlan, uvs: &
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+    use crate::pack::fill::{choices, place};
+    use crate::pack::island::extract;
+    use crate::pack::test_support::{settings, varied_quads};
+
+    // A layout placed on a coarse grid with the CPU fill, as the search would place it, for the settle to replay.
+    fn coarse_layout() -> (IslandSet, PackSettings, PackPlan, Vec<Placed>, PackGrid) {
+        let sizes: Vec<(f32, f32)> = (0..12)
+            .map(|index| (0.05 + (index % 4) as f32 * 0.03, 0.04 + (index % 3) as f32 * 0.05))
+            .collect();
+        let set = extract(&[varied_quads(&sizes)], false);
+        let options = settings(1024, 1024, 4);
+        let blueprint = plan::plan(&set, &options);
+        let grid = PackGrid::new(&options, 128);
+        let islands: Vec<usize> = (0..set.islands.len()).collect();
+        let scales = vec![1.0; set.islands.len()];
+        let shaped = vec![true; set.islands.len()];
+        let made = choices(&set, &options, &grid, &islands, &scales, &shaped, true);
+        let mut atlas = Atlas::new(&grid);
+        let mut placed = Vec::new();
+
+        place(&mut atlas, &grid.limits(1.0), &made, &mut placed).expect("everything fits");
+
+        (set, options, blueprint, placed, grid)
+    }
+
+    fn run(halted: &dyn Fn() -> bool) -> Result<Settled, String> {
+        let (set, options, blueprint, placed, grid) = coarse_layout();
+
+        settle(&set, &options, &blueprint, &placed, &grid, false, 1.0, halted)
+    }
+
+    #[test]
+    fn a_settle_that_is_not_halted_replays_the_layout() {
+        let result = run(&|| false);
+
+        assert!(result.is_ok(), "{:?}", result.err());
+    }
+
+    // Each count stops the settle at a later check, from the first island's shape to the last pass.
+    #[test]
+    fn a_settle_halted_at_any_check_gives_up_as_stopped() {
+        let checks = Cell::new(0u32);
+
+        run(&|| {
+            checks.set(checks.get() + 1);
+
+            false
+        })
+        .ok();
+
+        let total = checks.get();
+
+        assert!(total > 0);
+
+        for halt_at in 1..=total {
+            let seen = Cell::new(0u32);
+            let result = run(&|| {
+                seen.set(seen.get() + 1);
+
+                seen.get() >= halt_at
+            });
+
+            assert_eq!(
+                result.err().as_deref(),
+                Some(STOPPED),
+                "halted at check {halt_at} of {total}"
+            );
+        }
+    }
 }

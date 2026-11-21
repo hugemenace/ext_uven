@@ -435,10 +435,11 @@ impl PackJob {
         Ok(())
     }
 
-    // The search finishes its current round and exits. The best layout it found is
-    // already on the mesh, so there is nothing to undo and nothing to wait for.
+    // The search finishes its current round and exits. The best layout it found is already on the
+    // mesh, so there is nothing to undo and nothing to wait for. If a stop arrives while the settle
+    // runs, the settle gives up, and the search's own layout is the one that stays on the mesh.
     fn stop(&self) {
-        self.state.stop.store(true, Ordering::Relaxed);
+        self.state.stop();
     }
 
     // The status line reads this on every timer event, so none of it takes the lock that holds the improvement.

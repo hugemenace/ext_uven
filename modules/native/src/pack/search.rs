@@ -17,7 +17,7 @@
 // ~~~
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::gpu::device::{self, Device};
@@ -146,7 +146,9 @@ pub struct Improvement {
 // because the status line reads it on every timer event, and a lock at redraw rate for a counter is unnecessary.
 #[derive(Default)]
 pub struct SearchState {
-    pub stop: AtomicBool,
+    // How many times a stop was asked for. The first one ends the search. The settle runs after the search, so it
+    // only gives up if another stop arrives while it runs, which lets a second Esc skip a settle that takes too long.
+    stops: AtomicU32,
     pub packs: AtomicUsize,
     pub improvements: AtomicUsize,
     pub elapsed_ms: AtomicU64,
@@ -178,8 +180,16 @@ impl SearchState {
         self.improvement.lock().ok().and_then(|mut slot| slot.take())
     }
 
+    pub fn stop(&self) {
+        self.stops.fetch_add(1, Ordering::Relaxed);
+    }
+
     pub fn stopped(&self) -> bool {
-        self.stop.load(Ordering::Relaxed)
+        self.stop_count() > 0
+    }
+
+    pub fn stop_count(&self) -> u32 {
+        self.stops.load(Ordering::Relaxed)
     }
 }
 
@@ -872,6 +882,8 @@ fn publish(context: &Context<'_>, prepared: &Prepared, incumbent: &Incumbent, se
     // layout did, which is where most of the settle's value shows.
     let grow = settings.scale_mode == SCALE_TO_FIT && context.blueprint.locked_count == 0;
     let settled = settle.then(|| {
+        let stops = context.state.stop_count();
+
         settle::settle(
             context.set,
             settings,
@@ -880,6 +892,7 @@ fn publish(context: &Context<'_>, prepared: &Prepared, incumbent: &Incumbent, se
             &prepared.grid,
             grow,
             incumbent.tightness,
+            &|| context.state.stop_count() > stops,
         )
     });
 
