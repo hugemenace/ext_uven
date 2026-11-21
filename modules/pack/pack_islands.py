@@ -46,6 +46,8 @@ ERROR_MESSAGES: dict[str, str] = {
 
 NO_TARGETS_MESSAGE = "No mesh in Edit Mode has the UV map to pack"
 
+GUTTER_TOO_WIDE_MESSAGE = "The padding and border cannot be wider than the texture"
+
 
 # The packer always works on the selected faces, which only exist
 # in Edit Mode, so the meshes in Edit Mode are the whole scope.
@@ -133,6 +135,15 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
     def _prepare(self, context: Context) -> bool:
         settings = get_pack_settings(context.scene)
         objects = target_objects(context)
+
+        gutter = max(settings.resolve_padding(), settings.resolve_border())
+
+        # `PackJob` raises an error for a padding or border wider than the texture. It is
+        # checked here so that it is reported as a message, and before the mode changes.
+        if gutter > max(settings.resolution_x, settings.resolution_y):
+            self.report({"ERROR"}, GUTTER_TOO_WIDE_MESSAGE)
+
+            return False
 
         if ctx_is_edit_mesh_mode(context):
             self._was_edit_mode = True

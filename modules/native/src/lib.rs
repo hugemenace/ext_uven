@@ -129,8 +129,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("HIT_FRONT_FACING", crate::bake::input::HIT_FRONT_FACING)?;
     m.add("HIT_BEST_ALIGNED", crate::bake::input::HIT_BEST_ALIGNED)?;
     m.add("HIT_MATCH_ID", crate::bake::input::HIT_MATCH_ID)?;
-    m.add("MAXIMUM_RESOLUTION", crate::bake::input::MAXIMUM_RESOLUTION)?;
+    m.add("MAXIMUM_RESOLUTION", crate::image::MAXIMUM_RESOLUTION)?;
     m.add("MAXIMUM_SHADE_SSAA", crate::bake::input::MAXIMUM_SHADE_SSAA)?;
+    m.add("MAXIMUM_OCCLUSION_RAYS", crate::bake::input::MAXIMUM_OCCLUSION_RAYS)?;
+    m.add("MAXIMUM_BEVEL_SAMPLES", crate::bake::input::MAXIMUM_BEVEL_SAMPLES)?;
     m.add("AXIS_Z_UP", crate::bake::input::AXIS_Z_UP)?;
     m.add("AXIS_Y_UP", crate::bake::input::AXIS_Y_UP)?;
     m.add("SPACE_WORLD", crate::bake::input::SPACE_WORLD)?;

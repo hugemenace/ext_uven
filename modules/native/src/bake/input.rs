@@ -36,6 +36,7 @@ use crate::bake::select::{HitPolicy, HitSelection};
 use crate::bake::shade;
 use crate::geom::average;
 use crate::geom::mesh;
+use crate::image::MAXIMUM_RESOLUTION;
 use crate::image::encode::{EIGHT_BIT, SIXTEEN_BIT};
 use crate::math::affine::Affine;
 use crate::math::vec2::Vec2;
@@ -75,11 +76,13 @@ pub const SWIZZLE_BLUE: u8 = 2;
 pub const SWIZZLE_ALPHA: u8 = 3;
 pub const SWIZZLE_LUMINANCE: u8 = 4;
 
-// A bake holds one f32 RGBA image and a tile buffer's worth of
-// copies of it, so the limit is set by memory and not by geometry.
-pub const MAXIMUM_RESOLUTION: u32 = 16384;
-
 pub const MAXIMUM_SSAA: u32 = 8;
+
+// Each texel traces all of its rays or bevel samples in one loop, inside one dispatch per
+// tile, and a cancel is only read between tiles. A value far past these keeps one dispatch
+// running for many seconds, and a driver can end a dispatch that long by resetting the device.
+pub const MAXIMUM_OCCLUSION_RAYS: u32 = 4096;
+pub const MAXIMUM_BEVEL_SAMPLES: u32 = 256;
 
 // A shader bake cannot tile its supersampling as the raytraced path does: Cycles renders the whole
 // supersampled image at once, and the buffer is read back through Python, so it is in memory twice.
@@ -172,6 +175,12 @@ impl BakeGroupInput {
             return Err(PyValueError::new_err(
                 "the bevel radius must be finite and not negative",
             ));
+        }
+
+        if bevel_samples > MAXIMUM_BEVEL_SAMPLES {
+            return Err(PyValueError::new_err(format!(
+                "bevel_samples must be at most {MAXIMUM_BEVEL_SAMPLES}"
+            )));
         }
 
         Ok(BakeGroupInput {
@@ -618,6 +627,12 @@ impl BakeSettings {
         if ssaa == 0 || ssaa > MAXIMUM_SSAA {
             return Err(PyValueError::new_err(format!(
                 "ssaa must be between 1 and {MAXIMUM_SSAA}"
+            )));
+        }
+
+        if occlusion_rays > MAXIMUM_OCCLUSION_RAYS {
+            return Err(PyValueError::new_err(format!(
+                "occlusion_rays must be at most {MAXIMUM_OCCLUSION_RAYS}"
             )));
         }
 

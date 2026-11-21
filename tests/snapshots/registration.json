@@ -869,7 +869,7 @@
               "name": "Bevel Samples",
               "range": [
                 1,
-                2147483647
+                256
               ],
               "subtype": "NONE",
               "type": "INT"
@@ -1213,7 +1213,7 @@
           "name": "Rays",
           "range": [
             1,
-            2147483647
+            4096
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1228,7 +1228,7 @@
           "name": "Paint Resolution X",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1238,7 +1238,7 @@
           "name": "Paint Resolution Y",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1310,7 +1310,7 @@
           "name": "Resolution X",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1320,7 +1320,7 @@
           "name": "Resolution Y",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1403,7 +1403,7 @@
           "name": "Border",
           "range": [
             0,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1620,7 +1620,7 @@
           "name": "Padding",
           "range": [
             0,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1750,7 +1750,7 @@
           "name": "Resolution X",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1760,7 +1760,7 @@
           "name": "Resolution Y",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1896,7 +1896,7 @@
           "name": "Maximum Size",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -1911,7 +1911,7 @@
           "name": "Minimum Size",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -2265,7 +2265,7 @@
           "name": "Resolution X",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"
@@ -2275,7 +2275,7 @@
           "name": "Resolution Y",
           "range": [
             1,
-            2147483647
+            16384
           ],
           "subtype": "NONE",
           "type": "INT"

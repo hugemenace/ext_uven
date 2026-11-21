@@ -30,6 +30,7 @@ from .bake_group import UvenBakeGroup
 from .accessors import get_pack_settings
 from ..config.paint_maps import PAINT_MAP_RESOLUTION
 from ..lib.bake_groups import DEFAULT_HIGH_SUFFIX, DEFAULT_LOW_SUFFIX
+from ..config.limits import MAXIMUM_RESOLUTION, MAXIMUM_OCCLUSION_RAYS
 from ..lib.bake_maps import (
     ALL_MAP_ITEMS, AXIS_ITEMS, BENT_SPACE_ITEMS, CURVATURE_SCALE_ITEMS, DEFAULT_MAPS, EXPOSURE_MODE_ITEMS,
     HEIGHT_RANGE_ITEMS, ID_SOURCE_ITEMS, MAP_ITEMS, POSITION_SCALE_ITEMS, PREVIEW_MAP_ITEMS, SPACE_ITEMS,
@@ -207,6 +208,7 @@ class UvenBakeSet(PropertyGroup):
         description="Width of the baked images, in pixels",
         default=1024,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
         update=_update_resolution_x,
     )
@@ -216,6 +218,7 @@ class UvenBakeSet(PropertyGroup):
         description="Height of the baked images, in pixels",
         default=1024,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
         update=_update_resolution_y,
     )
@@ -273,6 +276,7 @@ class UvenBakeSet(PropertyGroup):
         description="Width of new cage and skew maps, in pixels. Existing maps keep their size",
         default=PAINT_MAP_RESOLUTION,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=4096,
     )
 
@@ -281,6 +285,7 @@ class UvenBakeSet(PropertyGroup):
         description="Height of new cage and skew maps, in pixels",
         default=PAINT_MAP_RESOLUTION,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=4096,
     )
 
@@ -458,6 +463,7 @@ class UvenBakeSet(PropertyGroup):
         description="Rays per pixel. Higher values reduce noise, but bake slower",
         default=64,
         min=1,
+        max=MAXIMUM_OCCLUSION_RAYS,
         soft_max=512,
     )
 

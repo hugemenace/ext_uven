@@ -24,7 +24,8 @@ ext_uven/
 ├── ext.toml                  year, crate, platforms, shader compile, slangc version, the files the zip includes
 ├── modules/
 │   ├── native/               the Rust crate, the typed stubs for its module, and the loader for its binary
-│   ├── config/               the panels' tab, layout values and resolution presets, and the paint maps' resolution
+│   ├── config/               the panels' tab, layout values and resolution presets, the paint maps' resolution, and
+│   │                         the limits the native module enforces
 │   ├── preferences/          UvenPreferences, with its General and About tabs, and the usage stats setting
 │   ├── properties/           scene.uven (pack settings, bake set, shader bake settings) and its typed accessors
 │   ├── lib/                  marshalling, bake groups and maps, the baked maps' material, BVH cache, ID masks, output
@@ -66,6 +67,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **Generic code goes in `common`.** Mesh arrays, images, profiling, polls and the modal progress bar live there. `lib` keeps only what belongs to UVen's own features.
 - **Scene settings are read through their accessors:** `get_pack_settings`, `get_bake_set` and `get_shader_bake_settings` in `properties/accessors.py`.
 - **The stubs follow the Rust API.** `modules/native/__init__.py` declares every function, class and constant the module exports. `tests/test_native_module.py` checks that the stubs and the binary agree on each export, each class member and each constructor's parameters.
+- **Limits.** Each property passed to the native module that it refuses past a value, such as a resolution, has that value as its hard `max`, from `config.limits`. `test_every_limited_property_stops_at_the_native_limit` checks each against the binary.
 - **Python tables of native values** map an enum item to the number Rust expects, such as `ROTATION_MODE_VALUES`. They hold the numbers as literals. If a Rust constant changes, change the table too: `test_every_value_table_matches_the_native_constants` checks each table against the binary.
 - **The SPIR-V is committed.** The binary embeds the `.spv` file beside each shader (`gpu/shaders.rs`), so a build needs no shader compiler.
   - After changing a `.slang` file, run `python scripts/compile_shaders.py`, or `python tooling/build_native.py`, which runs it first. Commit each changed `.spv` with its source.

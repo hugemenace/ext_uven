@@ -26,6 +26,7 @@ from bpy.props import (
 )
 
 from .output_textures import UvenOutputTexture
+from ..config.limits import MAXIMUM_RESOLUTION
 from .accessors import get_bake_set, get_pack_settings
 from .bake_set import NORMAL_PRESET_FLIPS, NORMAL_PRESET_ITEMS
 
@@ -97,6 +98,7 @@ class UvenShaderBakeSettings(PropertyGroup):
         description="Width of the baked images, in pixels",
         default=1024,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
         update=_update_resolution_x,
     )
@@ -106,6 +108,7 @@ class UvenShaderBakeSettings(PropertyGroup):
         description="Height of the baked images, in pixels",
         default=1024,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
         update=_update_resolution_y,
     )

@@ -114,6 +114,7 @@ def test_an_attribute_can_be_on_corners_or_on_vertices() -> None:
         ({"cage_inward": math.nan}, "cage distances must be finite and not negative"),
         ({"bevel_radius": -0.1}, "the bevel radius must be finite and not negative"),
         ({"bevel_radius": math.nan}, "the bevel radius must be finite and not negative"),
+        ({"bevel_samples": native.MAXIMUM_BEVEL_SAMPLES + 1}, "bevel_samples must be at most 256"),
     ],
 )
 def test_a_bake_group_refuses_unusable_distances(changes: dict[str, Any], message: str) -> None:
@@ -130,6 +131,7 @@ def test_a_bake_group_refuses_unusable_distances(changes: dict[str, Any], messag
         ({"resolution_y": native.MAXIMUM_RESOLUTION + 1}, "resolution is beyond any usable texture size"),
         ({"ssaa": 0}, "ssaa must be between 1 and 8"),
         ({"ssaa": BAKE_SSAA_MAXIMUM + 1}, "ssaa must be between 1 and 8"),
+        ({"occlusion_rays": native.MAXIMUM_OCCLUSION_RAYS + 1}, "occlusion_rays must be at most 4096"),
         ({"hit_policy": native.HIT_MATCH_ID + 1}, "unknown hit_policy"),
         ({"bit_depth": 12}, "bit_depth must be 8 or 16"),
         ({"maps": [], "map_paths": []}, "maps must name at least one map to bake"),
@@ -162,7 +164,16 @@ def test_bake_settings_refuse_values_the_bake_cannot_use(changes: dict[str, Any]
 
 
 def test_bake_settings_accept_the_largest_resolution_and_supersampling() -> None:
-    settings(resolution_x=native.MAXIMUM_RESOLUTION, resolution_y=native.MAXIMUM_RESOLUTION, ssaa=BAKE_SSAA_MAXIMUM)
+    settings(
+        resolution_x=native.MAXIMUM_RESOLUTION,
+        resolution_y=native.MAXIMUM_RESOLUTION,
+        ssaa=BAKE_SSAA_MAXIMUM,
+        occlusion_rays=native.MAXIMUM_OCCLUSION_RAYS,
+    )
+
+
+def test_a_bake_group_accepts_the_most_bevel_samples() -> None:
+    native.BakeGroup(low_plane(), [plane(2, uvs=False)], bevel_samples=native.MAXIMUM_BEVEL_SAMPLES)
 
 
 def test_bake_settings_accept_painted_maps_of_their_own_size() -> None:

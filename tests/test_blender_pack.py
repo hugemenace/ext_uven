@@ -176,6 +176,21 @@ scenes.record("groups", uven_scenes.read_face_attribute(grid, "uven_stack"))
     assert outcome.errors == ["Error: Select at least two whole UV islands"]
 
 
+# The check runs before the mode changes, so a refused pack leaves the mesh in Edit Mode.
+def test_pack_islands_refuses_a_padding_wider_than_the_texture(blender: Session, tmp_path: Path) -> None:
+    script = SCENE + """
+uven_scenes.fake_gpu()
+uven_scenes.select_quads(grid, range(9))
+settings.padding_mode = "MANUAL"
+settings.padding_px = 513
+scenes.record("result", scenes.in_edit_mode([grid], lambda: (scenes.call("uv.uven_pack_islands"), grid.mode)))
+"""
+    outcome = run(blender, script, tmp_path)
+
+    assert outcome.results == {"result": [["ERROR_REPORTED"], "EDIT"]}
+    assert outcome.errors == ["Error: The padding and border cannot be wider than the texture"]
+
+
 # If unstacking leaves a group with one island, that group is cleared too, since a stack needs two islands.
 def test_unstack_islands_clears_the_selection_and_any_group_left_with_one(blender: Session, tmp_path: Path) -> None:
     script = SCENE + """

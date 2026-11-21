@@ -100,3 +100,40 @@ scenes.record("native maps", sorted(name[4:] for name in dir(native) if name.sta
 
     assert results["mismatches"] == []
     assert results["maps"] == results["native maps"]
+
+
+# Each property passed to the native module stops at the value the native module refuses past.
+NATIVE_LIMITS = {
+    "MAXIMUM_RESOLUTION": [
+        ("properties.pack_settings.UvenPackSettings", "resolution_x"),
+        ("properties.pack_settings.UvenPackSettings", "resolution_y"),
+        ("properties.pack_settings.UvenPackSettings", "padding_px"),
+        ("properties.pack_settings.UvenPackSettings", "border_px"),
+        ("properties.pack_settings.UvenPackSettings", "solve_minimum_size"),
+        ("properties.pack_settings.UvenPackSettings", "solve_maximum_size"),
+        ("properties.bake_set.UvenBakeSet", "resolution_x"),
+        ("properties.bake_set.UvenBakeSet", "resolution_y"),
+        ("properties.bake_set.UvenBakeSet", "paint_map_resolution_x"),
+        ("properties.bake_set.UvenBakeSet", "paint_map_resolution_y"),
+        ("properties.shader_bake_settings.UvenShaderBakeSettings", "resolution_x"),
+        ("properties.shader_bake_settings.UvenShaderBakeSettings", "resolution_y"),
+    ],
+    "MAXIMUM_OCCLUSION_RAYS": [("properties.bake_set.UvenBakeSet", "occlusion_rays")],
+    "MAXIMUM_BEVEL_SAMPLES": [("properties.bake_group.UvenBakeGroup", "bevel_samples")],
+}
+
+
+def test_every_limited_property_stops_at_the_native_limit(blender: Session, tmp_path: Path) -> None:
+    script = f"""
+native = scenes.addon("modules.native")
+mismatches = []
+for constant, properties in {NATIVE_LIMITS!r}.items():
+    for owner, name in properties:
+        module, cls = owner.rsplit(".", 1)
+        hard_max = getattr(scenes.addon("modules." + module), cls).bl_rna.properties[name].hard_max
+        if hard_max != getattr(native, constant):
+            mismatches.append([owner, name, hard_max, constant])
+scenes.record("mismatches", mismatches)
+"""
+
+    assert run(blender, script, tmp_path).results["mismatches"] == []

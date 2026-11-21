@@ -23,6 +23,7 @@ from bpy.types import Context, PropertyGroup
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from .. import native
+from ..config.limits import MAXIMUM_RESOLUTION
 
 
 PADDING_MODE_ITEMS: list[tuple[str, str, str]] = [
@@ -178,6 +179,7 @@ class UvenPackSettings(PropertyGroup):
         description="Texture width in pixels, used for padding and texel density",
         default=4096,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
         update=_update_resolution_x,
     )
@@ -187,6 +189,7 @@ class UvenPackSettings(PropertyGroup):
         description="Texture height in pixels, used for padding and texel density",
         default=4096,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
         update=_update_resolution_y,
     )
@@ -210,6 +213,7 @@ class UvenPackSettings(PropertyGroup):
         description="Space between islands, in pixels",
         default=16,
         min=0,
+        max=MAXIMUM_RESOLUTION,
         soft_max=128,
     )
 
@@ -218,6 +222,7 @@ class UvenPackSettings(PropertyGroup):
         description="Space between the islands and the texture edge, in pixels",
         default=16,
         min=0,
+        max=MAXIMUM_RESOLUTION,
         soft_max=128,
     )
 
@@ -368,6 +373,7 @@ class UvenPackSettings(PropertyGroup):
         description="Smallest texture size to try, in pixels",
         default=128,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
     )
 
@@ -376,6 +382,7 @@ class UvenPackSettings(PropertyGroup):
         description="Largest texture size to try, in pixels",
         default=8192,
         min=1,
+        max=MAXIMUM_RESOLUTION,
         soft_max=8192,
     )
 

@@ -20,6 +20,7 @@ use numpy::PyReadonlyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+use crate::image::MAXIMUM_RESOLUTION;
 use crate::math::vec2::Vec2;
 
 pub const ROTATION_NONE: u8 = 0;
@@ -50,9 +51,6 @@ pub const LOCK_SELECTED: u8 = 2;
 
 pub const PADDING_MANUAL: u8 = 0;
 pub const PADDING_AUTOMATIC: u8 = 1;
-
-// Far larger than any game asset needs, and small enough that the candidate enumeration cannot overflow.
-pub const MAXIMUM_TEXTURE_SIZE: u32 = 65536;
 
 pub const MAXIMUM_ROTATION_STEPS: u32 = 8;
 
@@ -306,6 +304,18 @@ impl PackSettings {
             return Err(PyValueError::new_err("resolution must be at least 1 on both axes"));
         }
 
+        if resolution_x > MAXIMUM_RESOLUTION || resolution_y > MAXIMUM_RESOLUTION {
+            return Err(PyValueError::new_err("resolution is beyond any usable texture size"));
+        }
+
+        // Only the absolute limit is checked here, because the size solver is given these settings at the packer's
+        // resolution and tries other sizes. `check_fits_texture` checks a pack against its own resolution.
+        if padding_texels > MAXIMUM_RESOLUTION || border_texels > MAXIMUM_RESOLUTION {
+            return Err(PyValueError::new_err(
+                "the padding or border is beyond any usable texture size",
+            ));
+        }
+
         if !search_seconds.is_finite() || search_seconds < 0.0 || !stall_seconds.is_finite() || stall_seconds < 0.0 {
             return Err(PyValueError::new_err(
                 "the time budget must be a non-negative number of seconds",
@@ -368,6 +378,23 @@ impl PackSettings {
             selected_faces_only,
             thread_count,
         })
+    }
+}
+
+impl PackSettings {
+    // A padding wider than the texture leaves no room for a second island, and a border wider than
+    // the texture leaves none for the first. A padding that wide also makes each island's shape so
+    // large that the first search round, which always runs whatever the time limit, can take minutes.
+    pub fn check_fits_texture(&self) -> PyResult<()> {
+        let longest = self.resolution_x.max(self.resolution_y);
+
+        if self.padding_texels > longest || self.border_texels > longest {
+            return Err(PyValueError::new_err(
+                "the padding and border cannot be wider than the texture",
+            ));
+        }
+
+        Ok(())
     }
 }
 
@@ -438,7 +465,7 @@ impl SolveSettings {
             return Err(PyValueError::new_err("maximum_size must be at least minimum_size"));
         }
 
-        if maximum_size > MAXIMUM_TEXTURE_SIZE {
+        if maximum_size > MAXIMUM_RESOLUTION {
             return Err(PyValueError::new_err("maximum_size is beyond any usable texture size"));
         }
 

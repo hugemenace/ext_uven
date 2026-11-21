@@ -397,14 +397,16 @@ pub struct PackJob {
 #[pymethods]
 impl PackJob {
     #[new]
-    fn new(meshes: Vec<PackMesh>, settings: PackSettings) -> Self {
-        PackJob {
+    fn new(meshes: Vec<PackMesh>, settings: PackSettings) -> PyResult<Self> {
+        settings.check_fits_texture()?;
+
+        Ok(PackJob {
             state: Arc::new(SearchState::default()),
             outcome: Arc::new(Mutex::new(None)),
             handle: None,
             inputs: Some((meshes, settings)),
             started_at: None,
-        }
+        })
     }
 
     fn start(&mut self) -> PyResult<()> {

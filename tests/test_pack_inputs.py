@@ -79,6 +79,9 @@ def test_a_pack_mesh_counts_its_triangles_and_corners() -> None:
     ("changes", "message"),
     [
         ({"resolution_x": 0}, "resolution must be at least 1 on both axes"),
+        ({"resolution_y": native.MAXIMUM_RESOLUTION + 1}, "resolution is beyond any usable texture size"),
+        ({"padding_texels": native.MAXIMUM_RESOLUTION + 1}, "the padding or border is beyond any usable texture size"),
+        ({"border_texels": 2_000_000_000}, "the padding or border is beyond any usable texture size"),
         ({"search_seconds": -1.0}, "the time budget must be a non-negative number of seconds"),
         ({"stall_seconds": math.inf}, "the time budget must be a non-negative number of seconds"),
         ({"grid_factor": 1.5}, r"grid_factor must be between 0 \(automatic\) and 1 cell per texel"),
@@ -109,3 +112,24 @@ def test_pack_settings_accept_the_last_value_of_each_mode() -> None:
         stack_offset=native.STACK_OFFSET_Y,
         lock_mode=native.LOCK_SELECTED,
     )
+
+
+def test_pack_settings_accept_the_largest_resolution_padding_and_border() -> None:
+    largest = native.MAXIMUM_RESOLUTION
+
+    native.PackSettings(largest, largest, padding_texels=largest, border_texels=largest)
+
+
+# The size solver is given settings at the packer's resolution and tries other sizes,
+# so only the pack itself refuses a padding or border wider than its own texture.
+@pytest.mark.parametrize("gutter", ["padding_texels", "border_texels"])
+def test_a_pack_refuses_a_padding_or_border_wider_than_its_texture(gutter: str) -> None:
+    options: dict[str, Any] = {"resolution_x": 64, "resolution_y": 32, gutter: 65}
+    settings = native.PackSettings(**options)
+
+    with pytest.raises(ValueError, match="the padding and border cannot be wider than the texture"):
+        native.PackJob([mesh()], settings)
+
+
+def test_a_pack_accepts_a_padding_as_wide_as_the_longer_side() -> None:
+    native.PackJob([mesh()], native.PackSettings(64, 32, padding_texels=64, border_texels=64))

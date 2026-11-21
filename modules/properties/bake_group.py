@@ -22,6 +22,8 @@ import bpy
 from bpy.types import Context, Object, PropertyGroup
 from bpy.props import BoolProperty, CollectionProperty, FloatProperty, IntProperty, PointerProperty
 
+from ..config.limits import MAXIMUM_BEVEL_SAMPLES
+
 
 # `overlays` imports this module, so it is imported inside the function to avoid a circular import.
 # The overlay draws the cage shell from these two values, and the panel that sets them is in the
@@ -111,6 +113,7 @@ class UvenBakeGroup(PropertyGroup):
         description="Rays per bevel sample. Raise it if rounded edges look grainy",
         default=4,
         min=1,
+        max=MAXIMUM_BEVEL_SAMPLES,
         soft_max=16,
     )
 
