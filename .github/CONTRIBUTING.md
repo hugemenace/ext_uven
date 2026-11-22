@@ -15,11 +15,12 @@ You need Python 3.14 and git. A repository with a native module also needs rustu
 ```
 git clone --recursive https://github.com/hugemenace/<repository>.git
 cd <repository>
+python tooling/bootstrap.py
 python tooling/bootstrap.py --hook
 ```
 
 - `--recursive` checks out the `tooling/` submodule, and `common/` in an extension. Without them nothing runs.
-- `bootstrap.py` creates `.venv` with the development dependencies, and `--hook` installs a hook that checks commit messages.
+- `bootstrap.py` creates `.venv` with the development dependencies. Then `--hook` installs git hooks that check the formatting of the staged files and the commit message before each commit.
 - The smoke test and the Blender tests find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. Set them to the 4.5.0 and latest Blender executables.
 - In `ext_tooling` itself the scripts are at the repository root, so the commands leave out `tooling/`.
 
