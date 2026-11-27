@@ -838,16 +838,24 @@ const DIVISIONS: u32 = 13;
 // Small enough to split each of the two objects below into several chunks.
 const CHUNK_TRIANGLES: usize = 40;
 
-// Columns `columns` of a flat grid of `DIVISIONS` × `DIVISIONS` quads over the unit square at height `z`, with each
-// triangle shaded flat with a normal of its own. A ray that read another triangle's normal reads a different value,
-// so the normal shows which triangle the attributes were looked up for, and not only that something was hit.
+// How far the grid is moved along x, in quads. Unmoved, the rays at (i, i) land on the diagonals of
+// the quads they cross, where two triangles tie on distance and the traversal order decides which
+// is kept. That order can differ between a whole structure and a chunked one. The fraction of a
+// quad is not a multiple of an eighth, so no ray of the 8 × 8 grid lands on a diagonal or an edge.
+const SHIFT: f32 = 0.3;
+
+// Columns `columns` of a flat grid of `DIVISIONS` × `DIVISIONS` quads over the unit square,
+// moved by `SHIFT`, at height `z`, with each triangle shaded flat with a normal of its own.
+// A ray that read another triangle's normal reads a different value, so the normal shows
+// which triangle the attributes were looked up for, and not only that something was hit.
 fn faceted(columns: std::ops::Range<u32>, z: f32, salt: u32) -> BakeMesh {
     let side = DIVISIONS as f32;
     let width = columns.end - columns.start;
     let vertex = |column: u32, row: u32| row * (width + 1) + column - columns.start;
     let vertex_positions = (0..=DIVISIONS)
         .flat_map(|row| {
-            (columns.start..=columns.end).map(move |column| Vec3::new(column as f32 / side, row as f32 / side, z))
+            (columns.start..=columns.end)
+                .map(move |column| Vec3::new((column as f32 + SHIFT) / side, row as f32 / side, z))
         })
         .collect();
     let triangle_vertices: Vec<[u32; 3]> = (0..DIVISIONS)
