@@ -5,8 +5,9 @@ GPU UV packing and hardware ray-traced texture baking
 ## Requirements
 
 - Blender 4.5 LTS or newer.
-- Windows (x64) or Linux (x64).
-- A graphics card and driver with Vulkan 1.3. Baking also needs hardware ray tracing, and on Linux with an AMD card, Mesa 26.0 or newer.
+- Windows (x64), Linux (x64), or macOS on Apple silicon.
+- On Windows and Linux, a graphics card and driver with Vulkan 1.3. Baking also needs hardware ray tracing, and on Linux with an AMD card, Mesa 26.0 or newer.
+- On macOS, any Apple silicon Mac can pack and bake. Baking needs macOS 12 or newer.
 
 ## Installation
 
