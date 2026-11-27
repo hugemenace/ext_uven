@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn the_shaders_clip_limit_is_this_one() {
         assert_eq!(
-            reflect::constant("raster_fragment.slang", "MAX_CLIP_VERTICES"),
+            reflect::constant("shared/raster.slang", "MAX_CLIP_VERTICES"),
             MAX_CLIP_VERTICES as f64
         );
     }

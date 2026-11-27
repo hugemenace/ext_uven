@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn the_shaders_raster_constants_are_these() {
         assert_eq!(
-            reflect::constant("raster_fragment.slang", "DEGENERATE_AREA"),
+            reflect::constant("shared/raster.slang", "DEGENERATE_AREA"),
             f64::from(DEGENERATE_AREA)
         );
         assert_eq!(
