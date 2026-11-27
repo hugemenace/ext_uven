@@ -17,8 +17,8 @@
 # ~~~
 
 
-# Compiles each shader to the SPIR-V beside it, which the crate embeds. Git does not track the SPIR-V, so
-# `build_native.py` and the rust check run this script first, because `ext.toml` names it as `pre_build`.
+# Compiles each shader to the SPIR-V and the MSL beside it, which the crate embeds. Git does not track either,
+# so `build_native.py` and the rust check run this script first, because `ext.toml` names it as `pre_build`.
 
 import sys
 import shutil
@@ -36,7 +36,13 @@ SHADERS = ROOT / "modules" / "native" / "src" / "shaders"
 PINNED_VERSION: str = tomllib.loads((ROOT / "ext.toml").read_text(encoding="utf-8"))["slangc"]
 
 # `VK_KHR_ray_query` needs SPIR-V 1.4, and `sm_6_6` is the profile that produces SPIR-V 1.4.
-OPTIONS = ["-target", "spirv", "-profile", "sm_6_6", "-entry", "main", "-matrix-layout-row-major", "-O3"]
+SPIRV = ["-target", "spirv", "-profile", "sm_6_6", "-entry", "main", "-matrix-layout-row-major", "-O3"]
+
+# Metal reserves `main`, so `slangc` renames the entry point to `main_0`, which the Metal backend looks up.
+MSL = ["-target", "metal", "-entry", "main", "-matrix-layout-row-major", "-O3"]
+
+# Both are written on every platform, because the crate embeds the SPIR-V on macOS too, for its tests.
+TARGETS = [(".spv", SPIRV), (".metal", MSL)]
 
 INSTALL = "python tooling/install_slangc.py --into <folder>"
 
@@ -46,8 +52,8 @@ def shader_sources() -> list[Path]:
     return sorted(SHADERS.glob("*.slang"))
 
 
-def compile_shader(compiler: str, source: Path, output: Path) -> None:
-    subprocess.run([compiler, str(source), *OPTIONS, "-o", str(output)], check=True, capture_output=True, text=True)
+def compile_shader(compiler: str, source: Path, options: list[str], output: Path) -> None:
+    subprocess.run([compiler, str(source), *options, "-o", str(output)], check=True, capture_output=True, text=True)
 
 
 # `slangc` prints its version on stderr. Some builds put a `v` before it.
@@ -74,23 +80,24 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as folder:
         for source in shader_sources():
-            built = Path(folder) / f"{source.stem}.spv"
+            for suffix, options in TARGETS:
+                built = Path(folder) / f"{source.stem}{suffix}"
 
-            try:
-                compile_shader(compiler, source, built)
-            except subprocess.CalledProcessError as error:
-                print(f"compile_shaders: {source.name} failed to compile\n{error.stderr}", file=sys.stderr)
+                try:
+                    compile_shader(compiler, source, options, built)
+                except subprocess.CalledProcessError as error:
+                    print(f"compile_shaders: {source.name} failed to compile\n{error.stderr}", file=sys.stderr)
 
-                return 1
+                    return 1
 
-            output = source.with_suffix(".spv")
+                output = source.with_suffix(suffix)
 
-            # An unchanged file is not rewritten, to avoid cargo rebuilding the crate.
-            if output.exists() and output.read_bytes() == built.read_bytes():
-                continue
+                # An unchanged file is not rewritten, to avoid cargo rebuilding the crate.
+                if output.exists() and output.read_bytes() == built.read_bytes():
+                    continue
 
-            shutil.copyfile(built, output)
-            print(f"Compiled {output.relative_to(ROOT).as_posix()}")
+                shutil.copyfile(built, output)
+                print(f"Compiled {output.relative_to(ROOT).as_posix()}")
 
     return 0
 

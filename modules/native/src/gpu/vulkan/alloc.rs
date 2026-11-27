@@ -21,7 +21,7 @@ use gpu_allocator::AllocationError;
 use gpu_allocator::MemoryLocation;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
 
-use crate::gpu::Device;
+use crate::gpu::vulkan::device::Device;
 
 // Uploads are staged in slices and not in one copy, because a high-poly's geometry can be gigabytes,
 // and a staging buffer of that size would not fit beside the structure it is uploaded for.

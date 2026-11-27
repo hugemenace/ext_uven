@@ -35,5 +35,6 @@ pub enum Vendor {
     Radv,
     AmdProprietary,
     Intel,
+    Apple,
     Other,
 }

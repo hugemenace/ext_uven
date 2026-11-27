@@ -19,7 +19,9 @@
 use ash::vk;
 
 use crate::gpu::shaders::Shader;
-use crate::gpu::{Buffer, Device, Structure};
+use crate::gpu::vulkan::accel::Structure;
+use crate::gpu::vulkan::alloc::Buffer;
+use crate::gpu::vulkan::device::Device;
 
 // What a binding points at. Only the two kinds the engine uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

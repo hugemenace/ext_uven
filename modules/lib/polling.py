@@ -41,7 +41,7 @@ def gpu_bake_problem(context: Context) -> str:
     return native.gpu_problem() or ""
 
 
-# Packing needs only Vulkan 1.3 compute, not hardware ray tracing, so a card that cannot bake can still pack.
+# Packing needs only GPU compute, not hardware ray tracing, so a card that cannot bake can still pack.
 def ctx_gpu_can_pack(context: Context) -> bool:
     return not native.gpu_compute_problem()
 

@@ -19,7 +19,8 @@
 use ash::vk;
 use gpu_allocator::MemoryLocation;
 
-use crate::gpu::{Buffer, Device};
+use crate::gpu::vulkan::alloc::Buffer;
+use crate::gpu::vulkan::device::Device;
 
 // Build input. The geometry a structure is built from is dropped
 // afterwards, because traversal reads the structure and never the vertices.

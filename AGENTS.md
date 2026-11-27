@@ -8,7 +8,7 @@ GPU UV packing and hardware ray-traced texture baking for Blender. UVen has thre
 
 The 3D Viewport's **Object › UVen** menu, also at the bottom of the viewport's right-click menu in Object Mode, has **Simplify Geometry**, which copies dense high-polys with their flat areas merged and their shading kept, so they draw and bake faster.
 
-The packing and baking happen in a Rust native module that drives the GPU through Vulkan. Python reads from Blender, passes flat arrays to the module, and writes the results back.
+The packing and baking happen in a Rust native module that drives the GPU through Vulkan, or through Metal on macOS. Python reads from Blender, passes flat arrays to the module, and writes the results back.
 
 The shared conventions in `tooling/agents/conventions.md` apply here too. Read them before changing anything:
 
@@ -51,11 +51,12 @@ modules/native/
 │   ├── lib.rs                the Python module: its functions, classes and constants
 │   ├── pack/                 islands, sort orders, the GPU search, the size solver, stacking and density
 │   ├── bake/                 the bake job: inputs, maps, the cage, the acceleration structures, dilation, composition
-│   ├── gpu/                  the device survey, the embedded SPIR-V and each pass; vulkan/ holds the device, allocation,
-│   │                         pipelines and acceleration structures
+│   ├── gpu/                  the device survey, the embedded shaders and each pass; vulkan/ and metal/ each hold a
+│   │                         backend's device, allocation, pipelines and acceleration structures
 │   ├── raster/, geom/        texel coverage, triangles, tangents, averaged normals and planar decimation
 │   ├── math/, image/         vectors and transforms, encoding and dithering
-│   └── shaders/              each shader's Slang source and its untracked SPIR-V; shared/ holds the modules they import
+│   └── shaders/              each shader's Slang source and its untracked SPIR-V and MSL; shared/ holds the modules they
+│                             import
 ├── tests/                    integration tests that need a GPU
 └── examples/pack_bench.rs    replays a pack dump outside Blender
 ```
@@ -70,11 +71,14 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **The stubs follow the Rust API.** `modules/native/__init__.py` declares every function, class and constant the module exports. `tests/test_native_module.py` checks that the stubs and the binary agree on each export, each class member and each constructor's parameters, and that each array's dtype in the stubs matches its Rust signature.
 - **Limits.** Each property passed to the native module that it refuses past a value, such as a resolution, has that value as its hard `max`, from `config.limits`. `test_every_limited_property_stops_at_the_native_limit` checks each against the binary.
 - **Python tables of native values** map an enum item to the number Rust expects, such as `ROTATION_MODE_VALUES`. They hold the numbers as literals. If a Rust constant changes, change the table too: `test_every_value_table_matches_the_native_constants` checks each table against the binary.
-- **The SPIR-V is built, not committed.** The binary embeds the `.spv` file beside each shader (`gpu/shaders.rs`), and `shaders/.gitignore` keeps those files out of git.
+- **The compiled shaders are built, not committed.** The binary embeds the `.spv` and `.metal` files beside each shader (`gpu/shaders.rs`), and `shaders/.gitignore` keeps those files out of git. Vulkan runs the SPIR-V. Metal compiles the MSL when a pass first needs it, with the compiler macOS includes, so no Xcode is needed. Every platform embeds the SPIR-V, because the tests in `gpu/reflect.rs` read it.
   - `scripts/compile_shaders.py` writes them. It is the `pre_build`, so `build_native.py` and the rust check run it first. Run it by hand after changing a `.slang` file if you build with cargo directly.
-  - It needs the `slangc` version that `ext.toml` pins, because another version can compile different SPIR-V from the same source. With any other version, or none, it fails and names the command that installs the pinned one.
-  - CI compiles the shaders on each platform's runner, so each release's binaries carry SPIR-V built from the sources at that commit.
-  - Each top-level `.slang` file is one shader, compiled with `-entry main`. The modules in `shared/` are only imported.
+  - It needs the `slangc` version that `ext.toml` pins, because another version can compile different SPIR-V or MSL from the same source. With any other version, or none, it fails and names the command that installs the pinned one.
+  - CI compiles the shaders on each platform's runner, so each release's binaries carry shaders built from the sources at that commit.
+  - Each top-level `.slang` file is one shader, compiled with `-entry main`, which `slangc` renames to `main_0` in MSL. The modules in `shared/` are only imported.
+- **The backends.** `gpu/mod.rs` picks Metal on macOS and Vulkan everywhere else. Both provide the same types, so each pass in `gpu/` is written once and records through `Commands`. The Vulkan backend is also compiled on macOS, without being used, so the checks on a Mac still check it.
+  - **Metal's bindings.** Slang gives each binding the buffer index of its Vulkan binding number, and the push constant block the index after the last binding, which `Commands::dispatch` sets with `setBytes`.
+  - **Metal's math.** Fast math is turned off, because Metal's default would let the compiler reorder float operations, and the results would differ from Vulkan's.
 - **Rust and Slang agree through tests.** Values both sides use, such as the workgroup size, the sentinels and the structs passed to the GPU, are declared once in Rust and once in `shaders/shared/`. The tests in `gpu/reflect.rs` read the compiled SPIR-V and the Slang sources, and check each pipeline's workgroup size, push constant size and bindings, and each shared constant, against Rust. A new pipeline or shared value gets the same check.
 - **Every operator idname, menu, panel and property name is permanent.** See Compatibility in the conventions. UVen also stores these names in users' files, so they are permanent too:
   - `scene.uven` and every property under it;
@@ -89,7 +93,7 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **The Blender tests** (`tests/test_blender_*.py`) zip the working tree as `package.py` would, install it into a throwaway profile on each of `BLENDER_MIN` and `BLENDER_LATEST`, and run each test's script in a background Blender, through `ext_tooling`'s harness (see the conventions). UVen's own helpers, such as `quad_grid` and `fake_gpu`, are in `tests/uven_scenes.py`. The Blender tests run every operator, including the modal ones, and also cover the properties, the handlers, the overlays' data and every panel. They skip if neither variable is set.
 - **Snapshots.** `tests/snapshots/registration.json` holds everything UVen registers, and `polls.json` every operator's poll message in each tested state. If a change is intended, rewrite them with `EXT_UPDATE_SNAPSHOTS=1` and check the diff.
 - **GPU tests.** CI runners have no GPU, so the pytest and Rust tests that need one are skipped there, with the reason printed. Run them on a machine with a card that can bake before handing back a change to the GPU code.
-- **Rust** runs through `check.py`'s `rust` check. Setting `UVEN_VULKAN_VALIDATION` to any value turns on the Vulkan validation layer, which slows every command, so timings taken under it mean nothing.
+- **Rust** runs through `check.py`'s `rust` check. Setting `UVEN_VULKAN_VALIDATION` to any value turns on the Vulkan validation layer. On macOS, `MTL_DEBUG_LAYER=1` and `MTL_SHADER_VALIDATION=1` turn on Metal's API and shader validation. Each slows every command, so timings taken under them mean nothing.
 - **Checked by hand** in a running Blender: the cage shell, stack and map preview overlays, painting the cage and skew maps, the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures, the Info panel's GPU memory box during a bake, and Create Material's confirmation dialog.
 
 

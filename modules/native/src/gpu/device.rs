@@ -19,13 +19,12 @@
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 
-use crate::gpu::Device;
 use crate::gpu::backend::Capabilities;
-use crate::gpu::vulkan as backend;
+use crate::gpu::{Device, api};
 
-// Both tiers' results, decided once. `poll` runs on every UI redraw, so creating an instance and enumerating the
-// physical devices happens only once: a few milliseconds once is nothing, and the same few milliseconds at redraw
-// rate would not be. The device is still created lazily, and this only checks that there is a device to create.
+// Both tiers' results, decided once. `poll` runs on every UI redraw, so finding the device and what it
+// supports happens only once: a few milliseconds once is nothing, and the same few milliseconds at redraw rate
+// would not be. The device is still created lazily, and this only checks that there is a device to create.
 pub struct Survey {
     // `Err` means the compute tier is not supported, so the whole GPU is refused.
     pub capabilities: Result<Capabilities, String>,
@@ -37,8 +36,8 @@ pub struct Survey {
 // The survey started ahead of the first poll, until `finish_survey` waits for it.
 static SURVEY_THREAD: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
-// Starts the survey on a thread of its own, so the first panel to poll it finds the answer
-// waiting, and not a Vulkan instance to create, which takes most of a second. A poll while it
+// Starts the survey on a thread of its own, so the first panel to poll it finds the answer waiting.
+// On Vulkan, the survey creates an instance, which takes most of a second. A poll while the survey
 // runs waits for it, holding the GIL, which the thread never takes, so the two cannot deadlock.
 pub fn start_survey() {
     let handle = std::thread::spawn(|| {
@@ -50,7 +49,7 @@ pub fn start_survey() {
     }
 }
 
-// Waits for the survey `start_survey` started. Nothing may unload the Vulkan driver while the survey is inside it:
+// Waits for the survey `start_survey` started. On Vulkan, nothing may unload the driver while the survey is inside it:
 // the driver's teardown waits on a lock the survey holds, and the survey on state the teardown has removed. So this
 // must run before the process exits, and it waits for the thread and not for its answer, which a test may replace.
 pub fn finish_survey() {
@@ -64,7 +63,7 @@ pub fn finish_survey() {
 fn surveyed() -> &'static Survey {
     static SURVEY: OnceLock<Survey> = OnceLock::new();
 
-    SURVEY.get_or_init(backend::inspect)
+    SURVEY.get_or_init(api::inspect)
 }
 
 pub fn survey() -> &'static Result<Capabilities, String> {

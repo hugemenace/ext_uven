@@ -16,19 +16,27 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-// Every shader the engine ships, as the SPIR-V that `scripts/compile_shaders.py` writes beside its
-// Slang source. The binary embeds the SPIR-V, so end users need no shader compiler. The shaders are
-// listed in one place, so everything embedded can be seen at once and is not spread across the passes.
-
+// Every shader the engine ships, as the SPIR-V and the MSL that `scripts/compile_shaders.py`
+// writes beside its Slang source. The binary embeds them, so end users need no shader compiler
+// for Vulkan, and Metal compiles the MSL with the compiler macOS includes. The shaders are listed
+// in one place, so everything embedded can be seen at once and is not spread across the passes.
+//
+// The SPIR-V is embedded on macOS too, because the tests in `reflect.rs` read it, and it is a few hundred kilobytes.
 #[derive(Clone, Copy)]
 pub struct Shader {
+    pub name: &'static str,
     pub spirv: &'static [u8],
+    #[cfg(target_os = "macos")]
+    pub msl: &'static str,
 }
 
 macro_rules! shader {
     ($name:literal) => {
         Shader {
+            name: $name,
             spirv: include_bytes!(concat!("../shaders/", $name, ".spv")),
+            #[cfg(target_os = "macos")]
+            msl: include_str!(concat!("../shaders/", $name, ".metal")),
         }
     };
 }

@@ -23,9 +23,9 @@ use std::sync::OnceLock;
 use ash::vk;
 use gpu_allocator::vulkan::{Allocator, AllocatorCreateDesc};
 
-use crate::gpu::Commands;
 use crate::gpu::backend::{Capabilities, Vendor};
 use crate::gpu::device::{Survey, survey};
+use crate::gpu::vulkan::pipelines::Commands;
 
 // Set this variable to any value to turn on validation. It is off by default, because
 // the layer inspects every command, so no timing measured under it is meaningful. It is

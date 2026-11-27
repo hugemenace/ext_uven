@@ -1,6 +1,6 @@
 year = 2026
 crates = ["modules/native"]
-platforms = ["linux-x64", "windows-x64"]
+platforms = ["linux-x64", "windows-x64", "macos-arm64"]
 pre_build = "scripts/compile_shaders.py"
 slangc = "2026.18.2"
 include = [
