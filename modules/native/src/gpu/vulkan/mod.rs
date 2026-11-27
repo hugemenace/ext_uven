@@ -54,7 +54,7 @@ struct Probe {
 
 const PROBE_BINDINGS: [Binding; 1] = [Binding::Storage];
 
-// Tests the device end to end with no geometry and no acceleration structure: a committed `.spv`, a compute
+// Tests the device end to end with no geometry and no acceleration structure: an embedded `.spv`, a compute
 // pipeline, a descriptor, a push constant, a dispatch and a readback. The expected result is computed and not
 // a constant, so a descriptor bound to the wrong slot or a dispatch of the wrong size gives a wrong number,
 // and not the zeros that an unwritten buffer already holds. This tells a faulty card apart from a faulty bake.

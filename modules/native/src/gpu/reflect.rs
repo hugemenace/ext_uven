@@ -17,7 +17,7 @@
 // ~~~
 
 // What a pipeline must agree with, read from its shader for the tests: the workgroup size, the
-// push constant block's size and the bindings from the committed SPIR-V, and a `static const`
+// push constant block's size and the bindings from the compiled SPIR-V, and a `static const`
 // from the Slang source. The SPIR-V reader only understands the instructions these need.
 
 use std::collections::HashMap;

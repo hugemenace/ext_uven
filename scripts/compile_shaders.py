@@ -17,8 +17,8 @@
 # ~~~
 
 
-# Compiles each shader to the SPIR-V committed beside it. `build_native.py` runs
-# this script before each build, because `ext.toml` names it as `pre_build`.
+# Compiles each shader to the SPIR-V beside it, which the crate embeds. Git does not track the SPIR-V, so
+# `build_native.py` and the rust check run this script first, because `ext.toml` names it as `pre_build`.
 
 import sys
 import shutil
@@ -37,6 +37,8 @@ PINNED_VERSION: str = tomllib.loads((ROOT / "ext.toml").read_text(encoding="utf-
 
 # `VK_KHR_ray_query` needs SPIR-V 1.4, and `sm_6_6` is the profile that produces SPIR-V 1.4.
 OPTIONS = ["-target", "spirv", "-profile", "sm_6_6", "-entry", "main", "-matrix-layout-row-major", "-O3"]
+
+INSTALL = "python tooling/install_slangc.py --into <folder>"
 
 
 # The modules that the shaders import are in `shared/`, so they are not compiled on their own.
@@ -58,18 +60,17 @@ def compiler_version(compiler: str) -> str:
 def main() -> int:
     compiler = shutil.which("slangc")
 
-    # The crate embeds the committed SPIR-V, so the crate still builds without the pinned `slangc`.
     if compiler is None:
-        print("compile_shaders: slangc is not on PATH, so the committed SPIR-V is used")
+        print(f"compile_shaders: slangc {PINNED_VERSION} is not on PATH; {INSTALL} installs it", file=sys.stderr)
 
-        return 0
+        return 1
 
     version = compiler_version(compiler)
 
     if version != PINNED_VERSION:
-        print(f"compile_shaders: slangc is {version}, not {PINNED_VERSION}, so the committed SPIR-V is used")
+        print(f"compile_shaders: slangc is {version}, not {PINNED_VERSION}; {INSTALL} installs it", file=sys.stderr)
 
-        return 0
+        return 1
 
     with tempfile.TemporaryDirectory() as folder:
         for source in shader_sources():
@@ -82,14 +83,14 @@ def main() -> int:
 
                 return 1
 
-            committed = source.with_suffix(".spv")
+            output = source.with_suffix(".spv")
 
             # An unchanged file is not rewritten, to avoid cargo rebuilding the crate.
-            if committed.exists() and committed.read_bytes() == built.read_bytes():
+            if output.exists() and output.read_bytes() == built.read_bytes():
                 continue
 
-            shutil.copyfile(built, committed)
-            print(f"Compiled {committed.relative_to(ROOT).as_posix()}")
+            shutil.copyfile(built, output)
+            print(f"Compiled {output.relative_to(ROOT).as_posix()}")
 
     return 0
 

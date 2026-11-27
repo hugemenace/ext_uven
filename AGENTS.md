@@ -54,7 +54,7 @@ modules/native/
 │   ├── gpu/                  the device survey, allocation, the embedded SPIR-V, and each pipeline in vulkan/
 │   ├── raster/, geom/        texel coverage, triangles, tangents, averaged normals and planar decimation
 │   ├── math/, image/         vectors and transforms, encoding and dithering
-│   └── shaders/              each shader's Slang source and committed SPIR-V; shared/ holds the modules they import
+│   └── shaders/              each shader's Slang source and its untracked SPIR-V; shared/ holds the modules they import
 ├── tests/                    integration tests that need a GPU
 └── examples/pack_bench.rs    replays a pack dump outside Blender
 ```
@@ -69,12 +69,12 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 - **The stubs follow the Rust API.** `modules/native/__init__.py` declares every function, class and constant the module exports. `tests/test_native_module.py` checks that the stubs and the binary agree on each export, each class member and each constructor's parameters, and that each array's dtype in the stubs matches its Rust signature.
 - **Limits.** Each property passed to the native module that it refuses past a value, such as a resolution, has that value as its hard `max`, from `config.limits`. `test_every_limited_property_stops_at_the_native_limit` checks each against the binary.
 - **Python tables of native values** map an enum item to the number Rust expects, such as `ROTATION_MODE_VALUES`. They hold the numbers as literals. If a Rust constant changes, change the table too: `test_every_value_table_matches_the_native_constants` checks each table against the binary.
-- **The SPIR-V is committed.** The binary embeds the `.spv` file beside each shader (`gpu/shaders.rs`), so a build needs no shader compiler.
-  - After changing a `.slang` file, run `python scripts/compile_shaders.py`, or `python tooling/build_native.py`, which runs it first. Commit each changed `.spv` with its source.
-  - It compiles only with the `slangc` version that `ext.toml` pins, because another version can compile different SPIR-V from the same source. With any other version, or none, it leaves the committed SPIR-V as it is.
+- **The SPIR-V is built, not committed.** The binary embeds the `.spv` file beside each shader (`gpu/shaders.rs`), and `shaders/.gitignore` keeps those files out of git.
+  - `scripts/compile_shaders.py` writes them. It is the `pre_build`, so `build_native.py` and the rust check run it first. Run it by hand after changing a `.slang` file if you build with cargo directly.
+  - It needs the `slangc` version that `ext.toml` pins, because another version can compile different SPIR-V from the same source. With any other version, or none, it fails and names the command that installs the pinned one.
+  - CI compiles the shaders on each platform's runner, so each release's binaries carry SPIR-V built from the sources at that commit.
   - Each top-level `.slang` file is one shader, compiled with `-entry main`. The modules in `shared/` are only imported.
-  - Naming a constant, renaming a local or importing a shared module leaves the SPIR-V byte-identical. If a change meant only as a refactor changes the bytes, find out why before committing it.
-- **Rust and Slang agree through tests.** Values both sides use, such as the workgroup size, the sentinels and the structs passed to the GPU, are declared once in Rust and once in `shaders/shared/`. The tests in `gpu/reflect.rs` read the committed SPIR-V and the Slang sources, and check each pipeline's workgroup size, push constant size and bindings, and each shared constant, against Rust. A new pipeline or shared value gets the same check.
+- **Rust and Slang agree through tests.** Values both sides use, such as the workgroup size, the sentinels and the structs passed to the GPU, are declared once in Rust and once in `shaders/shared/`. The tests in `gpu/reflect.rs` read the compiled SPIR-V and the Slang sources, and check each pipeline's workgroup size, push constant size and bindings, and each shared constant, against Rust. A new pipeline or shared value gets the same check.
 - **Every operator idname, menu, panel and property name is permanent.** See Compatibility in the conventions. UVen also stores these names in users' files, so they are permanent too:
   - `scene.uven` and every property under it;
   - the `uven_stack` mesh attribute, which holds each island's stack group;
@@ -84,11 +84,10 @@ The feature groups are `pack`, `bake` and `ui`. They keep the default `ORDER` of
 
 ## Testing
 
-- **pytest without Blender** loads the native module with `tooling.lib.native.load_binary`, so build it first with `build_native.py`. These tests cover the packer, every map the baker writes, output texture composition, planar decimation, the stubs, `lib/bake_groups.py` and the SPIR-V check.
+- **pytest without Blender** loads the native module with `tooling.lib.native.load_binary`, so build it first with `build_native.py`. These tests cover the packer, every map the baker writes, output texture composition, planar decimation, the stubs and `lib/bake_groups.py`.
 - **The Blender tests** (`tests/test_blender_*.py`) zip the working tree as `package.py` would, install it into a throwaway profile on each of `BLENDER_MIN` and `BLENDER_LATEST`, and run each test's script in a background Blender, through `ext_tooling`'s harness (see the conventions). UVen's own helpers, such as `quad_grid` and `fake_gpu`, are in `tests/uven_scenes.py`. The Blender tests run every operator, including the modal ones, and also cover the properties, the handlers, the overlays' data and every panel. They skip if neither variable is set.
 - **Snapshots.** `tests/snapshots/registration.json` holds everything UVen registers, and `polls.json` every operator's poll message in each tested state. If a change is intended, rewrite them with `EXT_UPDATE_SNAPSHOTS=1` and check the diff.
 - **GPU tests.** CI runners have no GPU, so the pytest and Rust tests that need one are skipped there, with the reason printed. Run them on a machine with a card that can bake before handing back a change to the GPU code.
-- **The SPIR-V check** (`tests/test_shaders.py`) compiles every shader and compares it with the committed file. It skips if `slangc` is missing or a different version, and fails instead if `CI` is set, since CI installs the pinned version.
 - **Rust** runs through `check.py`'s `rust` check. Setting `UVEN_VULKAN_VALIDATION` to any value turns on the Vulkan validation layer, which slows every command, so timings taken under it mean nothing.
 - **Checked by hand** in a running Blender: the cage shell, stack and map preview overlays, painting the cage and skew maps, the progress and Esc on Pack Islands, Solve Texture Size, Bake Maps and Bake Textures, the Info panel's GPU memory box during a bake, and Create Material's confirmation dialog.
 

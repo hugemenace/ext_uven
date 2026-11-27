@@ -37,9 +37,9 @@ pub struct Compute {
 }
 
 impl Compute {
-    // `spirv` is a committed `.spv`, embedded with `include_bytes!`, so the shipped module never runs a
-    // shader compiler. The per-dispatch block is a push constant and not a uniform buffer, because it
-    // is a few dozen bytes rewritten between dispatches, and that is one fewer binding to get wrong.
+    // `spirv` is a `.spv` embedded with `include_bytes!`, so the shipped module never runs a shader
+    // compiler. The per-dispatch block is a push constant and not a uniform buffer, because it is a
+    // few dozen bytes rewritten between dispatches, and that is one fewer binding to get wrong.
     pub fn new(
         device: &Device,
         spirv: &[u8],
@@ -410,7 +410,7 @@ fn describe(
 // SAFETY: the caller destroys the module once the pipeline holding it is built.
 unsafe fn module(device: &Device, spirv: &[u8]) -> Result<vk::ShaderModule, String> {
     let words = ash::util::read_spv(&mut std::io::Cursor::new(spirv))
-        .map_err(|error| format!("the committed SPIR-V could not be read: {error}"))?;
+        .map_err(|error| format!("the embedded SPIR-V could not be read: {error}"))?;
 
     unsafe {
         device

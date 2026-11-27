@@ -16,7 +16,7 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-// The device starts, reports what it is, runs a shader committed as SPIR-V, and is destroyed without leaking.
+// The device starts, reports what it is, runs a shader compiled to SPIR-V, and is destroyed without leaking.
 //
 // A machine with no capable card skips these tests and prints why, and does not fail.
 // CI has no GPU and cannot run them, and a skip that says there is no device is a
@@ -60,7 +60,7 @@ fn the_survey_answers_without_creating_a_device() {
 }
 
 #[test]
-fn a_device_opens_and_runs_a_committed_shader() {
+fn a_device_opens_and_runs_an_embedded_shader() {
     if let Some(problem) = unavailable() {
         println!("skipped — {problem}");
 
@@ -69,9 +69,8 @@ fn a_device_opens_and_runs_a_committed_shader() {
 
     let mut device = Device::open().expect("the survey said this card is capable");
 
-    // The whole chain end to end: the committed `.spv` embedded with `include_bytes!`,
-    // a module, a pipeline, a descriptor, a push constant, a dispatch and a readback.
-    // The salt shows that the push constant arrived, so that is not assumed.
+    // The whole chain end to end: a `.spv` embedded with `include_bytes!`, a module, a pipeline, a descriptor, a push
+    // constant, a dispatch and a readback. The salt shows that the push constant arrived, so that is not assumed.
     vulkan::probe(&mut device, 7).expect("the device self-test");
     vulkan::probe(&mut device, 1_000_003).expect("the device self-test, on a different salt");
 }

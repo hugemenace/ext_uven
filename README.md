@@ -60,7 +60,7 @@ python tooling/check.py
 - `bootstrap.py` needs Python 3.14, the version CI uses. It creates `.venv` with the development dependencies. Then `--hook` installs git hooks that check the formatting of the staged files and the commit message before each commit.
 - `check.py` runs every check a release needs. The smoke test needs `BLENDER_MIN` and `BLENDER_LATEST` set to Blender 4.5.0 and the latest release. Leave it out with `--skip smoke`.
 
-Building the native module needs rustup, which installs the Rust release that `rust-toolchain.toml` pins, and `python tooling/build_native.py` builds it for this machine. Changing a shader also needs `slangc`, at the version `ext.toml` pins.
+Building the native module needs rustup, which installs the Rust release that `rust-toolchain.toml` pins, and `python tooling/build_native.py` builds it for this machine. It also compiles the shaders, which needs `slangc` at the version `ext.toml` pins: `python tooling/install_slangc.py --into <folder>` installs it.
 
 To try your changes in Blender, link the repository into Blender's `extensions/user_default/` folder as `uven`, then enable it in **Preferences › Add-ons**.
 
