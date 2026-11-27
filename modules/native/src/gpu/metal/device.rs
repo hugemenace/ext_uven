@@ -21,7 +21,7 @@ use std::collections::HashMap;
 
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::ProtocolObject;
-use objc2_foundation::NSProcessInfo;
+use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
 use objc2_metal::{
     MTLCommandBuffer, MTLCommandBufferError, MTLCommandBufferStatus, MTLCommandQueue, MTLComputePipelineState,
     MTLCreateSystemDefaultDevice, MTLDevice, MTLGPUFamily,
@@ -33,6 +33,13 @@ use crate::gpu::metal::pipelines::Commands;
 
 // The packer's tier. Apple7 is the M1, the first Apple silicon GPU, so every Mac the extension ships for has it.
 const COMPUTE_FAMILY: MTLGPUFamily = MTLGPUFamily::Apple7;
+
+// The ray queries in the baker's shaders need MSL 2.4, which macOS 12 introduced. The packer runs on older versions.
+const RAY_TRACING_MACOS: NSOperatingSystemVersion = NSOperatingSystemVersion {
+    majorVersion: 12,
+    minorVersion: 0,
+    patchVersion: 0,
+};
 
 pub fn inspect() -> Survey {
     let Some(device) = MTLCreateSystemDefaultDevice() else {
@@ -53,16 +60,26 @@ pub fn inspect() -> Survey {
         };
     }
 
-    let system = NSProcessInfo::processInfo().operatingSystemVersionString().to_string();
+    let process = NSProcessInfo::processInfo();
+    let system = process.operatingSystemVersionString().to_string();
+    let ray_tracing = device.supportsRaytracing();
+
+    let refusal = if !ray_tracing {
+        Some(format!("{name} does not support ray tracing, which baking requires"))
+    } else if !process.isOperatingSystemAtLeastVersion(RAY_TRACING_MACOS) {
+        Some("Baking requires macOS 12 or newer. Update macOS".to_string())
+    } else {
+        None
+    };
 
     Survey {
         capabilities: Ok(Capabilities {
             device_name: name,
             driver: format!("Metal, macOS {system}"),
             vendor: Vendor::Apple,
-            ray_tracing: false,
+            ray_tracing,
         }),
-        ray_tracing: Some("Baking is not supported on macOS yet".to_string()),
+        ray_tracing: refusal,
     }
 }
 

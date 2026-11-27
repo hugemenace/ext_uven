@@ -56,6 +56,10 @@ pub const RASTER_VERTEX: Shader = shader!("raster_vertex");
 pub const RASTER_FRAGMENT: Shader = shader!("raster_fragment");
 pub const RASTER_RESOLVE: Shader = shader!("raster_resolve");
 
+// The visibility pass on Metal, which replaces the vertex and fragment stages with one
+// compute dispatch over bins of subtexels, because Metal has no conservative rasteriser.
+pub const RASTER_BINS: Shader = shader!("raster_bins");
+
 // The two passes that trace. The projection traces one ray per AA sample against the group's structure,
 // and the occlusion pass traces a share of the ray budget per AA sample against the global one.
 pub const PROJECT: Shader = shader!("project");

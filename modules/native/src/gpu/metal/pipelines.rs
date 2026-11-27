@@ -23,12 +23,13 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{NSRange, NSString};
 use objc2_metal::{
-    MTLBarrierScope, MTLBlitCommandEncoder, MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCompileOptions,
-    MTLComputeCommandEncoder, MTLComputePipelineState, MTLDevice, MTLLibrary, MTLSize,
+    MTLAccelerationStructureCommandEncoder, MTLBarrierScope, MTLBlitCommandEncoder, MTLBuffer, MTLCommandBuffer,
+    MTLCommandEncoder, MTLCompileOptions, MTLComputeCommandEncoder, MTLComputePipelineState, MTLDevice, MTLLibrary,
+    MTLResourceUsage, MTLSize,
 };
 
 use crate::gpu::WORKGROUP;
-use crate::gpu::metal::accel::{Never, Structure};
+use crate::gpu::metal::accel::{Handle, Structure};
 use crate::gpu::metal::alloc::Buffer;
 use crate::gpu::metal::device::Device;
 use crate::gpu::shaders::Shader;
@@ -48,10 +49,14 @@ pub enum Binding {
 // buffer index as Vulkan's binding number, and gives the push constant block the index after the last binding.
 pub struct Compute {
     pipeline: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
-    bound: RefCell<Vec<Option<MetalBuffer>>>,
+    bound: RefCell<Vec<Option<Bound>>>,
 }
 
-type MetalBuffer = Retained<ProtocolObject<dyn MTLBuffer>>;
+enum Bound {
+    Buffer(Retained<ProtocolObject<dyn MTLBuffer>>),
+    // A top-level structure and the bottom-level structures its instances refer to.
+    Structure(Handle, Vec<Handle>),
+}
 
 impl Compute {
     pub fn new(
@@ -72,16 +77,17 @@ impl Compute {
 
         Ok(Compute {
             pipeline,
-            bound: RefCell::new(vec![None; bindings.len()]),
+            bound: RefCell::new(bindings.iter().map(|_| None).collect()),
         })
     }
 
     pub fn bind_storage(&self, _device: &Device, binding: u32, buffer: &Buffer) {
-        self.bound.borrow_mut()[binding as usize] = Some(buffer.buffer.clone());
+        self.bound.borrow_mut()[binding as usize] = Some(Bound::Buffer(buffer.buffer.clone()));
     }
 
-    pub fn bind_structure(&self, _device: &Device, _binding: u32, structure: &Structure) {
-        structure.unreachable()
+    pub fn bind_structure(&self, _device: &Device, binding: u32, structure: &Structure) {
+        self.bound.borrow_mut()[binding as usize] =
+            Some(Bound::Structure(structure.handle.clone(), structure.children.clone()));
     }
 
     pub fn destroy(self, _device: &Device) {}
@@ -118,46 +124,20 @@ fn pipeline(device: &Device, shader: Shader) -> Result<Retained<ProtocolObject<d
     Ok(pipeline)
 }
 
-// The raster's graphics pipeline, which Metal cannot build: Metal has no conservative rasterisation. No value
-// of this type can exist, as with `Structure`, so nothing can draw with it, and `Graphics::new` reports why.
-pub struct Graphics {
-    never: Never,
-}
-
-impl Graphics {
-    pub fn new(
-        _device: &Device,
-        _vertex: Shader,
-        _fragment: Shader,
-        _bindings: &[Binding],
-        _push_constant_bytes: u32,
-    ) -> Result<Graphics, String> {
-        Err("the UV raster is not supported on macOS yet".to_string())
-    }
-
-    pub fn bind_storage(&self, _device: &Device, _binding: u32, _buffer: &Buffer) {
-        match self.never {}
-    }
-
-    pub fn destroy(self, _device: &Device) {
-        match self.never {}
-    }
-}
-
-// What a barrier orders, as in the Vulkan backend. The buffers are tracked, so Metal orders
-// commands in separate encoders by itself, and only dispatches in one encoder need a barrier.
+// What a barrier orders, as in the Vulkan backend, without the two around a draw,
+// because Metal does not draw. The buffers are tracked, so Metal orders commands in
+// separate encoders by itself, and only dispatches in one encoder need a barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Barrier {
     ComputeToCompute,
     ComputeToCopy,
-    FillToFragment,
-    FragmentToCompute,
 }
 
 enum Encoder {
     None,
     Compute(Retained<ProtocolObject<dyn MTLComputeCommandEncoder>>),
     Blit(Retained<ProtocolObject<dyn MTLBlitCommandEncoder>>),
+    Structures(Retained<ProtocolObject<dyn MTLAccelerationStructureCommandEncoder>>),
 }
 
 // One command buffer while `Device::submit` records it. A dispatch needs a compute encoder and a copy
@@ -180,6 +160,24 @@ impl<'a> Commands<'a> {
             Encoder::None => {}
             Encoder::Compute(encoder) => encoder.endEncoding(),
             Encoder::Blit(encoder) => encoder.endEncoding(),
+            Encoder::Structures(encoder) => encoder.endEncoding(),
+        }
+    }
+
+    // The encoder that builds, sizes and compacts acceleration structures, for `accel.rs`.
+    pub(super) fn structures(&mut self) -> &ProtocolObject<dyn MTLAccelerationStructureCommandEncoder> {
+        if !matches!(self.encoder, Encoder::Structures(_)) {
+            self.finish();
+            self.encoder = Encoder::Structures(
+                self.buffer
+                    .accelerationStructureCommandEncoder()
+                    .expect("a command buffer that is recording makes an acceleration structure encoder"),
+            );
+        }
+
+        match &self.encoder {
+            Encoder::Structures(encoder) => encoder,
+            _ => unreachable!("the acceleration structure encoder was opened above"),
         }
     }
 
@@ -226,9 +224,21 @@ impl<'a> Commands<'a> {
 
         encoder.setComputePipelineState(&compute.pipeline);
 
-        for (index, buffer) in bound.iter().enumerate() {
-            // SAFETY: the buffer is retained by `compute`, which outlives the submit, and the offset is in range.
-            unsafe { encoder.setBuffer_offset_atIndex(buffer.as_deref(), 0, index) };
+        for (index, bound) in bound.iter().enumerate() {
+            match bound {
+                // SAFETY: the buffer is retained by `compute`, which outlives the submit, and the offset is in range.
+                Some(Bound::Buffer(buffer)) => unsafe { encoder.setBuffer_offset_atIndex(Some(buffer), 0, index) },
+                Some(Bound::Structure(structure, children)) => {
+                    // SAFETY: the structure is retained by `compute`, which outlives the submit.
+                    unsafe { encoder.setAccelerationStructure_atBufferIndex(Some(structure), index) };
+
+                    // The top-level structure refers to these without binding them, so they are made resident here.
+                    for child in children {
+                        encoder.useResource_usage(ProtocolObject::from_ref(&**child), MTLResourceUsage::Read);
+                    }
+                }
+                None => {}
+            }
         }
 
         if let Some(bytes) = NonNull::new(push.as_ptr().cast_mut()) {
@@ -248,10 +258,6 @@ impl<'a> Commands<'a> {
         };
 
         encoder.dispatchThreadgroups_threadsPerThreadgroup(groups, threads);
-    }
-
-    pub fn draw(&mut self, graphics: &Graphics, _push: &[u8], _width: u32, _height: u32, _vertices: u32) {
-        match graphics.never {}
     }
 
     pub fn copy(&mut self, from: &Buffer, from_offset: u64, to: &Buffer, to_offset: u64, bytes: u64) {

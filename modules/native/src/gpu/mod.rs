@@ -45,7 +45,10 @@ pub use crate::gpu::vulkan as api;
 pub use crate::gpu::api::accel::{self, Instance, Reference, Structure};
 pub use crate::gpu::api::alloc::{Buffer, Usage};
 pub use crate::gpu::api::device::Device;
-pub use crate::gpu::api::pipelines::{Barrier, Binding, Commands, Compute, Graphics};
+pub use crate::gpu::api::pipelines::{Barrier, Binding, Commands, Compute};
+// Only Vulkan rasterises with a graphics pipeline. Metal has no conservative rasteriser, and bins in compute instead.
+#[cfg(not(target_os = "macos"))]
+pub use crate::gpu::api::pipelines::Graphics;
 
 // Every compute shader declares the same workgroup size, `WORKGROUP_SIZE` in `shared/gpu.slang`.
 pub const WORKGROUP: u32 = 64;

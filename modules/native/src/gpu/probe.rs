@@ -102,12 +102,13 @@ mod tests {
     use crate::gpu::reflect::{self, Reflection};
     use crate::gpu::shaders::Shader;
 
-    const COMPUTE: [(&str, Shader); 21] = [
+    const COMPUTE: [(&str, Shader); 22] = [
         ("probe", shaders::PROBE),
         ("trace", shaders::TRACE),
         ("pack_scan", shaders::PACK_SCAN),
         ("pack_shelf", shaders::PACK_SHELF),
         ("raster_resolve", shaders::RASTER_RESOLVE),
+        ("raster_bins", shaders::RASTER_BINS),
         ("project", shaders::PROJECT),
         ("occlude", shaders::OCCLUDE),
         ("bevel", shaders::BEVEL),

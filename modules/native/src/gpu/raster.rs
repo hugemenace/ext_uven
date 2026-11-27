@@ -16,8 +16,10 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
+#[cfg(not(target_os = "macos"))]
+use crate::gpu::Graphics;
 use crate::gpu::shaders;
-use crate::gpu::{Barrier, Binding, Buffer, Compute, Device, Graphics, Usage, WORKGROUP};
+use crate::gpu::{Barrier, Binding, Buffer, Compute, Device, Usage, WORKGROUP};
 use crate::math::vec2::Vec2;
 use crate::raster::texel::{RasterSettings, Tile};
 
@@ -25,11 +27,20 @@ use crate::raster::texel::{RasterSettings, Tile};
 // same sentinel as `raster::texel::Subtexel` uses, so the two read alike.
 pub const EMPTY: u32 = u32::MAX;
 
+// Each backend uses only its own raster's constants, and the tests check both against their shaders.
+#[cfg(any(not(target_os = "macos"), test))]
 const RASTER_BINDINGS: [Binding; 3] = [Binding::Storage; 3];
+
+#[cfg(any(target_os = "macos", test))]
+const BINS_BINDINGS: [Binding; 5] = [Binding::Storage; 5];
+
+// A bin's side in subtexels, as `BIN_SIZE` in `raster_bins.slang`. A bin is one workgroup, a thread per subtexel.
+#[cfg(any(target_os = "macos", test))]
+const BIN_SIZE: u32 = 8;
 
 const RESOLVE_BINDINGS: [Binding; 5] = [Binding::Storage; 5];
 
-// The push constants of `raster_vertex.slang` and `raster_fragment.slang`, in subtexels.
+// The push constants of `raster_vertex.slang`, `raster_fragment.slang` and `raster_bins.slang`, in subtexels.
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 struct RasterTile {
@@ -89,6 +100,9 @@ pub struct UvTriangles {
     pub buffer: Buffer,
     pub count: u32,
     pub settings: RasterSettings,
+    // The host's copy, which Metal's raster sorts into bins for each tile.
+    #[cfg(target_os = "macos")]
+    triangles: Vec<RasterTriangle>,
 }
 
 impl UvTriangles {
@@ -164,6 +178,8 @@ pub fn upload(
         buffer,
         count: triangles.len() as u32,
         settings: *settings,
+        #[cfg(target_os = "macos")]
+        triangles,
     })
 }
 
@@ -256,6 +272,7 @@ pub fn read_back(device: &mut Device, visibility: &Visibility) -> Result<Vec<Ras
     read
 }
 
+#[cfg(not(target_os = "macos"))]
 #[allow(clippy::too_many_arguments)]
 fn draw(
     device: &mut Device,
@@ -347,6 +364,167 @@ fn draw(
     submitted
 }
 
+// The tile's visibility on Metal, in two dispatches in one submit: the binned raster and the same resolve as
+// Vulkan's. The binned raster writes every subtexel of `winners` and `totals`, so only `overlaps` is cleared.
+#[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    device: &mut Device,
+    uv: &UvTriangles,
+    tile: Tile,
+    winners: &Buffer,
+    totals: &Buffer,
+    samples: &Buffer,
+    overlaps: &Buffer,
+    readback: &Buffer,
+) -> Result<(), String> {
+    let ssaa = uv.settings.ssaa;
+    let width = tile.width * ssaa;
+    let height = tile.height * ssaa;
+    let subtexels = width * height;
+    let first_x = tile.x * ssaa;
+    let first_y = tile.y * ssaa;
+
+    let (starts, entries) = bin(&uv.triangles, first_x, first_y, width, height);
+    let bin_count = starts.len() as u32 - 1;
+    let starts = device.upload("raster-bin-starts", bytemuck::cast_slice(&starts))?;
+    let entries = device.upload("raster-bin-triangles", bytemuck::cast_slice(&entries))?;
+
+    let raster = Compute::new(
+        device,
+        shaders::RASTER_BINS,
+        &BINS_BINDINGS,
+        size_of::<RasterTile>() as u32,
+    )?;
+    let resolve = Compute::new(
+        device,
+        shaders::RASTER_RESOLVE,
+        &RESOLVE_BINDINGS,
+        size_of::<ResolveTile>() as u32,
+    )?;
+
+    raster.bind_storage(device, 0, &uv.buffer);
+    raster.bind_storage(device, 1, &starts);
+    raster.bind_storage(device, 2, &entries);
+    raster.bind_storage(device, 3, winners);
+    raster.bind_storage(device, 4, totals);
+
+    resolve.bind_storage(device, 0, &uv.buffer);
+    resolve.bind_storage(device, 1, winners);
+    resolve.bind_storage(device, 2, totals);
+    resolve.bind_storage(device, 3, samples);
+    resolve.bind_storage(device, 4, overlaps);
+
+    let push = RasterTile {
+        first_x,
+        first_y,
+        width,
+        height,
+    };
+    let resolve_push = ResolveTile {
+        first_x,
+        first_y,
+        width,
+        height,
+        ssaa,
+        texel_width: tile.width,
+    };
+    let overlap_bytes = u64::from(tile.width * tile.height) * size_of::<u32>() as u64;
+
+    let submitted = device.submit(|commands| {
+        // The resolve marks overlaps with an atomic, so they start at zero.
+        commands.zero(overlaps);
+        commands.dispatch(&raster, bytemuck::bytes_of(&push), bin_count);
+        commands.barrier(Barrier::ComputeToCompute);
+        commands.dispatch(
+            &resolve,
+            bytemuck::bytes_of(&resolve_push),
+            subtexels.div_ceil(WORKGROUP),
+        );
+        commands.barrier(Barrier::ComputeToCopy);
+        commands.copy(overlaps, 0, readback, 0, overlap_bytes);
+    });
+
+    resolve.destroy(device);
+    raster.destroy(device);
+    device.free(entries);
+    device.free(starts);
+
+    submitted
+}
+
+// Sorts each triangle into every bin of the tile its bounds reach, as offsets and a list, so bin `b`'s triangles are
+// `entries[starts[b]..starts[b + 1]]`. The bounds are widened to whole subtexels, so a subtexel that a triangle only
+// touches along an edge is in its bin too, and the shader finds its coverage is zero. Within a bin the triangles
+// keep their index order, which does not change the result, because the shader's sum and maximum ignore order.
+#[cfg(target_os = "macos")]
+fn bin(triangles: &[RasterTriangle], first_x: u32, first_y: u32, width: u32, height: u32) -> (Vec<u32>, Vec<u32>) {
+    let across = width.div_ceil(BIN_SIZE);
+    let down = height.div_ceil(BIN_SIZE);
+
+    // The bins a triangle reaches, as inclusive ranges, or `None` for one outside the tile or with
+    // a corner that is not finite, which the fragment shader would never be given a fragment for.
+    let reach = |triangle: &RasterTriangle| -> Option<(u32, u32, u32, u32)> {
+        let xs = [triangle.a.x, triangle.b.x, triangle.c.x];
+        let ys = [triangle.a.y, triangle.b.y, triangle.c.y];
+
+        if !xs.iter().chain(&ys).all(|value| value.is_finite()) {
+            return None;
+        }
+
+        let span = |values: [f32; 3], first: u32, size: u32| -> Option<(u32, u32)> {
+            let low = values.iter().copied().fold(f32::INFINITY, f32::min).floor() - first as f32;
+            let high = values.iter().copied().fold(f32::NEG_INFINITY, f32::max).floor() - first as f32;
+
+            if high < 0.0 || low >= size as f32 {
+                return None;
+            }
+
+            Some((low.max(0.0) as u32 / BIN_SIZE, (high as u32).min(size - 1) / BIN_SIZE))
+        };
+
+        let (left, right) = span(xs, first_x, width)?;
+        let (bottom, top) = span(ys, first_y, height)?;
+
+        Some((left, right, bottom, top))
+    };
+
+    let mut counts = vec![0u32; (across * down) as usize + 1];
+    let reached: Vec<Option<(u32, u32, u32, u32)>> = triangles.iter().map(reach).collect();
+
+    for &(left, right, bottom, top) in reached.iter().flatten() {
+        for row in bottom..=top {
+            for column in left..=right {
+                counts[(row * across + column) as usize + 1] += 1;
+            }
+        }
+    }
+
+    for index in 1..counts.len() {
+        counts[index] += counts[index - 1];
+    }
+
+    let mut next = counts.clone();
+    let mut entries = vec![0u32; *counts.last().expect("there is always one start") as usize];
+
+    for (index, range) in reached.iter().enumerate() {
+        let Some((left, right, bottom, top)) = *range else {
+            continue;
+        };
+
+        for row in bottom..=top {
+            for column in left..=right {
+                let slot = &mut next[(row * across + column) as usize];
+
+                entries[*slot as usize] = index as u32;
+                *slot += 1;
+            }
+        }
+    }
+
+    (counts, entries)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,6 +544,20 @@ mod tests {
         assert_eq!(resolve.push_constant_bytes, size_of::<ResolveTile>());
         assert_eq!(resolve.bindings, RESOLVE_BINDINGS);
         assert_eq!(reflect::constant("shared/gpu.slang", "EMPTY"), f64::from(EMPTY));
+    }
+
+    #[test]
+    fn the_binned_raster_agrees_with_its_pipeline() {
+        let shader = Reflection::of(shaders::RASTER_BINS);
+
+        assert_eq!(shader.push_constant_bytes, size_of::<RasterTile>());
+        assert_eq!(shader.bindings, BINS_BINDINGS);
+        assert_eq!(reflect::constant("raster_bins.slang", "BIN_SIZE"), f64::from(BIN_SIZE));
+        assert_eq!(
+            BIN_SIZE * BIN_SIZE,
+            WORKGROUP,
+            "a bin is one workgroup, a thread per subtexel"
+        );
     }
 
     // The numbers come from the compiler: `spirv-dis src/shaders/raster_resolve.spv | grep MemberDecorate`.
