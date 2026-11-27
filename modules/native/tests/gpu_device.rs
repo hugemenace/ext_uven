@@ -25,9 +25,10 @@
 use _native::gpu::probe;
 use _native::gpu::{Device, Usage, device};
 
-// `None` if there is a card to test, and `Some(reason)` if the whole file should be skipped.
+// `None` if there is a card to test, and `Some(reason)` if the whole file should be skipped. The
+// probe needs only the compute tier, so a card that can pack and cannot bake still runs these tests.
 fn unavailable() -> Option<&'static str> {
-    device::problem()
+    device::compute_problem()
 }
 
 #[test]
@@ -69,8 +70,8 @@ fn a_device_opens_and_runs_an_embedded_shader() {
 
     let mut device = Device::open().expect("the survey said this card is capable");
 
-    // The whole chain end to end: a `.spv` embedded with `include_bytes!`, a module, a pipeline, a descriptor, a push
-    // constant, a dispatch and a readback. The salt shows that the push constant arrived, so that is not assumed.
+    // The whole chain end to end: an embedded shader, a pipeline, a binding, a push constant, a
+    // dispatch and a readback. The salt shows that the push constant arrived, so that is not assumed.
     probe::probe(&mut device, 7).expect("the device self-test");
     probe::probe(&mut device, 1_000_003).expect("the device self-test, on a different salt");
 }

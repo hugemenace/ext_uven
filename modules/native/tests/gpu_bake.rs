@@ -129,11 +129,11 @@ fn bake_map(
     kind: MapKind,
     options: &MapOptions,
 ) -> Option<ResolvedTile> {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return None;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();
@@ -690,8 +690,8 @@ fn baking() -> MutexGuard<'static, ()> {
 }
 
 fn run(groups: &[BakeGroupInput], settings: &BakeSettings) -> Option<Result<BakeOutcome, String>> {
-    if device::survey().is_err() {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return None;
     }
@@ -969,8 +969,8 @@ fn a_cancelled_bake_stops_without_writing() {
     let groups = [group(flat(0.0), vec![flat(0.0)])];
     let settings = settings(vec![MapKind::NormalTangent], vec![path.clone()], 64, 2);
 
-    if device::survey().is_err() {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
     }
@@ -993,8 +993,8 @@ fn a_finished_bake_reports_writing_its_last_map() {
     let groups = [group(flat(0.0), vec![flat(0.0)])];
     let settings = settings(vec![MapKind::NormalTangent, MapKind::AmbientOcclusion], paths, 64, 2);
 
-    if device::survey().is_err() {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
     }
@@ -1385,8 +1385,8 @@ fn the_bake_reports_a_phase_for_every_stage_it_ran() {
         2,
     );
 
-    if device::survey().is_err() {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
     }

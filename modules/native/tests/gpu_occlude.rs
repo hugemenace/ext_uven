@@ -142,11 +142,11 @@ fn bake(
     settings: &RasterSettings,
     occlusion: &OcclusionSettings,
 ) -> Option<Baked> {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return None;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();

@@ -151,11 +151,11 @@ fn trace_in(
 ) -> Option<(Vec<Projection>, [u32; 4])> {
     let _held = TRACING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
 
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return None;
-    };
+    }
 
     let grid = RasterSettings::new(SIDE, SIDE, 1);
     let mut device = Device::open().expect("the survey said this card is capable");

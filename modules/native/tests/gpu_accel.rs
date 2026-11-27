@@ -67,11 +67,11 @@ fn down_at(x: f32, y: f32, from: f32) -> TraceRay {
 
 #[test]
 fn a_structure_is_built_compacted_and_answers_a_ray() {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();
@@ -129,11 +129,11 @@ fn a_structure_is_built_compacted_and_answers_a_ray() {
 
 #[test]
 fn a_ray_that_misses_says_so_rather_than_returning_a_stale_hit() {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();
@@ -168,11 +168,11 @@ fn a_ray_that_misses_says_so_rather_than_returning_a_stale_hit() {
 
 #[test]
 fn the_two_top_level_tiers_see_different_geometry() {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();
@@ -222,11 +222,11 @@ fn the_two_top_level_tiers_see_different_geometry() {
 
 #[test]
 fn an_unchanged_mesh_is_not_rebuilt_and_a_changed_one_is() {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();
@@ -282,11 +282,11 @@ fn strip(quads: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
 // diagonals and the joins, so no ray depends on how the driver breaks a tie between two triangles.
 #[test]
 fn a_mesh_built_in_chunks_answers_every_ray_as_one_object() {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::chunked(4);
@@ -328,11 +328,11 @@ fn a_mesh_built_in_chunks_answers_every_ray_as_one_object() {
 // the top-level structure about to be built over it would point at memory that was given back.
 #[test]
 fn evicting_keeps_the_structures_named_and_frees_the_rest() {
-    let Ok(_) = device::survey() else {
-        println!("skipped — {}", device::problem().unwrap_or("no capable device"));
+    if let Some(problem) = device::problem() {
+        println!("skipped — {problem}");
 
         return;
-    };
+    }
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let mut residency = Residency::default();
