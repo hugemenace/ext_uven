@@ -10,7 +10,7 @@ Contributions to Huge Menace's extensions are welcome: bug reports, fixes, featu
 
 ## Setting Up
 
-You need Python 3.14 and git. A repository with a native module also needs rustup, and the Blender tests need Blender 4.5.0 and the latest Blender release.
+You need Python 3.14 and git, on Linux, macOS or Windows. A repository with a native module also needs rustup. Below, `python` stands for Python 3.14: `python3.14` on Linux and macOS, `py -3.14` on Windows.
 
 ```
 git clone --recursive https://github.com/hugemenace/<repository>.git
@@ -21,7 +21,9 @@ python tooling/bootstrap.py --hook
 
 - `--recursive` checks out the `tooling/` submodule, and `common/` in an extension. Without them nothing runs.
 - `bootstrap.py` creates `.venv` with the development dependencies. Then `--hook` installs git hooks that check the formatting of the staged files and the commit message before each commit.
-- The smoke test and the Blender tests find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. Set them to the 4.5.0 and latest Blender executables.
+- The smoke test and the Blender tests find Blender through the `BLENDER_MIN` and `BLENDER_LATEST` environment variables. `python tooling/install_blender.py --into <folder>` downloads Blender 4.5.0 and the latest release for your system, checks each against its pinned digest, and prints both variables to set.
+- A repository with a native module also needs cargo-audit and cargo-about. `python tooling/install_cargo_tools.py --into <folder>` downloads both and prints the folders to add to `PATH`. If one has no build for your system, it prints the `cargo install` command that builds it instead.
+- A repository whose `ext.toml` pins `slangc` needs that version: `python tooling/install_slangc.py --into <folder>` downloads it and prints the folder to add to `PATH`.
 - In `ext_tooling` itself the scripts are at the repository root, so the commands leave out `tooling/`.
 
 ## Making a Change
