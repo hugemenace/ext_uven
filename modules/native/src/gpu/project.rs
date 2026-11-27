@@ -18,21 +18,14 @@
 
 use std::sync::Arc;
 
-use ash::vk;
-use gpu_allocator::MemoryLocation;
-
 use crate::bake::cage::Cage;
 use crate::bake::input::{HIT_BEST_ALIGNED, HIT_CLOSEST, HIT_FRONT_FACING, HIT_MATCH_ID};
 use crate::bake::paint::{self, PaintMap};
 use crate::bake::select::{HitPolicy, HitSelection};
 use crate::geom::mesh::BakeMesh;
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
+use crate::gpu::raster::Visibility;
 use crate::gpu::shaders;
-use crate::gpu::vulkan::accel::Structure;
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
-use crate::gpu::vulkan::raster::Visibility;
-use crate::gpu::vulkan::{MISS, WORKGROUP};
+use crate::gpu::{Binding, Buffer, Compute, Device, MISS, Structure, Usage, WORKGROUP};
 use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
 use crate::raster::texel::RasterSettings;
@@ -250,7 +243,7 @@ fn surface(device: &mut Device, name: &str, map: Option<&PaintMap>) -> Result<(B
         Some(map) => (map.values.as_slice(), (map.width, map.height)),
         None => (NEUTRAL_TEXEL.as_slice(), (1, 1)),
     };
-    let buffer = device.upload(name, bytemuck::cast_slice(values), vk::BufferUsageFlags::STORAGE_BUFFER)?;
+    let buffer = device.upload(name, bytemuck::cast_slice(values))?;
 
     Ok((buffer, size))
 }
@@ -285,14 +278,10 @@ pub struct RayCounts {
 pub const OUTCOMES: usize = 4;
 
 impl RayCounts {
-    // Uploaded and not only allocated, because Vulkan makes no promise about the
-    // contents of new device memory, and the shader only ever adds to this counter.
+    // Uploaded and not only allocated, because the contents of new device
+    // memory are not defined, and the shader only ever adds to this counter.
     pub fn open(device: &mut Device) -> Result<RayCounts, String> {
-        let buffer = device.upload(
-            "projection-counts",
-            bytemuck::cast_slice(&[0u32; OUTCOMES]),
-            vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
-        )?;
+        let buffer = device.upload_results("projection-counts", bytemuck::cast_slice(&[0u32; OUTCOMES]))?;
 
         Ok(RayCounts { buffer })
     }
@@ -300,21 +289,9 @@ impl RayCounts {
     // Hits, recovered, nearest and misses. Sixteen bytes read back from the card, once per group.
     pub fn read(&self, device: &mut Device) -> Result<[u32; OUTCOMES], String> {
         let bytes = size_of::<[u32; OUTCOMES]>() as u64;
-        let readback = device.buffer(
-            "projection-count-readback",
-            bytes,
-            vk::BufferUsageFlags::TRANSFER_DST,
-            MemoryLocation::GpuToCpu,
-        )?;
+        let readback = device.buffer("projection-count-readback", bytes, Usage::Readback)?;
 
-        let source = self.buffer.buffer;
-        let target = readback.buffer;
-        let region = vk::BufferCopy::default().size(bytes);
-
-        let copied = device.submit(|inner, command| {
-            // SAFETY: the command buffer is recording and both buffers outlive the submit.
-            unsafe { inner.cmd_copy_buffer(command, source, target, &[region]) };
-        });
+        let copied = device.submit(|commands| commands.copy(&self.buffer, 0, &readback, 0, bytes));
 
         let read = copied.and_then(|()| {
             let mapped = readback
@@ -385,11 +362,7 @@ pub fn upload_low(device: &mut Device, mesh: &BakeMesh) -> Result<LowSurface, St
         }
     }
 
-    let buffer = device.upload(
-        "low-corners",
-        bytemuck::cast_slice(&corners),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    )?;
+    let buffer = device.upload("low-corners", bytemuck::cast_slice(&corners))?;
 
     Ok(LowSurface { buffer })
 }
@@ -459,16 +432,8 @@ pub fn upload_high(
         attributes.extend_from_slice(&[0.0, 0.0, 0.0]);
     }
 
-    let normals = device.upload(
-        "high-normals",
-        bytemuck::cast_slice(&values),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    )?;
-    let bases = match device.upload(
-        "high-bases",
-        bytemuck::cast_slice(&bases),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    ) {
+    let normals = device.upload("high-normals", bytemuck::cast_slice(&values))?;
+    let bases = match device.upload("high-bases", bytemuck::cast_slice(&bases)) {
         Ok(bases) => bases,
         Err(error) => {
             device.free(normals);
@@ -476,11 +441,7 @@ pub fn upload_high(
             return Err(error);
         }
     };
-    let materials = device.upload(
-        "high-materials",
-        bytemuck::cast_slice(&materials),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    );
+    let materials = device.upload("high-materials", bytemuck::cast_slice(&materials));
     let materials = match materials {
         Ok(materials) => materials,
         Err(error) => {
@@ -490,11 +451,7 @@ pub fn upload_high(
             return Err(error);
         }
     };
-    let transfer = device.upload(
-        "high-transfer",
-        bytemuck::cast_slice(&attributes),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    );
+    let transfer = device.upload("high-transfer", bytemuck::cast_slice(&attributes));
     let transfer = match transfer {
         Ok(transfer) => transfer,
         Err(error) => {
@@ -626,21 +583,9 @@ fn policy_index(policy: HitPolicy) -> u32 {
 // The results as the host sees them. For tests only, because the resolve reads them on the card.
 pub fn read_back(device: &mut Device, projections: &Projections) -> Result<Vec<Projection>, String> {
     let bytes = u64::from(projections.count) * size_of::<Projection>() as u64;
-    let readback = device.buffer(
-        "projection-readback",
-        bytes,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
-    )?;
+    let readback = device.buffer("projection-readback", bytes, Usage::Readback)?;
 
-    let source = projections.buffer.buffer;
-    let target = readback.buffer;
-    let region = vk::BufferCopy::default().size(bytes);
-
-    let copied = device.submit(|inner, command| {
-        // SAFETY: the command buffer is recording and both buffers outlive the submit.
-        unsafe { inner.cmd_copy_buffer(command, source, target, &[region]) };
-    });
+    let copied = device.submit(|commands| commands.copy(&projections.buffer, 0, &readback, 0, bytes));
 
     let read = copied.and_then(|()| {
         let mapped = readback
@@ -676,7 +621,7 @@ fn dispatch(
         size_of::<ProjectSettings>() as u32,
     )?;
 
-    compute.bind_structure(device, 0, scene.handle);
+    compute.bind_structure(device, 0, scene);
     compute.bind_storage(device, 1, &visibility.samples);
     compute.bind_storage(device, 2, &low.buffer);
     compute.bind_storage(device, 3, &high.normals);
@@ -688,10 +633,9 @@ fn dispatch(
     compute.bind_storage(device, 9, &high.materials);
     compute.bind_storage(device, 10, surfaces);
 
-    let submitted = device.submit(|_, command| {
-        compute.dispatch(
-            device,
-            command,
+    let submitted = device.submit(|commands| {
+        commands.dispatch(
+            &compute,
             bytemuck::bytes_of(&settings),
             settings.count.div_ceil(WORKGROUP),
         );

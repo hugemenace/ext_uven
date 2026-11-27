@@ -28,8 +28,8 @@
 //
 // A machine with no capable card skips with a printed reason, as in `gpu_device.rs`.
 
-use _native::gpu::device::{self, Device};
-use _native::gpu::vulkan::raster::{self, RasterSample};
+use _native::gpu::raster::{self, RasterSample};
+use _native::gpu::{Device, device};
 use _native::math::vec2::Vec2;
 use _native::raster::conservative;
 use _native::raster::texel::{RasterSettings, Tile, tiles};

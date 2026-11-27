@@ -20,71 +20,84 @@
 // Slang source. The binary embeds the SPIR-V, so end users need no shader compiler. The shaders are
 // listed in one place, so everything embedded can be seen at once and is not spread across the passes.
 
-pub const PROBE: &[u8] = include_bytes!("../shaders/probe.spv");
-pub const TRACE: &[u8] = include_bytes!("../shaders/trace.spv");
+#[derive(Clone, Copy)]
+pub struct Shader {
+    pub spirv: &'static [u8],
+}
+
+macro_rules! shader {
+    ($name:literal) => {
+        Shader {
+            spirv: include_bytes!(concat!("../shaders/", $name, ".spv")),
+        }
+    };
+}
+
+pub const PROBE: Shader = shader!("probe");
+pub const TRACE: Shader = shader!("trace");
 
 // The packer: the searched tier's scan and the filled tier's shelves.
 // Neither traces a ray, so they are listed apart from the bake's shaders.
-pub const PACK_SCAN: &[u8] = include_bytes!("../shaders/pack_scan.spv");
-pub const PACK_SHELF: &[u8] = include_bytes!("../shaders/pack_shelf.spv");
+pub const PACK_SCAN: Shader = shader!("pack_scan");
+pub const PACK_SHELF: Shader = shader!("pack_shelf");
 
 // The visibility pass. It has three files because each source is compiled with one `-entry main`, and the
 // raster is two pipeline stages and a compute dispatch: the vertex stage places the UV triangle, the fragment
 // stage marks the subtexels it covers, and the resolve turns the two accumulators into the visibility buffer.
-pub const RASTER_VERTEX: &[u8] = include_bytes!("../shaders/raster_vertex.spv");
-pub const RASTER_FRAGMENT: &[u8] = include_bytes!("../shaders/raster_fragment.spv");
-pub const RASTER_RESOLVE: &[u8] = include_bytes!("../shaders/raster_resolve.spv");
+pub const RASTER_VERTEX: Shader = shader!("raster_vertex");
+pub const RASTER_FRAGMENT: Shader = shader!("raster_fragment");
+pub const RASTER_RESOLVE: Shader = shader!("raster_resolve");
 
 // The two passes that trace. The projection traces one ray per AA sample against the group's structure,
 // and the occlusion pass traces a share of the ray budget per AA sample against the global one.
-pub const PROJECT: &[u8] = include_bytes!("../shaders/project.spv");
-pub const OCCLUDE: &[u8] = include_bytes!("../shaders/occlude.spv");
+pub const PROJECT: Shader = shader!("project");
+pub const OCCLUDE: Shader = shader!("occlude");
 
 // The bevel rounds the high-poly's hard edges at the hit, and rewrites the projection's normal
 // in place. It runs after the gathers and before the resolves, because a tilted hemisphere would
 // send some of the gather's rays below the surface they left, and darken every convex edge.
-pub const BEVEL: &[u8] = include_bytes!("../shaders/bevel.spv");
+pub const BEVEL: Shader = shader!("bevel");
 
 // Thickness: the same hemisphere turned inward, with a closest hit and not an any
 // hit. It has its own file because the value it keeps is a distance, not a count.
-pub const THICKEN: &[u8] = include_bytes!("../shaders/thicken.spv");
+pub const THICKEN: Shader = shader!("thicken");
 
 // One resolve shader per map. They read different accumulators, the normal one the
 // projections and the occlusion one the gather's results, so a single shader would
 // have to bind buffers that a given map never reads. Every new map adds an entry here.
-pub const RESOLVE_NORMAL: &[u8] = include_bytes!("../shaders/resolve_normal.spv");
-pub const RESOLVE_OCCLUSION: &[u8] = include_bytes!("../shaders/resolve_occlusion.spv");
+pub const RESOLVE_NORMAL: Shader = shader!("resolve_normal");
+pub const RESOLVE_OCCLUSION: Shader = shader!("resolve_occlusion");
 
 // The core surface maps. All three read only the projections: the object-space normal is
 // the same averaged world normal the tangent map encodes, kept in the object's frame. The
 // height is the signed distance the pass measured, and the position is where the ray hit.
-pub const RESOLVE_NORMAL_OBJECT: &[u8] = include_bytes!("../shaders/resolve_normal_object.spv");
-pub const RESOLVE_HEIGHT: &[u8] = include_bytes!("../shaders/resolve_height.spv");
-pub const RESOLVE_POSITION: &[u8] = include_bytes!("../shaders/resolve_position.spv");
+pub const RESOLVE_NORMAL_OBJECT: Shader = shader!("resolve_normal_object");
+pub const RESOLVE_HEIGHT: Shader = shader!("resolve_height");
+pub const RESOLVE_POSITION: Shader = shader!("resolve_position");
 
 // Exposure reads the hit position too, and measures it against the hull the host built from the high-polys.
-pub const RESOLVE_EXPOSURE: &[u8] = include_bytes!("../shaders/resolve_exposure.spv");
+pub const RESOLVE_EXPOSURE: Shader = shader!("resolve_exposure");
 
 // Not a map: curvature is a pass over the resolved normals, and this shader resolves them. It writes six floats per
 // texel, read back unencoded and differentiated across the whole image by `bake/curvature.rs` once every tile is done.
-pub const RESOLVE_GUIDE: &[u8] = include_bytes!("../shaders/resolve_guide.spv");
+pub const RESOLVE_GUIDE: Shader = shader!("resolve_guide");
 
 // The bent normal reads the gather's second output and encodes in either basis.
 // Thickness reads the inward gather and inverts it into the map's own polarity.
-pub const RESOLVE_BENT: &[u8] = include_bytes!("../shaders/resolve_bent.spv");
-pub const RESOLVE_THICKNESS: &[u8] = include_bytes!("../shaders/resolve_thickness.spv");
+pub const RESOLVE_BENT: Shader = shader!("resolve_bent");
+pub const RESOLVE_THICKNESS: Shader = shader!("resolve_thickness");
 
 // The transfer maps, which all read `HitSurface`: which of the high-poly's triangles the
 // ray hit, and where. The two ID maps resolve by mode against a palette the host built, and
 // the attribute transfer resolves by mean against the high-poly's own marshalled array.
-pub const RESOLVE_MATERIAL_ID: &[u8] = include_bytes!("../shaders/resolve_material_id.spv");
-pub const RESOLVE_OBJECT_ID: &[u8] = include_bytes!("../shaders/resolve_object_id.spv");
-pub const RESOLVE_TRANSFER: &[u8] = include_bytes!("../shaders/resolve_transfer.spv");
+pub const RESOLVE_MATERIAL_ID: Shader = shader!("resolve_material_id");
+pub const RESOLVE_OBJECT_ID: Shader = shader!("resolve_object_id");
+pub const RESOLVE_TRANSFER: Shader = shader!("resolve_transfer");
 
 // How each texel's rays found the high-poly, from the outcome the projection keeps in `HitSurface`.
-pub const RESOLVE_OUTCOME: &[u8] = include_bytes!("../shaders/resolve_outcome.spv");
+pub const RESOLVE_OUTCOME: Shader = shader!("resolve_outcome");
 
 // The only map here that traces nothing: the low-poly's own edges, from the visibility buffer and
 // the corner positions alone. The derivative has no shader of its own. It is the tangent normal
 // read as a slope, and `normal::slope_from_normal` is the only implementation of that conversion.
-pub const RESOLVE_WIREFRAME: &[u8] = include_bytes!("../shaders/resolve_wireframe.spv");
+pub const RESOLVE_WIREFRAME: Shader = shader!("resolve_wireframe");

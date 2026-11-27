@@ -19,9 +19,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::gpu::device::Device;
-use crate::gpu::vulkan::accel::{self, Instance, Structure};
-use crate::gpu::vulkan::project::Placement;
+use crate::gpu::Device;
+use crate::gpu::accel::{self, Instance, Structure};
+use crate::gpu::project::Placement;
 use crate::math::vec3::Vec3;
 
 // FNV-1a's 64-bit parameters. The hash is not cryptographic and does not need to
@@ -223,7 +223,7 @@ impl Residency {
 
         for (key, custom_index) in keys.iter().zip(custom_indices) {
             for chunk in &self.held(*key)?.chunks {
-                instances.push(Instance::identity(chunk.blas.address(device), *custom_index));
+                instances.push(Instance::identity(chunk.blas.reference(device), *custom_index));
             }
         }
 

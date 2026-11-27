@@ -18,15 +18,9 @@
 
 use std::time::{Duration, Instant};
 
-use ash::vk;
-use gpu_allocator::MemoryLocation;
-
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
+use crate::gpu::pack::{NONE, WORD_BYTES, read_back};
 use crate::gpu::shaders;
-use crate::gpu::vulkan::WORKGROUP;
-use crate::gpu::vulkan::pack::{NONE, WORD_BYTES, barrier, read_back};
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
+use crate::gpu::{Barrier, Binding, Buffer, Compute, Device, Usage, WORKGROUP};
 use crate::pack::atlas::Atlas;
 use crate::pack::shape::Shape;
 use crate::timing;
@@ -356,9 +350,8 @@ impl Shapes {
             table.push(entry);
         }
 
-        let usage = vk::BufferUsageFlags::STORAGE_BUFFER;
-        let entries = device.upload("pack-shapes", bytemuck::cast_slice(&table), usage)?;
-        let words = match device.upload("pack-shape-words", bytemuck::cast_slice(&words), usage) {
+        let entries = device.upload("pack-shapes", bytemuck::cast_slice(&table))?;
+        let words = match device.upload("pack-shape-words", bytemuck::cast_slice(&words)) {
             Ok(words) => words,
             Err(error) => {
                 device.free(entries);
@@ -492,7 +485,6 @@ impl Arena {
         let coarse = base.coarsened(COARSE);
         let (coarse_width, coarse_height) = (coarse.width(), coarse.height());
         let count = u64::from(capacity);
-        let usage = vk::BufferUsageFlags::STORAGE_BUFFER;
         let mut map = column_map(base);
         map.extend_from_slice(base.free_runs());
         map.extend_from_slice(&base.to_words());
@@ -503,7 +495,7 @@ impl Arena {
         map.extend_from_slice(coarse.free_runs());
         map.extend_from_slice(&coarse.to_words());
 
-        let base_buffer = device.upload("pack-base", bytemuck::cast_slice(&map), usage)?;
+        let base_buffer = device.upload("pack-base", bytemuck::cast_slice(&map))?;
 
         let levels = [(width, height), (coarse_width, coarse_height)];
         let sum =
@@ -560,8 +552,7 @@ impl Arena {
         let orders = match device.buffer(
             "pack-orders",
             count * u64::from(steps.max(1)) * WORD_BYTES,
-            usage,
-            MemoryLocation::CpuToGpu,
+            Usage::HostWritten,
         ) {
             Ok(orders) => orders,
             Err(error) => {
@@ -586,8 +577,7 @@ impl Arena {
         let plans = match device.buffer(
             "pack-plans",
             count * size_of::<CandidatePlan>() as u64,
-            usage,
-            MemoryLocation::CpuToGpu,
+            Usage::HostWritten,
         ) {
             Ok(plans) => plans,
             Err(error) => {
@@ -808,6 +798,8 @@ struct Pending {
     units: f64,
 }
 
+// Each dispatch reads what the one before it wrote, and nothing else is in flight
+// to overlap with, so one barrier after each is all the synchronisation needed.
 fn submit(device: &mut Device, pipeline: &Compute, pending: &mut Pending, budget: &mut Budget) -> Result<(), String> {
     if pending.items.is_empty() {
         return Ok(());
@@ -815,10 +807,10 @@ fn submit(device: &mut Device, pipeline: &Compute, pending: &mut Pending, budget
 
     let started = Instant::now();
 
-    device.submit(|inner, command| {
+    device.submit(|commands| {
         for (settings, groups) in &pending.items {
-            pipeline.dispatch(device, command, bytemuck::bytes_of(settings), *groups);
-            barrier(inner, command);
+            commands.dispatch(pipeline, bytemuck::bytes_of(settings), *groups);
+            commands.barrier(Barrier::ComputeToCompute);
         }
     })?;
 
@@ -973,15 +965,14 @@ pub fn run(
 
     budget.restart();
 
-    device.submit(|inner, command| {
+    device.submit(|commands| {
         for (level, width) in [(fine, arena.width), (coarse, arena.coarse_width)] {
-            pipeline.dispatch(
-                device,
-                command,
+            commands.dispatch(
+                pipeline,
                 bytemuck::bytes_of(&level),
                 groups(u64::from(candidates) * u64::from(width)),
             );
-            barrier(inner, command);
+            commands.barrier(Barrier::ComputeToCompute);
         }
     })?;
 
@@ -1201,7 +1192,7 @@ pub fn warm_up(device: &mut Device, pipeline: &Compute, shapes: &Shapes, arena: 
         ..ScanSettings::default()
     };
 
-    device.submit(|_, command| pipeline.dispatch(device, command, bytemuck::bytes_of(&idle), 1))
+    device.submit(|commands| commands.dispatch(pipeline, bytemuck::bytes_of(&idle), 1))
 }
 
 #[cfg(test)]

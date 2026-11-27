@@ -18,12 +18,10 @@
 
 use std::time::{Duration, Instant};
 
-use crate::gpu::device::Device;
+use crate::gpu::pack::scan::{Arena, Budget};
+use crate::gpu::pack::{WORD_BYTES, read_back};
 use crate::gpu::shaders;
-use crate::gpu::vulkan::WORKGROUP;
-use crate::gpu::vulkan::pack::scan::{Arena, Budget};
-use crate::gpu::vulkan::pack::{WORD_BYTES, barrier, read_back};
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
+use crate::gpu::{Barrier, Binding, Compute, Device, WORKGROUP};
 use crate::pack::grid::Limits;
 
 const MODE_COUNT: u32 = 0;
@@ -164,15 +162,13 @@ pub fn run(
 
     let (width, height) = (arena.width, arena.height);
     let words_per_row = width.div_ceil(u32::BITS);
-    let usage = ash::vk::BufferUsageFlags::STORAGE_BUFFER;
     let count = u64::from(arena.capacity);
     let mut buffers = vec![device.upload(
         "shelf-offsets",
         bytemuck::cast_slice(&batch.offsets[..candidates as usize * MAX_HEIGHTS]),
-        usage,
     )?];
     let made = device
-        .upload("shelf-kernel", bytemuck::cast_slice(batch.kernel), usage)
+        .upload("shelf-kernel", bytemuck::cast_slice(batch.kernel))
         .and_then(|kernel| {
             buffers.push(kernel);
 
@@ -229,13 +225,14 @@ pub fn run(
         ..ShelfSettings::default()
     };
 
+    // Each dispatch reads what the one before it wrote, as in the scan.
     let submit = |device: &mut Device, items: &[(ShelfSettings, u64)], units: f64, budget: &mut Budget| {
         let started = Instant::now();
 
-        device.submit(|inner, command| {
+        device.submit(|commands| {
             for (settings, threads) in items {
-                pipeline.dispatch(device, command, bytemuck::bytes_of(settings), groups(*threads));
-                barrier(inner, command);
+                commands.dispatch(pipeline, bytemuck::bytes_of(settings), groups(*threads));
+                commands.barrier(Barrier::ComputeToCompute);
             }
         })?;
 

@@ -19,11 +19,10 @@
 use std::cmp::Reverse;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::gpu::device::Device;
-use crate::gpu::vulkan::pack::NONE;
-use crate::gpu::vulkan::pack::scan::{self, Arena, Budget, CandidatePlan, Shapes};
-use crate::gpu::vulkan::pack::shelf::{self, Clocks, MAX_HEIGHTS, ShelfBatch, ShelfClass};
-use crate::gpu::vulkan::pipelines::Compute;
+use crate::gpu::pack::NONE;
+use crate::gpu::pack::scan::{self, Arena, Budget, CandidatePlan, Shapes};
+use crate::gpu::pack::shelf::{self, Clocks, MAX_HEIGHTS, ShelfBatch, ShelfClass};
+use crate::gpu::{Compute, Device};
 use crate::pack::atlas::Atlas;
 use crate::pack::fill::{self, Choice, Placed};
 use crate::pack::grid::{Limits, PackGrid};

@@ -21,7 +21,7 @@ use gpu_allocator::AllocationError;
 use gpu_allocator::MemoryLocation;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme};
 
-use crate::gpu::device::Device;
+use crate::gpu::Device;
 
 // Uploads are staged in slices and not in one copy, because a high-poly's geometry can be gigabytes,
 // and a staging buffer of that size would not fit beside the structure it is uploaded for.
@@ -62,8 +62,41 @@ impl Drop for Buffer {
     }
 }
 
+// What a buffer is for, which decides its usage flags and where its memory is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Usage {
+    // Read and written by shaders.
+    Storage,
+    // Read and written by shaders, and copied from to read the results back.
+    Results,
+    // Written by the host through its mapping, and read by shaders.
+    HostWritten,
+    // The target of a copy, read by the host through its mapping.
+    Readback,
+}
+
+impl Usage {
+    fn flags(self) -> (vk::BufferUsageFlags, MemoryLocation) {
+        match self {
+            Usage::Storage => (vk::BufferUsageFlags::STORAGE_BUFFER, MemoryLocation::GpuOnly),
+            Usage::Results => (
+                vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
+                MemoryLocation::GpuOnly,
+            ),
+            Usage::HostWritten => (vk::BufferUsageFlags::STORAGE_BUFFER, MemoryLocation::CpuToGpu),
+            Usage::Readback => (vk::BufferUsageFlags::TRANSFER_DST, MemoryLocation::GpuToCpu),
+        }
+    }
+}
+
 impl Device {
-    pub fn buffer(
+    pub fn buffer(&mut self, name: &str, size: u64, usage: Usage) -> Result<Buffer, String> {
+        let (flags, location) = usage.flags();
+
+        self.buffer_with(name, size, flags, location)
+    }
+
+    pub(super) fn buffer_with(
         &mut self,
         name: &str,
         size: u64,
@@ -142,7 +175,7 @@ impl Device {
         let mut made = Vec::with_capacity(requests.len());
 
         for (name, size) in requests {
-            match self.buffer(name, *size, usage, MemoryLocation::GpuOnly) {
+            match self.buffer_with(name, *size, usage, MemoryLocation::GpuOnly) {
                 Ok(buffer) => made.push(buffer),
                 Err(error) => {
                     for buffer in made {
@@ -171,9 +204,28 @@ impl Device {
         unsafe { self.device.destroy_buffer(buffer.buffer, None) };
     }
 
+    // Copies host bytes into a device-local storage buffer.
+    pub fn upload(&mut self, name: &str, data: &[u8]) -> Result<Buffer, String> {
+        self.upload_with(name, data, vk::BufferUsageFlags::STORAGE_BUFFER)
+    }
+
+    // Copies host bytes into a device-local buffer that shaders write, and that is copied from to read it back.
+    pub fn upload_results(&mut self, name: &str, data: &[u8]) -> Result<Buffer, String> {
+        self.upload_with(
+            name,
+            data,
+            vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
+        )
+    }
+
     // Copies host bytes into a device-local buffer, through a staging buffer no larger than `UPLOAD_CHUNK`.
-    pub fn upload(&mut self, name: &str, data: &[u8], usage: vk::BufferUsageFlags) -> Result<Buffer, String> {
-        let destination = self.buffer(
+    pub(super) fn upload_with(
+        &mut self,
+        name: &str,
+        data: &[u8],
+        usage: vk::BufferUsageFlags,
+    ) -> Result<Buffer, String> {
+        let destination = self.buffer_with(
             name,
             data.len().max(1) as u64,
             usage | vk::BufferUsageFlags::TRANSFER_DST,
@@ -184,7 +236,7 @@ impl Device {
             return Ok(destination);
         }
 
-        let mut staging = match self.buffer(
+        let mut staging = match self.buffer_with(
             "staging",
             data.len().min(UPLOAD_CHUNK) as u64,
             vk::BufferUsageFlags::TRANSFER_SRC,
@@ -208,17 +260,10 @@ impl Device {
 
             mapped[..slice.len()].copy_from_slice(slice);
 
-            let region = vk::BufferCopy::default()
-                .src_offset(0)
-                .dst_offset((index * UPLOAD_CHUNK) as u64)
-                .size(slice.len() as u64);
-            let source = staging.buffer;
-            let target = destination.buffer;
+            let offset = (index * UPLOAD_CHUNK) as u64;
+            let bytes = slice.len() as u64;
 
-            if let Err(error) = self.submit(|device, command| {
-                // SAFETY: both buffers outlive the submit, which waits for completion inside it.
-                unsafe { device.cmd_copy_buffer(command, source, target, &[region]) };
-            }) {
+            if let Err(error) = self.submit(|commands| commands.copy(&staging, 0, &destination, offset, bytes)) {
                 self.free(staging);
                 self.free(destination);
 

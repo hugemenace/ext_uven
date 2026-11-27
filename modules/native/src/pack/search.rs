@@ -20,7 +20,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::gpu::device::{self, Device};
+use crate::gpu::{Device, device};
 use crate::math::vec2::Vec2;
 use crate::pack::density::{self, DensityReport};
 use crate::pack::fill::Placed;

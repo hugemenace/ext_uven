@@ -16,18 +16,11 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-use ash::vk;
-use gpu_allocator::MemoryLocation;
-
 use crate::bake::occlusion::OcclusionSettings;
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
+use crate::gpu::project::Projections;
+use crate::gpu::raster::Visibility;
 use crate::gpu::shaders;
-use crate::gpu::vulkan::WORKGROUP;
-use crate::gpu::vulkan::accel::Structure;
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
-use crate::gpu::vulkan::project::Projections;
-use crate::gpu::vulkan::raster::Visibility;
+use crate::gpu::{Binding, Buffer, Compute, Device, Structure, Usage, WORKGROUP};
 
 const THICKEN_BINDINGS: [Binding; 4] = [
     Binding::AccelerationStructure,
@@ -203,8 +196,7 @@ pub fn thicken(
     let buffer = device.buffer(
         "thicknesses",
         u64::from(count) * size_of::<f32>() as u64,
-        vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
-        MemoryLocation::GpuOnly,
+        Usage::Results,
     )?;
 
     let push = ThickenSettings {
@@ -233,18 +225,13 @@ pub fn thicken(
         }
     };
 
-    compute.bind_structure(device, 0, scene.handle);
+    compute.bind_structure(device, 0, scene);
     compute.bind_storage(device, 1, &visibility.samples);
     compute.bind_storage(device, 2, &projections.buffer);
     compute.bind_storage(device, 3, &buffer);
 
-    let submitted = device.submit(|_, command| {
-        compute.dispatch(
-            device,
-            command,
-            bytemuck::bytes_of(&push),
-            push.count.div_ceil(WORKGROUP),
-        );
+    let submitted = device.submit(|commands| {
+        commands.dispatch(&compute, bytemuck::bytes_of(&push), push.count.div_ceil(WORKGROUP));
     });
 
     compute.destroy(device);
@@ -262,21 +249,9 @@ pub fn thicken(
 // The results as the host sees them. For tests only, because the resolve reads them on the card.
 pub fn read_back(device: &mut Device, occlusions: &Occlusions) -> Result<Vec<f32>, String> {
     let bytes = u64::from(occlusions.count) * size_of::<f32>() as u64;
-    let readback = device.buffer(
-        "occlusion-readback",
-        bytes,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
-    )?;
+    let readback = device.buffer("occlusion-readback", bytes, Usage::Readback)?;
 
-    let source = occlusions.buffer.buffer;
-    let target = readback.buffer;
-    let region = vk::BufferCopy::default().size(bytes);
-
-    let copied = device.submit(|inner, command| {
-        // SAFETY: the command buffer is recording and both buffers outlive the submit.
-        unsafe { inner.cmd_copy_buffer(command, source, target, &[region]) };
-    });
+    let copied = device.submit(|commands| commands.copy(&occlusions.buffer, 0, &readback, 0, bytes));
 
     let read = copied.and_then(|()| {
         let mapped = readback
@@ -309,16 +284,15 @@ fn dispatch(
         size_of::<OccludeSettings>() as u32,
     )?;
 
-    compute.bind_structure(device, 0, scene.handle);
+    compute.bind_structure(device, 0, scene);
     compute.bind_storage(device, 1, &visibility.samples);
     compute.bind_storage(device, 2, &projections.buffer);
     compute.bind_storage(device, 3, occlusions);
     compute.bind_storage(device, 4, bent);
 
-    let submitted = device.submit(|_, command| {
-        compute.dispatch(
-            device,
-            command,
+    let submitted = device.submit(|commands| {
+        commands.dispatch(
+            &compute,
             bytemuck::bytes_of(&settings),
             settings.count.div_ceil(WORKGROUP),
         );

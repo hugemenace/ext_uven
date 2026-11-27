@@ -35,7 +35,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use _native::gpu::device;
-use _native::gpu::vulkan::pack::{NONE, scan, shelf};
+use _native::gpu::pack::{NONE, scan, shelf};
 use _native::math::vec2::Vec2;
 use _native::pack::atlas::Atlas;
 use _native::pack::density;

@@ -22,8 +22,8 @@
 // CI has no GPU and cannot run them, and a skip that says there is no device is a
 // different report from a test that passed. Run with `--nocapture` to read either.
 
-use _native::gpu::device::{self, Device};
-use _native::gpu::vulkan;
+use _native::gpu::probe;
+use _native::gpu::{Device, Usage, device};
 
 // `None` if there is a card to test, and `Some(reason)` if the whole file should be skipped.
 fn unavailable() -> Option<&'static str> {
@@ -71,8 +71,8 @@ fn a_device_opens_and_runs_an_embedded_shader() {
 
     // The whole chain end to end: a `.spv` embedded with `include_bytes!`, a module, a pipeline, a descriptor, a push
     // constant, a dispatch and a readback. The salt shows that the push constant arrived, so that is not assumed.
-    vulkan::probe(&mut device, 7).expect("the device self-test");
-    vulkan::probe(&mut device, 1_000_003).expect("the device self-test, on a different salt");
+    probe::probe(&mut device, 7).expect("the device self-test");
+    probe::probe(&mut device, 1_000_003).expect("the device self-test, on a different salt");
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn a_device_can_be_opened_and_torn_down_repeatedly() {
     for pass in 0..3 {
         let mut device = Device::open().expect("the survey said this card is capable");
 
-        vulkan::probe(&mut device, pass).expect("the device self-test");
+        probe::probe(&mut device, pass).expect("the device self-test");
 
         drop(device);
     }
@@ -104,12 +104,7 @@ fn an_allocation_larger_than_the_card_is_noted_as_running_out_of_memory() {
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let terabyte = 1u64 << 40;
-    let made = device.buffer(
-        "too-large",
-        terabyte,
-        ash::vk::BufferUsageFlags::STORAGE_BUFFER,
-        gpu_allocator::MemoryLocation::GpuOnly,
-    );
+    let made = device.buffer("too-large", terabyte, Usage::Storage);
 
     assert!(made.is_err(), "a terabyte buffer was allocated");
     assert!(

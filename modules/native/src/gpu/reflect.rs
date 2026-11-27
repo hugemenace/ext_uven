@@ -24,7 +24,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use crate::gpu::vulkan::pipelines::Binding;
+use crate::gpu::Binding;
+use crate::gpu::shaders::Shader;
 
 const MAGIC: u32 = 0x0723_0203;
 const HEADER_WORDS: usize = 5;
@@ -177,8 +178,8 @@ impl Module {
 }
 
 impl Reflection {
-    pub fn of(spirv: &[u8]) -> Reflection {
-        let module = Module::read(spirv);
+    pub fn of(shader: Shader) -> Reflection {
+        let module = Module::read(shader.spirv);
 
         let push_constant_bytes = module
             .variables

@@ -19,8 +19,7 @@
 use ash::vk;
 use gpu_allocator::MemoryLocation;
 
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
+use crate::gpu::{Buffer, Device};
 
 // Build input. The geometry a structure is built from is dropped
 // afterwards, because traversal reads the structure and never the vertices.
@@ -42,6 +41,9 @@ const BOTTOM_FLAGS: vk::BuildAccelerationStructureFlagsKHR = vk::BuildAccelerati
         | vk::BuildAccelerationStructureFlagsKHR::ALLOW_COMPACTION.as_raw(),
 );
 
+// A bottom-level structure's device address, which is how an instance refers to it.
+pub type Reference = vk::DeviceAddress;
+
 // A structure and the buffer it lives in. Compaction makes a second structure and gives
 // the first back, so the two are kept together, and only `destroy` separates them.
 pub struct Structure {
@@ -56,7 +58,7 @@ impl Structure {
         size: u64,
         kind: vk::AccelerationStructureTypeKHR,
     ) -> Result<Structure, String> {
-        let buffer = device.buffer(
+        let buffer = device.buffer_with(
             name,
             size,
             vk::BufferUsageFlags::ACCELERATION_STRUCTURE_STORAGE_KHR | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS,
@@ -81,7 +83,8 @@ impl Structure {
         }
     }
 
-    pub fn address(&self, device: &Device) -> vk::DeviceAddress {
+    // What an `Instance` refers to the structure by.
+    pub fn reference(&self, device: &Device) -> Reference {
         let info = vk::AccelerationStructureDeviceAddressInfoKHR::default().acceleration_structure(self.handle);
 
         // SAFETY: the structure is this device's own and outlives the call.
@@ -116,8 +119,8 @@ pub fn build_blas(device: &mut Device, positions: &[u8], triangles: &[u8]) -> Re
         return Err("a bottom-level structure needs at least one triangle".to_string());
     }
 
-    let vertices = device.upload("blas-positions", positions, BUILD_INPUT)?;
-    let indices = match device.upload("blas-indices", triangles, BUILD_INPUT) {
+    let vertices = device.upload_with("blas-positions", positions, BUILD_INPUT)?;
+    let indices = match device.upload_with("blas-indices", triangles, BUILD_INPUT) {
         Ok(indices) => indices,
         Err(error) => {
             device.free(vertices);
@@ -243,9 +246,9 @@ fn build_one(
 
     let range = [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(triangle_count)];
     let acceleration = device.acceleration.clone();
-    let submitted = device.submit(|_, command| {
+    let submitted = device.submit(|commands| {
         // SAFETY: the command buffer is recording, and every buffer referenced outlives the submit.
-        unsafe { acceleration.cmd_build_acceleration_structures(command, &[build], &[&range]) };
+        unsafe { acceleration.cmd_build_acceleration_structures(commands.command, &[build], &[&range]) };
     });
 
     device.free(scratch_buffer);
@@ -284,12 +287,12 @@ fn compact(device: &mut Device, blas: Structure) -> Result<Structure, String> {
 
     // The build was already submitted and waited on, so the size query needs no
     // barrier of its own: the structure is finished before this command buffer starts.
-    let queried = device.submit(|inner, command| {
+    let queried = device.submit(|commands| {
         // SAFETY: the command buffer is recording and the pool outlives the submit.
         unsafe {
-            inner.cmd_reset_query_pool(command, pool, 0, 1);
+            commands.device.cmd_reset_query_pool(commands.command, pool, 0, 1);
             acceleration.cmd_write_acceleration_structures_properties(
-                command,
+                commands.command,
                 &[handle],
                 vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR,
                 pool,
@@ -341,9 +344,9 @@ fn compact(device: &mut Device, blas: Structure) -> Result<Structure, String> {
         .src(blas.handle)
         .dst(compacted.handle)
         .mode(vk::CopyAccelerationStructureModeKHR::COMPACT);
-    let copied = device.submit(|_, command| {
+    let copied = device.submit(|commands| {
         // SAFETY: both structures outlive the submit, which is waited on until it completes.
-        unsafe { acceleration.cmd_copy_acceleration_structure(command, &copy) };
+        unsafe { acceleration.cmd_copy_acceleration_structure(commands.command, &copy) };
     });
 
     blas.destroy(device);
@@ -361,7 +364,7 @@ fn compact(device: &mut Device, blas: Structure) -> Result<Structure, String> {
 // One instance of one bottom-level structure. `custom_index` is the object index, in 24 bits. The object
 // and group ID maps read it, and it indexes the shading attribute buffer together with `primitiveIndex`.
 pub struct Instance {
-    pub blas: vk::DeviceAddress,
+    pub blas: Reference,
     pub custom_index: u32,
     // Row-major 3×4, the layout Vulkan takes. The identity where the marshalled
     // mesh is already in the rays' space, which the bake's own transform makes it.
@@ -369,7 +372,7 @@ pub struct Instance {
 }
 
 impl Instance {
-    pub fn identity(blas: vk::DeviceAddress, custom_index: u32) -> Instance {
+    pub fn identity(blas: Reference, custom_index: u32) -> Instance {
         Instance {
             blas,
             custom_index,
@@ -410,7 +413,7 @@ pub fn build_tlas(device: &mut Device, instances: &[Instance]) -> Result<Structu
         )
     };
 
-    let uploaded = device.upload("tlas-instances", bytes, BUILD_INPUT)?;
+    let uploaded = device.upload_with("tlas-instances", bytes, BUILD_INPUT)?;
     let built = build_top(device, &uploaded, described.len() as u32);
 
     // The instance buffer is build input like any other, and traversal does not read it.
@@ -474,9 +477,9 @@ fn build_top(device: &mut Device, instances: &Buffer, count: u32) -> Result<Stru
 
     let range = [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(count)];
     let acceleration = device.acceleration.clone();
-    let submitted = device.submit(|_, command| {
+    let submitted = device.submit(|commands| {
         // SAFETY: the command buffer is recording, and every buffer referenced outlives the submit.
-        unsafe { acceleration.cmd_build_acceleration_structures(command, &[build], &[&range]) };
+        unsafe { acceleration.cmd_build_acceleration_structures(commands.command, &[build], &[&range]) };
     });
 
     device.free(scratch_buffer);
@@ -495,7 +498,7 @@ fn build_top(device: &mut Device, instances: &Buffer, count: u32) -> Result<Stru
 // returns. Over-allocating by it and rounding up is what the specification's own sample does.
 fn scratch(device: &mut Device, size: u64) -> Result<(Buffer, vk::DeviceAddress), String> {
     let alignment = device.scratch_alignment.max(1);
-    let buffer = device.buffer(
+    let buffer = device.buffer_with(
         "scratch",
         size + alignment,
         vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS,

@@ -19,7 +19,7 @@
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use crate::bake::scene::Residency;
-use crate::gpu::device::{self, Device};
+use crate::gpu::{Device, device};
 
 static RESIDENCY: Mutex<Option<Residency>> = Mutex::new(None);
 

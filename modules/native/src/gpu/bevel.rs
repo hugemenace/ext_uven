@@ -17,13 +17,10 @@
 // ~~~
 
 use crate::bake::bevel::Bevel;
-use crate::gpu::device::Device;
+use crate::gpu::project::{HighAttributes, Projections};
+use crate::gpu::raster::Visibility;
 use crate::gpu::shaders;
-use crate::gpu::vulkan::WORKGROUP;
-use crate::gpu::vulkan::accel::Structure;
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
-use crate::gpu::vulkan::project::{HighAttributes, Projections};
-use crate::gpu::vulkan::raster::Visibility;
+use crate::gpu::{Binding, Compute, Device, Structure, WORKGROUP};
 
 const BEVEL_BINDINGS: [Binding; 4] = [
     Binding::AccelerationStructure,
@@ -79,18 +76,13 @@ pub fn bevel(
         size_of::<BevelSettings>() as u32,
     )?;
 
-    compute.bind_structure(device, 0, scene.handle);
+    compute.bind_structure(device, 0, scene);
     compute.bind_storage(device, 1, &projections.buffer);
     compute.bind_storage(device, 2, &high.normals);
     compute.bind_storage(device, 3, &high.bases);
 
-    let submitted = device.submit(|_, command| {
-        compute.dispatch(
-            device,
-            command,
-            bytemuck::bytes_of(&push),
-            push.count.div_ceil(WORKGROUP),
-        );
+    let submitted = device.submit(|commands| {
+        commands.dispatch(&compute, bytemuck::bytes_of(&push), push.count.div_ceil(WORKGROUP));
     });
 
     compute.destroy(device);

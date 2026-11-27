@@ -24,9 +24,9 @@ module bake;
 public static const uint CHANNELS = 4;
 
 
-// What every pass after `raster_resolve.slang` rebuilds a sample from. std430 puts the `float2` at 0 with an alignment
-// of 8, `coverage` at 8 and `triangle` at 12, and the struct rounds to 16 either way. The layout test in
-// `gpu/vulkan/raster.rs` checks the host side against it. `coverage` is a real partial area and not a count of covered
+// What every pass after `raster_resolve.slang` rebuilds a sample from. std430 puts the `float2` at 0 with an
+// alignment of 8, `coverage` at 8 and `triangle` at 12, and the struct rounds to 16 either way. The layout test in
+// `gpu/raster.rs` checks the host side against it. `coverage` is a real partial area and not a count of covered
 // sub-samples, because a sliver passing between sample points would read as zero and drop the island's outermost row.
 public struct RasterSample {
     public float2 bary;

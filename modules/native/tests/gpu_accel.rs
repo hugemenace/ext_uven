@@ -25,9 +25,9 @@
 // A machine with no capable card skips with a printed reason, as in `gpu_device.rs`.
 
 use _native::bake::scene::Residency;
-use _native::gpu::device::{self, Device};
-use _native::gpu::vulkan::MISS;
-use _native::gpu::vulkan::trace::{self, TraceRay};
+use _native::gpu::MISS;
+use _native::gpu::trace::{self, TraceRay};
+use _native::gpu::{Device, device};
 use _native::math::vec3::Vec3;
 
 // A unit quad in the z = 0 plane, wound counter-clockwise seen from +z, split into two triangles

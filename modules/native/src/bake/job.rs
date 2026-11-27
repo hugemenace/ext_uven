@@ -23,7 +23,6 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-use ash::vk;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
@@ -45,17 +44,15 @@ use crate::bake::{compose, curvature, engine, maps, schedule, shade};
 use crate::geom::adjacency::{self, SeamEdge};
 use crate::geom::average;
 use crate::geom::mesh::BakeMesh;
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
-use crate::gpu::vulkan::accel::Structure;
+use crate::gpu::{Buffer, Device, Structure};
 // Aliased because `bake::bevel` beside it holds the settings, and this module is the pass.
-use crate::gpu::vulkan::bevel as bevel_pass;
-use crate::gpu::vulkan::occlude::{self, Occlusions, Thicknesses};
-use crate::gpu::vulkan::project::{
+use crate::gpu::bevel as bevel_pass;
+use crate::gpu::occlude::{self, Occlusions, Thicknesses};
+use crate::gpu::project::{
     self, HighAttributes, LowSurface, PaintSurfaces, Placement, Projection, RayCounts, RaySettings,
 };
-use crate::gpu::vulkan::raster::{self, RasterSample, UvTriangles, Visibility};
-use crate::gpu::vulkan::resolve::{self, Accumulators, GuideTile, HullBuffers, Palettes, ResolvedTile};
+use crate::gpu::raster::{self, RasterSample, UvTriangles, Visibility};
+use crate::gpu::resolve::{self, Accumulators, GuideTile, HullBuffers, Palettes, ResolvedTile};
 use crate::image::dither::Dither;
 use crate::image::encode::{ColourSpace, EIGHT_BIT, Layout, SIXTEEN_BIT, write_png};
 use crate::math::aabb::Aabb3;
@@ -1077,11 +1074,7 @@ impl Uploads {
     fn open(device: &mut Device, inputs: &BakeInputs, pass: &Pass) -> Result<Uploads, String> {
         let _timed = timing::scope(Phase::Upload);
         let uv = raster::upload(device, &pass.low.corner_uvs, &pass.low.triangle_loops, &inputs.grid)?;
-        let charts = device.upload(
-            "guide-charts",
-            bytemuck::cast_slice(pass.charts),
-            vk::BufferUsageFlags::STORAGE_BUFFER,
-        );
+        let charts = device.upload("guide-charts", bytemuck::cast_slice(pass.charts));
         let charts = match charts {
             Ok(charts) => charts,
             Err(error) => {

@@ -20,7 +20,7 @@
 module gpu;
 
 
-// Every compute shader's workgroup size. Rust's `gpu::vulkan::WORKGROUP` dispatches by it.
+// Every compute shader's workgroup size. Rust's `gpu::WORKGROUP` dispatches by it.
 public static const uint WORKGROUP_SIZE = 64;
 
 // `RasterSample::triangle` where no triangle took the subtexel.

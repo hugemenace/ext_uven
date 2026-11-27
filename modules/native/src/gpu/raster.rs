@@ -16,14 +16,8 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-use ash::vk;
-use gpu_allocator::MemoryLocation;
-
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
 use crate::gpu::shaders;
-use crate::gpu::vulkan::WORKGROUP;
-use crate::gpu::vulkan::pipelines::{Binding, Compute, Graphics};
+use crate::gpu::{Barrier, Binding, Buffer, Compute, Device, Graphics, Usage, WORKGROUP};
 use crate::math::vec2::Vec2;
 use crate::raster::texel::{RasterSettings, Tile};
 
@@ -164,11 +158,7 @@ pub fn upload(
         })
         .collect();
 
-    let buffer = device.upload(
-        "raster-triangles",
-        bytemuck::cast_slice(&triangles),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    )?;
+    let buffer = device.upload("raster-triangles", bytemuck::cast_slice(&triangles))?;
 
     Ok(UvTriangles {
         buffer,
@@ -196,8 +186,7 @@ pub fn rasterise(device: &mut Device, uv: &UvTriangles, tile: Tile) -> Result<Vi
     let readback = device.buffer(
         "raster-overlap-readback",
         texels * size_of::<u32>() as u64,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
+        Usage::Readback,
     );
     let readback = match readback {
         Ok(readback) => readback,
@@ -249,21 +238,9 @@ pub fn rasterise(device: &mut Device, uv: &UvTriangles, tile: Tile) -> Result<Vi
 // reads the samples on the card, which is the reason they are kept there.
 pub fn read_back(device: &mut Device, visibility: &Visibility) -> Result<Vec<RasterSample>, String> {
     let bytes = u64::from(visibility.subtexels()) * size_of::<RasterSample>() as u64;
-    let readback = device.buffer(
-        "raster-sample-readback",
-        bytes,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
-    )?;
+    let readback = device.buffer("raster-sample-readback", bytes, Usage::Readback)?;
 
-    let source = visibility.samples.buffer;
-    let target = readback.buffer;
-    let region = vk::BufferCopy::default().size(bytes);
-
-    let copied = device.submit(|inner, command| {
-        // SAFETY: the command buffer is recording and both buffers outlive the submit.
-        unsafe { inner.cmd_copy_buffer(command, source, target, &[region]) };
-    });
+    let copied = device.submit(|commands| commands.copy(&visibility.samples, 0, &readback, 0, bytes));
 
     let read = copied.and_then(|()| {
         let mapped = readback
@@ -330,7 +307,6 @@ fn draw(
 
     let first_x = tile.x * ssaa;
     let first_y = tile.y * ssaa;
-    let area = vk::Extent2D::default().width(width).height(height);
     let push = RasterTile {
         first_x,
         first_y,
@@ -346,87 +322,29 @@ fn draw(
         texel_width: tile.width,
     };
     let overlap_bytes = u64::from(tile.width * tile.height) * size_of::<u32>() as u64;
-    let region = vk::BufferCopy::default().size(overlap_bytes);
-    let (source, target) = (overlaps.buffer, readback.buffer);
-    let (winners, totals) = (winners.buffer, totals.buffer);
 
-    let submitted = device.submit(|inner, command| {
-        // SAFETY: the command buffer is recording, and every handle here outlives the submit.
-        unsafe {
-            // The atomics read and write the accumulators, so they start at zero.
-            // Otherwise, the tile would start with whatever the allocator returned.
-            inner.cmd_fill_buffer(command, winners, 0, vk::WHOLE_SIZE, 0);
-            inner.cmd_fill_buffer(command, totals, 0, vk::WHOLE_SIZE, 0);
-            inner.cmd_fill_buffer(command, source, 0, vk::WHOLE_SIZE, 0);
-
-            barrier(
-                inner,
-                command,
-                vk::PipelineStageFlags2::CLEAR,
-                vk::AccessFlags2::TRANSFER_WRITE,
-                vk::PipelineStageFlags2::FRAGMENT_SHADER,
-                vk::AccessFlags2::SHADER_READ | vk::AccessFlags2::SHADER_WRITE,
-            );
-        }
-
-        raster.draw(device, command, bytemuck::bytes_of(&push), area, uv.count * 3);
-
-        // SAFETY: as above.
-        unsafe {
-            barrier(
-                inner,
-                command,
-                vk::PipelineStageFlags2::FRAGMENT_SHADER,
-                vk::AccessFlags2::SHADER_WRITE,
-                vk::PipelineStageFlags2::COMPUTE_SHADER,
-                vk::AccessFlags2::SHADER_READ | vk::AccessFlags2::SHADER_WRITE,
-            );
-        }
-
-        resolve.dispatch(
-            device,
-            command,
+    let submitted = device.submit(|commands| {
+        // The atomics read and write the accumulators, so they start at zero.
+        // Otherwise, the tile would start with whatever the allocator returned.
+        commands.zero(winners);
+        commands.zero(totals);
+        commands.zero(overlaps);
+        commands.barrier(Barrier::FillToFragment);
+        commands.draw(&raster, bytemuck::bytes_of(&push), width, height, uv.count * 3);
+        commands.barrier(Barrier::FragmentToCompute);
+        commands.dispatch(
+            &resolve,
             bytemuck::bytes_of(&resolve_push),
             subtexels.div_ceil(WORKGROUP),
         );
-
-        // SAFETY: as above.
-        unsafe {
-            barrier(
-                inner,
-                command,
-                vk::PipelineStageFlags2::COMPUTE_SHADER,
-                vk::AccessFlags2::SHADER_WRITE,
-                vk::PipelineStageFlags2::COPY,
-                vk::AccessFlags2::TRANSFER_READ,
-            );
-
-            inner.cmd_copy_buffer(command, source, target, &[region]);
-        }
+        commands.barrier(Barrier::ComputeToCopy);
+        commands.copy(overlaps, 0, readback, 0, overlap_bytes);
     });
 
     resolve.destroy(device);
     raster.destroy(device);
 
     submitted
-}
-
-// SAFETY: the caller's command buffer is recording.
-unsafe fn barrier(
-    device: &ash::Device,
-    command: vk::CommandBuffer,
-    source_stage: vk::PipelineStageFlags2,
-    source_access: vk::AccessFlags2,
-    target_stage: vk::PipelineStageFlags2,
-    target_access: vk::AccessFlags2,
-) {
-    let barriers = [vk::MemoryBarrier2::default()
-        .src_stage_mask(source_stage)
-        .src_access_mask(source_access)
-        .dst_stage_mask(target_stage)
-        .dst_access_mask(target_access)];
-
-    unsafe { device.cmd_pipeline_barrier2(command, &vk::DependencyInfo::default().memory_barriers(&barriers)) };
 }
 
 #[cfg(test)]

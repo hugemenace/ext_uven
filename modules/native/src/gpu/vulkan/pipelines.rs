@@ -18,8 +18,8 @@
 
 use ash::vk;
 
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
+use crate::gpu::shaders::Shader;
+use crate::gpu::{Buffer, Device, Structure};
 
 // What a binding points at. Only the two kinds the engine uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ impl Compute {
     // few dozen bytes rewritten between dispatches, and that is one fewer binding to get wrong.
     pub fn new(
         device: &Device,
-        spirv: &[u8],
+        shader: Shader,
         bindings: &[Binding],
         push_constant_bytes: u32,
     ) -> Result<Compute, String> {
@@ -51,7 +51,7 @@ impl Compute {
         // SAFETY: every handle is stored in the returned `Compute`, which
         // destroys all of them, or destroyed before an error is returned.
         unsafe {
-            let module = module(device, spirv)?;
+            let module = module(device, shader.spirv)?;
             let stage = vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::COMPUTE)
                 .module(module)
@@ -84,8 +84,8 @@ impl Compute {
         write_storage(device, self.descriptors, binding, buffer);
     }
 
-    pub fn bind_structure(&self, device: &Device, binding: u32, structure: vk::AccelerationStructureKHR) {
-        let structures = [structure];
+    pub fn bind_structure(&self, device: &Device, binding: u32, structure: &Structure) {
+        let structures = [structure.handle];
         let mut extension =
             vk::WriteDescriptorSetAccelerationStructureKHR::default().acceleration_structures(&structures);
         let mut write = vk::WriteDescriptorSet::default()
@@ -100,32 +100,6 @@ impl Compute {
 
         // SAFETY: as above.
         unsafe { device.device.update_descriptor_sets(&[write], &[]) };
-    }
-
-    // Bind, push and dispatch. The caller owns the barriers between passes, and this is one pass.
-    pub fn dispatch(&self, device: &Device, command: vk::CommandBuffer, push: &[u8], groups: u32) {
-        // SAFETY: the command buffer is recording, and every handle bound here outlives its submit.
-        unsafe {
-            device
-                .device
-                .cmd_bind_pipeline(command, vk::PipelineBindPoint::COMPUTE, self.pipeline);
-            device.device.cmd_bind_descriptor_sets(
-                command,
-                vk::PipelineBindPoint::COMPUTE,
-                self.layout,
-                0,
-                &[self.descriptors],
-                &[],
-            );
-
-            if !push.is_empty() {
-                device
-                    .device
-                    .cmd_push_constants(command, self.layout, vk::ShaderStageFlags::COMPUTE, 0, push);
-            }
-
-            device.device.cmd_dispatch(command, groups, 1, 1);
-        }
     }
 
     pub fn destroy(self, device: &Device) {
@@ -160,8 +134,8 @@ impl Graphics {
     // so this runs with no vertex buffer, no index buffer and no attribute description.
     pub fn new(
         device: &Device,
-        vertex: &[u8],
-        fragment: &[u8],
+        vertex: Shader,
+        fragment: Shader,
         bindings: &[Binding],
         push_constant_bytes: u32,
     ) -> Result<Graphics, String> {
@@ -170,8 +144,8 @@ impl Graphics {
 
         // SAFETY: every handle is stored in the returned `Graphics`, which destroys all of them.
         unsafe {
-            let vertex_module = module(device, vertex)?;
-            let fragment_module = module(device, fragment)?;
+            let vertex_module = module(device, vertex.spirv)?;
+            let fragment_module = module(device, fragment.spirv)?;
 
             let stage_infos = [
                 vk::PipelineShaderStageCreateInfo::default()
@@ -255,48 +229,6 @@ impl Graphics {
         write_storage(device, self.descriptors, binding, buffer);
     }
 
-    // One render pass with no attachments over `area` subtexels, drawing `vertices`: three
-    // per UV triangle, read by `SV_VertexID`. The caller owns the barriers around it.
-    pub fn draw(&self, device: &Device, command: vk::CommandBuffer, push: &[u8], area: vk::Extent2D, vertices: u32) {
-        let scissor = vk::Rect2D::default().extent(area);
-        let viewport = vk::Viewport::default()
-            .width(area.width as f32)
-            .height(area.height as f32)
-            .max_depth(1.0);
-        let rendering = vk::RenderingInfo::default().render_area(scissor).layer_count(1);
-
-        // SAFETY: the command buffer is recording, and every handle bound here outlives its submit.
-        unsafe {
-            device.device.cmd_begin_rendering(command, &rendering);
-            device
-                .device
-                .cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
-            device.device.cmd_bind_descriptor_sets(
-                command,
-                vk::PipelineBindPoint::GRAPHICS,
-                self.layout,
-                0,
-                &[self.descriptors],
-                &[],
-            );
-            device.device.cmd_set_viewport(command, 0, &[viewport]);
-            device.device.cmd_set_scissor(command, 0, &[scissor]);
-
-            if !push.is_empty() {
-                device.device.cmd_push_constants(
-                    command,
-                    self.layout,
-                    vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
-                    0,
-                    push,
-                );
-            }
-
-            device.device.cmd_draw(command, vertices, 1, 0, 0);
-            device.device.cmd_end_rendering(command);
-        }
-    }
-
     pub fn destroy(self, device: &Device) {
         // SAFETY: as in `Compute::destroy`. The caller waits for the device to be idle first.
         unsafe {
@@ -305,6 +237,169 @@ impl Graphics {
             device.device.destroy_descriptor_pool(self.pool, None);
             device.device.destroy_descriptor_set_layout(self.set_layout, None);
         }
+    }
+}
+
+// What a barrier orders: the commands before it that write, and the commands after it that read what they wrote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Barrier {
+    // A dispatch that reads or writes what the dispatch before it wrote.
+    ComputeToCompute,
+    // A copy that reads what a dispatch wrote.
+    ComputeToCopy,
+    // A draw whose fragments read or write buffers that a fill cleared.
+    FillToFragment,
+    // A dispatch that reads or writes what a draw's fragments wrote.
+    FragmentToCompute,
+}
+
+impl Barrier {
+    fn stages(
+        self,
+    ) -> (
+        vk::PipelineStageFlags2,
+        vk::AccessFlags2,
+        vk::PipelineStageFlags2,
+        vk::AccessFlags2,
+    ) {
+        let read_write = vk::AccessFlags2::SHADER_READ | vk::AccessFlags2::SHADER_WRITE;
+
+        match self {
+            Barrier::ComputeToCompute => (
+                vk::PipelineStageFlags2::COMPUTE_SHADER,
+                vk::AccessFlags2::SHADER_WRITE,
+                vk::PipelineStageFlags2::COMPUTE_SHADER,
+                read_write,
+            ),
+            Barrier::ComputeToCopy => (
+                vk::PipelineStageFlags2::COMPUTE_SHADER,
+                vk::AccessFlags2::SHADER_WRITE,
+                vk::PipelineStageFlags2::COPY,
+                vk::AccessFlags2::TRANSFER_READ,
+            ),
+            Barrier::FillToFragment => (
+                vk::PipelineStageFlags2::CLEAR,
+                vk::AccessFlags2::TRANSFER_WRITE,
+                vk::PipelineStageFlags2::FRAGMENT_SHADER,
+                read_write,
+            ),
+            Barrier::FragmentToCompute => (
+                vk::PipelineStageFlags2::FRAGMENT_SHADER,
+                vk::AccessFlags2::SHADER_WRITE,
+                vk::PipelineStageFlags2::COMPUTE_SHADER,
+                read_write,
+            ),
+        }
+    }
+}
+
+// One command buffer while `Device::submit` records it. The caller owns the barriers
+// between the commands, and every buffer and pipeline recorded must outlive the submit.
+pub struct Commands<'a> {
+    pub(super) device: &'a ash::Device,
+    pub(super) command: vk::CommandBuffer,
+}
+
+impl Commands<'_> {
+    pub fn dispatch(&mut self, compute: &Compute, push: &[u8], groups: u32) {
+        // SAFETY: the command buffer is recording, and every handle bound here outlives its submit.
+        unsafe {
+            self.device
+                .cmd_bind_pipeline(self.command, vk::PipelineBindPoint::COMPUTE, compute.pipeline);
+            self.device.cmd_bind_descriptor_sets(
+                self.command,
+                vk::PipelineBindPoint::COMPUTE,
+                compute.layout,
+                0,
+                &[compute.descriptors],
+                &[],
+            );
+
+            if !push.is_empty() {
+                self.device
+                    .cmd_push_constants(self.command, compute.layout, vk::ShaderStageFlags::COMPUTE, 0, push);
+            }
+
+            self.device.cmd_dispatch(self.command, groups, 1, 1);
+        }
+    }
+
+    // One render pass with no attachments over `width` by `height` subtexels,
+    // drawing `vertices`: three per UV triangle, read by `SV_VertexID`.
+    pub fn draw(&mut self, graphics: &Graphics, push: &[u8], width: u32, height: u32, vertices: u32) {
+        let scissor = vk::Rect2D::default().extent(vk::Extent2D::default().width(width).height(height));
+        let viewport = vk::Viewport::default()
+            .width(width as f32)
+            .height(height as f32)
+            .max_depth(1.0);
+        let rendering = vk::RenderingInfo::default().render_area(scissor).layer_count(1);
+
+        // SAFETY: the command buffer is recording, and every handle bound here outlives its submit.
+        unsafe {
+            self.device.cmd_begin_rendering(self.command, &rendering);
+            self.device
+                .cmd_bind_pipeline(self.command, vk::PipelineBindPoint::GRAPHICS, graphics.pipeline);
+            self.device.cmd_bind_descriptor_sets(
+                self.command,
+                vk::PipelineBindPoint::GRAPHICS,
+                graphics.layout,
+                0,
+                &[graphics.descriptors],
+                &[],
+            );
+            self.device.cmd_set_viewport(self.command, 0, &[viewport]);
+            self.device.cmd_set_scissor(self.command, 0, &[scissor]);
+
+            if !push.is_empty() {
+                self.device.cmd_push_constants(
+                    self.command,
+                    graphics.layout,
+                    vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
+                    0,
+                    push,
+                );
+            }
+
+            self.device.cmd_draw(self.command, vertices, 1, 0, 0);
+            self.device.cmd_end_rendering(self.command);
+        }
+    }
+
+    pub fn copy(&mut self, from: &Buffer, from_offset: u64, to: &Buffer, to_offset: u64, bytes: u64) {
+        let region = vk::BufferCopy::default()
+            .src_offset(from_offset)
+            .dst_offset(to_offset)
+            .size(bytes);
+
+        // SAFETY: the command buffer is recording, and both buffers outlive the submit.
+        unsafe {
+            self.device
+                .cmd_copy_buffer(self.command, from.buffer, to.buffer, &[region])
+        };
+    }
+
+    // Sets every byte of `buffer` to zero.
+    pub fn zero(&mut self, buffer: &Buffer) {
+        // SAFETY: the command buffer is recording, and the buffer outlives the submit.
+        unsafe {
+            self.device
+                .cmd_fill_buffer(self.command, buffer.buffer, 0, vk::WHOLE_SIZE, 0)
+        };
+    }
+
+    pub fn barrier(&mut self, barrier: Barrier) {
+        let (source_stage, source_access, target_stage, target_access) = barrier.stages();
+        let barriers = [vk::MemoryBarrier2::default()
+            .src_stage_mask(source_stage)
+            .src_access_mask(source_access)
+            .dst_stage_mask(target_stage)
+            .dst_access_mask(target_access)];
+
+        // SAFETY: the command buffer is recording.
+        unsafe {
+            self.device
+                .cmd_pipeline_barrier2(self.command, &vk::DependencyInfo::default().memory_barriers(&barriers))
+        };
     }
 }
 

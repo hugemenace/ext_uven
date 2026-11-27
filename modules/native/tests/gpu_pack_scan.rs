@@ -26,7 +26,7 @@
 use std::time::{Duration, Instant};
 
 use _native::gpu::device;
-use _native::gpu::vulkan::pack::scan::{
+use _native::gpu::pack::scan::{
     self, Arena, Budget, CandidatePlan, CandidateState, STATUS_FAILED, STATUS_RUNNING, Shapes, Step, column_map,
 };
 use _native::pack::atlas::Atlas;

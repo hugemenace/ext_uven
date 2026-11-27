@@ -16,23 +16,17 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-use ash::vk;
-use gpu_allocator::MemoryLocation;
-
 use crate::bake::curvature::Guide;
 use crate::bake::exposure::{ExposureMode, Hull};
 use crate::bake::input::{AXIS_Y_UP, AXIS_Z_UP, EXPOSURE_CONTACT, EXPOSURE_DISTANCE, SPACE_OBJECT, SPACE_WORLD};
 use crate::bake::maps::{self, AxisConvention, MapKind, MapOptions, Space};
 use crate::bake::normal;
 use crate::bake::target::CHANNELS;
-use crate::gpu::alloc::Buffer;
-use crate::gpu::device::Device;
-use crate::gpu::shaders;
-use crate::gpu::vulkan::WORKGROUP;
-use crate::gpu::vulkan::occlude::{Occlusions, Thicknesses};
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
-use crate::gpu::vulkan::project::{HighAttributes, LowSurface, Projections};
-use crate::gpu::vulkan::raster::Visibility;
+use crate::gpu::occlude::{Occlusions, Thicknesses};
+use crate::gpu::project::{HighAttributes, LowSurface, Projections};
+use crate::gpu::raster::Visibility;
+use crate::gpu::shaders::{self, Shader};
+use crate::gpu::{Barrier, Binding, Buffer, Compute, Device, Usage, WORKGROUP};
 use crate::math::affine::Affine;
 use crate::math::vec3::Vec3;
 use crate::raster::texel::Tile;
@@ -194,17 +188,9 @@ impl Palettes {
         let material_count = materials.len() as u32;
         let object_count = objects.len() as u32;
         let flat: Vec<f32> = materials.iter().flatten().copied().collect();
-        let materials = device.upload(
-            "material-palette",
-            bytemuck::cast_slice(&pad(flat)),
-            vk::BufferUsageFlags::STORAGE_BUFFER,
-        )?;
+        let materials = device.upload("material-palette", bytemuck::cast_slice(&pad(flat)))?;
         let flat: Vec<f32> = objects.iter().flatten().copied().collect();
-        let objects = device.upload(
-            "object-palette",
-            bytemuck::cast_slice(&pad(flat)),
-            vk::BufferUsageFlags::STORAGE_BUFFER,
-        );
+        let objects = device.upload("object-palette", bytemuck::cast_slice(&pad(flat)));
 
         match objects {
             Ok(objects) => Ok(Palettes {
@@ -239,14 +225,13 @@ pub struct HullBuffers {
 
 impl HullBuffers {
     pub fn open(device: &mut Device, hull: &Hull) -> Result<HullBuffers, String> {
-        let usage = vk::BufferUsageFlags::STORAGE_BUFFER;
         // A flat hull has no planes, and still binds one plane, which the shader does not read.
         let planes = match hull.planes.is_empty() {
             true => vec![[0.0; 4]],
             false => hull.planes.clone(),
         };
-        let directions = device.upload("exposure-directions", bytemuck::cast_slice(&hull.directions), usage)?;
-        let points = match device.upload("exposure-points", bytemuck::cast_slice(&hull.points), usage) {
+        let directions = device.upload("exposure-directions", bytemuck::cast_slice(&hull.directions))?;
+        let points = match device.upload("exposure-points", bytemuck::cast_slice(&hull.points)) {
             Ok(points) => points,
             Err(error) => {
                 device.free(directions);
@@ -255,7 +240,7 @@ impl HullBuffers {
             }
         };
 
-        match device.upload("exposure-planes", bytemuck::cast_slice(&planes), usage) {
+        match device.upload("exposure-planes", bytemuck::cast_slice(&planes)) {
             Ok(planes) => Ok(HullBuffers {
                 directions,
                 points,
@@ -365,7 +350,7 @@ pub fn resolve(
 
     // The map is matched before anything is allocated, so a map the engine cannot
     // resolve is reported as such, and not as a Vulkan error three calls deeper.
-    let (spirv, sources, push): (&[u8], Vec<&Buffer>, Vec<u8>) = match kind {
+    let (shader, sources, push): (Shader, Vec<&Buffer>, Vec<u8>) = match kind {
         // The derivative shares this arm and has none of its own. It is the tangent normal read as a slope
         // through `normal::slope_from_normal`, which `dilate.rs` also decodes back through when a derivative
         // texel crosses a UV seam. Two implementations of that arithmetic could make a seam fill undo an encoding
@@ -513,7 +498,7 @@ pub fn resolve(
             let palettes = accumulators
                 .palettes
                 .ok_or("an ID map was asked for without the bake having built a palette")?;
-            let (spirv, palette, entries) = match kind {
+            let (shader, palette, entries) = match kind {
                 MapKind::MaterialId => (
                     shaders::RESOLVE_MATERIAL_ID,
                     &palettes.materials,
@@ -523,7 +508,7 @@ pub fn resolve(
             };
 
             (
-                spirv,
+                shader,
                 vec![
                     &visibility.samples,
                     &accumulators.projections.buffer,
@@ -581,7 +566,7 @@ pub fn resolve(
         }
     };
 
-    let (mut pixels, flags) = collect(device, spirv, &sources, &push, tile, CHANNELS)?;
+    let (mut pixels, flags) = collect(device, shader, &sources, &push, tile, CHANNELS)?;
     let valid = flags.iter().map(|flag| *flag != 0).collect();
 
     if kind == MapKind::Derivative {
@@ -653,7 +638,7 @@ pub fn guide(
 // because a texel with no chart is exactly a texel with no surface, so one number gives both.
 fn collect(
     device: &mut Device,
-    spirv: &[u8],
+    shader: Shader,
     sources: &[&Buffer],
     push: &[u8],
     tile: Tile,
@@ -682,7 +667,7 @@ fn collect(
 
     let run = dispatch(
         device,
-        spirv,
+        shader,
         sources,
         &pixels,
         &valid,
@@ -715,18 +700,8 @@ fn collect(
 }
 
 fn readback_pair(device: &mut Device, pixel_bytes: u64, valid_bytes: u64) -> Result<(Buffer, Buffer), String> {
-    let pixels = device.buffer(
-        "resolve-pixel-readback",
-        pixel_bytes,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
-    )?;
-    let valid = device.buffer(
-        "resolve-valid-readback",
-        valid_bytes,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
-    );
+    let pixels = device.buffer("resolve-pixel-readback", pixel_bytes, Usage::Readback)?;
+    let valid = device.buffer("resolve-valid-readback", valid_bytes, Usage::Readback);
 
     match valid {
         Ok(valid) => Ok((pixels, valid)),
@@ -743,7 +718,7 @@ fn readback_pair(device: &mut Device, pixel_bytes: u64, valid_bytes: u64) -> Res
 #[allow(clippy::too_many_arguments)]
 fn dispatch(
     device: &mut Device,
-    spirv: &[u8],
+    shader: Shader,
     sources: &[&Buffer],
     pixels: &Buffer,
     valid: &Buffer,
@@ -753,7 +728,7 @@ fn dispatch(
     texels: u32,
 ) -> Result<(), String> {
     let bindings = vec![Binding::Storage; sources.len() + 2];
-    let compute = Compute::new(device, spirv, &bindings, push.len() as u32)?;
+    let compute = Compute::new(device, shader, &bindings, push.len() as u32)?;
 
     for (binding, buffer) in sources.iter().enumerate() {
         compute.bind_storage(device, binding as u32, buffer);
@@ -762,26 +737,11 @@ fn dispatch(
     compute.bind_storage(device, sources.len() as u32, pixels);
     compute.bind_storage(device, sources.len() as u32 + 1, valid);
 
-    let pixel_region = vk::BufferCopy::default().size(pixels.size);
-    let valid_region = vk::BufferCopy::default().size(valid.size);
-    let (pixel_source, pixel_target) = (pixels.buffer, pixel_readback.buffer);
-    let (valid_source, valid_target) = (valid.buffer, valid_readback.buffer);
-
-    let submitted = device.submit(|inner, command| {
-        compute.dispatch(device, command, push, texels.div_ceil(WORKGROUP));
-
-        let barriers = [vk::MemoryBarrier2::default()
-            .src_stage_mask(vk::PipelineStageFlags2::COMPUTE_SHADER)
-            .src_access_mask(vk::AccessFlags2::SHADER_WRITE)
-            .dst_stage_mask(vk::PipelineStageFlags2::COPY)
-            .dst_access_mask(vk::AccessFlags2::TRANSFER_READ)];
-
-        // SAFETY: the command buffer is recording, and every buffer here outlives the submit.
-        unsafe {
-            inner.cmd_pipeline_barrier2(command, &vk::DependencyInfo::default().memory_barriers(&barriers));
-            inner.cmd_copy_buffer(command, pixel_source, pixel_target, &[pixel_region]);
-            inner.cmd_copy_buffer(command, valid_source, valid_target, &[valid_region]);
-        }
+    let submitted = device.submit(|commands| {
+        commands.dispatch(&compute, push, texels.div_ceil(WORKGROUP));
+        commands.barrier(Barrier::ComputeToCopy);
+        commands.copy(pixels, 0, pixel_readback, 0, pixels.size);
+        commands.copy(valid, 0, valid_readback, 0, valid.size);
     });
 
     compute.destroy(device);
@@ -797,7 +757,7 @@ mod tests {
 
     // Each resolve shader, its push constant block, and how many buffers it
     // reads before the two it writes, as `resolve` and `guide` bind them.
-    const SHADERS: [(&str, &[u8], usize, usize); 14] = [
+    const SHADERS: [(&str, Shader, usize, usize); 14] = [
         (
             "resolve_normal",
             shaders::RESOLVE_NORMAL,
@@ -871,8 +831,8 @@ mod tests {
 
     #[test]
     fn every_resolve_shader_agrees_with_its_dispatch() {
-        for (name, spirv, push_constant_bytes, sources) in SHADERS {
-            let shader = Reflection::of(spirv);
+        for (name, source, push_constant_bytes, sources) in SHADERS {
+            let shader = Reflection::of(source);
 
             assert_eq!(shader.push_constant_bytes, push_constant_bytes, "{name}");
             assert_eq!(shader.bindings, vec![Binding::Storage; sources + 2], "{name}");

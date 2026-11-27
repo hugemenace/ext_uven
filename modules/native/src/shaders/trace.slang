@@ -30,8 +30,8 @@ static const uint CLOSEST_HIT = 1;
 
 // Both structs below follow std430, which is the layout Slang gives a `StructuredBuffer`: a `float`
 // aligns to 4, a `float2` to 8, a `float3` or `float4` to 16, and the struct's size rounds up to its
-// widest member's alignment. Writing the host struct to Rust's packing and assuming the two agree would
-// fail without an error, so the layout test in `gpu/vulkan/trace.rs` checks that both sides match.
+// widest member's alignment. Writing the host struct to Rust's packing and assuming the two agree
+// would fail without an error, so the layout test in `gpu/trace.rs` checks that both sides match.
 //
 // A scalar after each vector makes the whole ray two aligned loads, with no scalar unpacking.
 struct TraceRay {

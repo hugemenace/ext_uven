@@ -16,14 +16,8 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-use ash::vk;
-use gpu_allocator::MemoryLocation;
-
-use crate::gpu::device::Device;
 use crate::gpu::shaders;
-use crate::gpu::vulkan::accel::Structure;
-use crate::gpu::vulkan::pipelines::{Binding, Compute};
-use crate::gpu::vulkan::{MISS, WORKGROUP};
+use crate::gpu::{Barrier, Binding, Buffer, Compute, Device, MISS, Structure, Usage, WORKGROUP};
 use crate::math::vec3::Vec3;
 
 pub const ANY_HIT: u32 = 0;
@@ -100,17 +94,8 @@ pub fn trace(device: &mut Device, structure: &Structure, rays: &[TraceRay]) -> R
     }
 
     let answer_bytes = (rays.len() * size_of::<TraceHit>()) as u64;
-    let ray_buffer = device.upload(
-        "trace-rays",
-        bytemuck::cast_slice(rays),
-        vk::BufferUsageFlags::STORAGE_BUFFER,
-    )?;
-    let answers = device.buffer(
-        "trace-hits",
-        answer_bytes,
-        vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
-        MemoryLocation::GpuOnly,
-    );
+    let ray_buffer = device.upload("trace-rays", bytemuck::cast_slice(rays))?;
+    let answers = device.buffer("trace-hits", answer_bytes, Usage::Results);
     let answers = match answers {
         Ok(answers) => answers,
         Err(error) => {
@@ -119,12 +104,7 @@ pub fn trace(device: &mut Device, structure: &Structure, rays: &[TraceRay]) -> R
             return Err(error);
         }
     };
-    let readback = device.buffer(
-        "trace-readback",
-        answer_bytes,
-        vk::BufferUsageFlags::TRANSFER_DST,
-        MemoryLocation::GpuToCpu,
-    );
+    let readback = device.buffer("trace-readback", answer_bytes, Usage::Readback);
     let readback = match readback {
         Ok(readback) => readback,
         Err(error) => {
@@ -148,41 +128,26 @@ fn run(
     device: &mut Device,
     structure: &Structure,
     count: u32,
-    rays: &crate::gpu::alloc::Buffer,
-    answers: &crate::gpu::alloc::Buffer,
-    readback: &crate::gpu::alloc::Buffer,
+    rays: &Buffer,
+    answers: &Buffer,
+    readback: &Buffer,
 ) -> Result<Vec<TraceHit>, String> {
     let compute = Compute::new(device, shaders::TRACE, &TRACE_BINDINGS, size_of::<Chunk>() as u32)?;
 
-    compute.bind_structure(device, 0, structure.handle);
+    compute.bind_structure(device, 0, structure);
     compute.bind_storage(device, 1, rays);
     compute.bind_storage(device, 2, answers);
 
-    let source = answers.buffer;
-    let target = readback.buffer;
-    let region = vk::BufferCopy::default().size(u64::from(count) * size_of::<TraceHit>() as u64);
+    let bytes = u64::from(count) * size_of::<TraceHit>() as u64;
 
-    let submitted = device.submit(|inner, command| {
-        compute.dispatch(
-            device,
-            command,
+    let submitted = device.submit(|commands| {
+        commands.dispatch(
+            &compute,
             bytemuck::bytes_of(&Chunk { offset: 0, count }),
             count.div_ceil(WORKGROUP),
         );
-
-        let barrier = vk::MemoryBarrier2::default()
-            .src_stage_mask(vk::PipelineStageFlags2::COMPUTE_SHADER)
-            .src_access_mask(vk::AccessFlags2::SHADER_WRITE)
-            .dst_stage_mask(vk::PipelineStageFlags2::COPY)
-            .dst_access_mask(vk::AccessFlags2::TRANSFER_READ);
-        let barriers = [barrier];
-        let dependency = vk::DependencyInfo::default().memory_barriers(&barriers);
-
-        // SAFETY: the command buffer is recording, and both buffers outlive the submit.
-        unsafe {
-            inner.cmd_pipeline_barrier2(command, &dependency);
-            inner.cmd_copy_buffer(command, source, target, &[region]);
-        }
+        commands.barrier(Barrier::ComputeToCopy);
+        commands.copy(answers, 0, readback, 0, bytes);
     });
 
     compute.destroy(device);

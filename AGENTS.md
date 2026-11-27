@@ -51,7 +51,8 @@ modules/native/
 │   ├── lib.rs                the Python module: its functions, classes and constants
 │   ├── pack/                 islands, sort orders, the GPU search, the size solver, stacking and density
 │   ├── bake/                 the bake job: inputs, maps, the cage, the acceleration structures, dilation, composition
-│   ├── gpu/                  the device survey, allocation, the embedded SPIR-V, and each pipeline in vulkan/
+│   ├── gpu/                  the device survey, the embedded SPIR-V and each pass; vulkan/ holds the device, allocation,
+│   │                         pipelines and acceleration structures
 │   ├── raster/, geom/        texel coverage, triangles, tangents, averaged normals and planar decimation
 │   ├── math/, image/         vectors and transforms, encoding and dithering
 │   └── shaders/              each shader's Slang source and its untracked SPIR-V; shared/ holds the modules they import

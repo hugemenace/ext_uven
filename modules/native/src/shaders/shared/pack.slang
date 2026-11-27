@@ -20,7 +20,7 @@
 module pack;
 
 
-// No candidate, interval or placement, as `gpu/vulkan/pack`'s `NONE` is.
+// No candidate, interval or placement, as `gpu/pack`'s `NONE` is.
 public static const uint NONE = 0xffffffff;
 
 // The maps' rows are bits in `uint` words.

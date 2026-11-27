@@ -20,7 +20,7 @@
 import shared.gpu;
 
 
-// Each index's result is `index * PROBE_MULTIPLIER + salt`, which `gpu/vulkan/mod.rs` checks.
+// Each index's result is `index * PROBE_MULTIPLIER + salt`, which `gpu/probe.rs` checks.
 static const uint PROBE_MULTIPLIER = 3;
 
 // The device self-test. If a bake produced nothing, the first question is whether the device can run anything
