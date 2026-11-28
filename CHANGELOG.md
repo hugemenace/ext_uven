@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 — 2026-11-28
+
+### Features
+
+- Add a Metal backend so the packer runs on macOS
+- Bake on macOS with Metal ray tracing and a binned compute raster
+- Use US spelling throughout the interface
+
+### Bug Fixes
+
+- Refuse pack and bake settings large enough to hang or crash Blender
+- Let a second Esc skip the settle pass of a slow pack
+- Keep the previous baked map if writing a new one fails
+- Free the graphics card's handles when opening it fails
+- Move the cage shell with its low-poly when the object is moved or edited
+
 ## 1.4.0 — 2026-11-20
 
 ### Features
