@@ -61,7 +61,7 @@ impl Triangle {
     }
 
     pub fn geometric_normal(&self) -> Vec3 {
-        self.edge1.cross(self.edge2).normalised()
+        self.edge1.cross(self.edge2).normalized()
     }
 
     // Möller–Trumbore, two-sided.

@@ -63,14 +63,14 @@ pub fn averaged_normals(positions: &[Vec3], triangles: &[[u32; 3]]) -> Vec<Vec3>
         }
     }
 
-    // A group whose contributions cancelled, or that no triangle
+    // A group whose contributions canceled, or that no triangle
     // uses, is left at zero, which callers read as no direction.
     (0..positions.len())
         .map(|vertex| {
             let normal = accumulated[groups[vertex] as usize];
 
             if normal.length() > 0.0 {
-                normal.normalised()
+                normal.normalized()
             } else {
                 Vec3::ZERO
             }
@@ -95,9 +95,9 @@ pub fn weld(positions: &[Vec3]) -> Vec<u32> {
         'probe: for x in -1..=1 {
             for y in -1..=1 {
                 for z in -1..=1 {
-                    let neighbour = [cell[0] + x, cell[1] + y, cell[2] + z];
+                    let neighbor = [cell[0] + x, cell[1] + y, cell[2] + z];
 
-                    let Some(members) = cells.get(&neighbour) else {
+                    let Some(members) = cells.get(&neighbor) else {
                         continue;
                     };
 
@@ -144,8 +144,8 @@ fn cell_of(position: Vec3, radius: f32) -> [i32; 3] {
 // Only reached for triangles with area, so neither edge can be zero length.
 fn corner_angle(corners: [Vec3; 3], corner: usize) -> f32 {
     let apex = corners[corner];
-    let first = (corners[(corner + 1) % 3] - apex).normalised();
-    let second = (corners[(corner + 2) % 3] - apex).normalised();
+    let first = (corners[(corner + 1) % 3] - apex).normalized();
+    let second = (corners[(corner + 2) % 3] - apex).normalized();
 
     first.dot(second).clamp(-1.0, 1.0).acos()
 }
@@ -211,7 +211,7 @@ mod tests {
 
         // Vertices 1, 2, 4 and 5 are the ridge: two coincident pairs,
         // which must all agree on the bisector and not on either face.
-        let bisector = Vec3::new(1.0, 0.0, 1.0).normalised();
+        let bisector = Vec3::new(1.0, 0.0, 1.0).normalized();
 
         for ridge in [1, 2, 4, 5] {
             assert!(

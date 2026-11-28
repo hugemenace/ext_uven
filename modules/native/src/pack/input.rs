@@ -54,7 +54,7 @@ pub const PADDING_AUTOMATIC: u8 = 1;
 
 pub const MAXIMUM_ROTATION_STEPS: u32 = 8;
 
-// One mesh's UV topology, marshalled from Blender's loop triangles.
+// One mesh's UV topology, marshaled from Blender's loop triangles.
 // Corner indices are local to the mesh, and `extract` offsets them.
 //
 // `vertex_positions` is in world space, so an unapplied object scale is already included in the 3D areas that
@@ -342,7 +342,7 @@ impl PackSettings {
 
         if !density_target.is_finite() || density_target < 0.0 {
             return Err(PyValueError::new_err(
-                "density_target must be a non-negative texels-per-metre value",
+                "density_target must be a non-negative texels-per-meter value",
             ));
         }
 
@@ -528,7 +528,7 @@ impl SolveSettings {
     }
 }
 
-// The occupancy grid a pass rasterises and places on. A pack searches on a coarse grid and settles the result on the
+// The occupancy grid a pass rasterizes and places on. A pack searches on a coarse grid and settles the result on the
 // texel grid, so the padding and the border are kept with the grid they belong to, and not read from the settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Grid {

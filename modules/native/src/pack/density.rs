@@ -27,7 +27,7 @@ pub struct DensityReport {
     pub target: f32,
 }
 
-// Texels per metre. The geometric mean of the two resolutions keeps this
+// Texels per meter. The geometric mean of the two resolutions keeps this
 // one number that does not change with rotation on a non-square image.
 pub fn density(uv_area: f32, area_3d: f32, resolution_x: u32, resolution_y: u32) -> f32 {
     if uv_area <= 0.0 || area_3d <= 0.0 {
@@ -54,7 +54,7 @@ fn island_densities(set: &IslandSet, settings: &PackSettings) -> Vec<f32> {
 }
 
 // Islands with no 3D area are left out, so they do not pull the mean to zero, and so are the excluded islands: a locked
-// island was never normalised and a stacked member takes no space of its own, so neither describes what the pack did.
+// island was never normalized and a stacked member takes no space of its own, so neither describes what the pack did.
 fn resolve_target(set: &IslandSet, settings: &PackSettings, densities: &[f32], excluded: &[bool], mode: u8) -> f32 {
     match mode {
         DENSITY_MEAN => {
@@ -183,7 +183,7 @@ mod tests {
     use crate::pack::test_support::{grid_of_quads, settings};
 
     #[test]
-    fn a_unit_quad_filling_the_tile_is_one_texel_per_metre_per_axis() {
+    fn a_unit_quad_filling_the_tile_is_one_texel_per_meter_per_axis() {
         assert!((density(1.0, 1.0, 512, 512) - 512.0).abs() < 1e-3);
         assert!((density(1.0, 4.0, 512, 512) - 256.0).abs() < 1e-3);
 
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn normalisation_scales_every_island_onto_the_target() {
+    fn normalization_scales_every_island_onto_the_target() {
         // Two islands at different densities: a 0.1 UV quad and a 0.2 UV quad, both 1 m².
         let set = extract(&[grid_of_quads(2, 1, 0.1), grid_of_quads(1, 1, 0.2)], false);
         let mut options = settings(512, 512, 4);
@@ -212,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn normalisation_off_leaves_every_island_at_the_scale_it_arrived_with() {
+    fn normalization_off_leaves_every_island_at_the_scale_it_arrived_with() {
         let set = extract(&[grid_of_quads(2, 2, 0.1)], false);
         let options = settings(512, 512, 4);
         let excluded = vec![false; set.islands.len()];

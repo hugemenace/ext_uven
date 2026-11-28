@@ -154,7 +154,7 @@ fn clip_to_edge(polygon: &mut [Vec2; MAX_CLIP_VERTICES], count: usize, start: Ve
 
 // Shifted onto the first vertex, so every term stays the size of the polygon, which is never
 // wider than a subtexel. On absolute coordinates, the cross products reach millions on a 4K map,
-// where an f32 step is coarser than a border sliver, and the area quantises to noise or to zero.
+// where an f32 step is coarser than a border sliver, and the area quantizes to noise or to zero.
 fn polygon_area(polygon: &[Vec2]) -> f32 {
     let origin = polygon[0];
     let mut total = 0.0;
@@ -242,10 +242,10 @@ mod tests {
     #[test]
     fn winding_does_not_change_the_area() {
         let clockwise = [Vec2::new(0.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(1.0, 1.0)];
-        let anticlockwise = [Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0), Vec2::new(0.0, 1.0)];
+        let counterclockwise = [Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0), Vec2::new(0.0, 1.0)];
 
         let first = unit_square_overlap(&clockwise, Vec2::new(0.0, 0.0));
-        let second = unit_square_overlap(&anticlockwise, Vec2::new(0.0, 0.0));
+        let second = unit_square_overlap(&counterclockwise, Vec2::new(0.0, 0.0));
 
         assert!((first - second).abs() < 1e-6);
         assert!((first - 0.5).abs() < 1e-6);
@@ -289,7 +289,7 @@ mod tests {
             let covered = unit_square_overlap(&triangle, Vec2::new(corner, corner));
 
             // Loose enough for f32 to represent `edge` at all four magnitudes,
-            // and tight enough that a quantised or collapsed area fails.
+            // and tight enough that a quantized or collapsed area fails.
             assert!(
                 (covered - width).abs() < 1e-3,
                 "at {corner} the sliver measured {covered}"

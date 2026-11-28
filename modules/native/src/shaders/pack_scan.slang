@@ -161,7 +161,7 @@ struct ScanSettings {
     uint window_previous;
     // The arena's candidate capacity.
     uint capacity;
-    // Above zero, the search reads this many columns around the candidate's centre and not all of them.
+    // Above zero, the search reads this many columns around the candidate's center and not all of them.
     uint span;
     uint route;
     // Where this dispatch's map starts in each buffer: zero for the fine

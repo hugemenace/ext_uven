@@ -88,10 +88,10 @@ pub const MAXIMUM_BEVEL_SAMPLES: u32 = 256;
 // supersampled image at once, and the buffer is read back through Python, so it is in memory twice.
 pub const MAXIMUM_SHADE_SSAA: u32 = 4;
 
-// Marshalled from Blender's loop triangles, so Blender does the triangulation,
-// and the rasteriser can never disagree with the tangents about it.
+// Marshaled from Blender's loop triangles, so Blender does the triangulation,
+// and the rasterizer can never disagree with the tangents about it.
 //
-// The corner-domain arrays are optional, because a high-poly is traced and not rasterised,
+// The corner-domain arrays are optional, because a high-poly is traced and not rasterized,
 // and needs none of them. A mesh that has one indexes it directly on the hot path, so the
 // lengths are checked here, and the bake does not check them again per texel.
 //
@@ -103,13 +103,13 @@ pub struct BakeMeshInput {
     pub mesh: Arc<mesh::BakeMesh>,
 }
 
-// One low-poly and the high-poly meshes it is baked from. Each high-poly is marshalled as its own mesh, so
+// One low-poly and the high-poly meshes it is baked from. Each high-poly is marshaled as its own mesh, so
 // the BVH cache keeps the structure of an unchanged high-poly if another high-poly in the group changes.
 //
 // The cage distances are per group although the painted map is per set: each group has its own
 // region of the image, so white can mean a different distance in each group, which a set of parts at
 // very different scales needs. The bevel is per group because it is a property of the high-poly and
-// not a bake mode, and a group whose high-poly is already bevelled sets zero, which costs nothing.
+// not a bake mode, and a group whose high-poly is already beveled sets zero, which costs nothing.
 //
 // `isolate` removes this group from the set's hemisphere rays in both directions, so it gathers exactly
 // as it would on its own. This is for a part that moves at run time: a door baked with the frame's
@@ -457,8 +457,7 @@ impl BakeMeshInput {
 // The two painted maps arrive as single-channel buffers at their own resolutions, one value per texel of an image
 // the bake never resizes. They are behind an `Arc`, because every tile reads them and the job outlives this struct.
 //
-// There is no colour space setting, because each map's colour
-// space is part of its own definition and not a user choice.
+// There is no color space setting, because each map's color space is part of its own definition and not a user choice.
 //
 // `maps` and `map_paths` are in step, and one bake writes one image per requested map from a single trace.
 #[pyclass(module = "_native", from_py_object)]
@@ -471,7 +470,7 @@ pub struct BakeSettings {
     pub ssaa: u32,
     pub cage_map: Option<Arc<PaintMap>>,
     // Geometry that casts shadows onto the set and produces no maps of its own, such as
-    // a floor, a wall or a neighbouring asset. It is on the set and not on a group for
+    // a floor, a wall or a neighboring asset. It is on the set and not on a group for
     // the same reason as the painted maps: one texture set has one scene around it.
     pub occluders: Vec<BakeMeshInput>,
     pub average_sources: bool,
@@ -495,7 +494,7 @@ pub struct BakeSettings {
     pub position_scale: Option<f32>,
     pub derivative_scale: f32,
     pub id_source: u8,
-    pub material_colours: Vec<[f32; 3]>,
+    pub material_colors: Vec<[f32; 3]>,
     pub object_from_world: Affine,
     pub object_normals_from_world: Affine,
     pub bent_tangent_space: bool,
@@ -549,7 +548,7 @@ impl BakeSettings {
         position_scale = None,
         derivative_scale = 1.0,
         id_source = 0,
-        material_colours = None,
+        material_colors = None,
         object_from_world = None,
         object_normals_from_world = None,
         bent_tangent_space = true,
@@ -597,7 +596,7 @@ impl BakeSettings {
         position_scale: Option<f32>,
         derivative_scale: f32,
         id_source: u8,
-        material_colours: Option<PyReadonlyArray1<f32>>,
+        material_colors: Option<PyReadonlyArray1<f32>>,
         object_from_world: Option<PyReadonlyArray1<f32>>,
         object_normals_from_world: Option<PyReadonlyArray1<f32>>,
         bent_tangent_space: bool,
@@ -669,7 +668,7 @@ impl BakeSettings {
         }
 
         // The range is symmetric around the low-poly surface, so a manual extent is the single
-        // distance it reaches in each direction. Zero would give an image of flat grey.
+        // distance it reaches in each direction. Zero would give an image of flat gray.
         if let Some(extent) = height_extent
             && (!extent.is_finite() || extent <= 0.0)
         {
@@ -686,8 +685,8 @@ impl BakeSettings {
             ));
         }
 
-        // The manual cube the position map is normalised to, in scene units. Zero would put
-        // every axis at grey, and `None` takes the cube from the high-poly's own bounds.
+        // The manual cube the position map is normalized to, in scene units. Zero would put
+        // every axis at gray, and `None` takes the cube from the high-poly's own bounds.
         if let Some(scale) = position_scale
             && (!scale.is_finite() || scale <= 0.0)
         {
@@ -696,15 +695,13 @@ impl BakeSettings {
             ));
         }
 
-        let colours = match &material_colours {
+        let colors = match &material_colors {
             Some(array) => array.as_slice()?,
             None => &[],
         };
 
-        if !colours.len().is_multiple_of(3) {
-            return Err(PyValueError::new_err(
-                "material_colours must be a flat array of triples",
-            ));
+        if !colors.len().is_multiple_of(3) {
+            return Err(PyValueError::new_err("material_colors must be a flat array of triples"));
         }
 
         Ok(BakeSettings {
@@ -734,7 +731,7 @@ impl BakeSettings {
             position_scale,
             derivative_scale: derivative_scale.max(0.0),
             id_source,
-            material_colours: colours.as_chunks::<3>().0.to_vec(),
+            material_colors: colors.as_chunks::<3>().0.to_vec(),
             object_from_world: affine(object_from_world, "object_from_world")?,
             object_normals_from_world: affine(object_normals_from_world, "object_normals_from_world")?,
             bent_tangent_space,
@@ -797,7 +794,7 @@ impl BakeSettings {
             position_scale: self.position_scale,
             derivative_scale: self.derivative_scale,
             id_source: id_source(self.id_source),
-            material_colours: self.material_colours.clone(),
+            material_colors: self.material_colors.clone(),
             bent_tangent_space: self.bent_tangent_space,
             exposure_mode: exposure_mode(self.exposure_mode),
             exposure_falloff: self.exposure_falloff,
@@ -821,7 +818,7 @@ impl BakeSettings {
 
     // Two of the three stages depend on the map and not on the user. Only a tangent-space map
     // has a basis to express a seam-crossing texel against, and smoothing cannot run on a map
-    // resolved by mode, where taking the mode exists to prevent blending two material colours.
+    // resolved by mode, where taking the mode exists to prevent blending two material colors.
     pub fn dilation(&self, kind: MapKind, options: &MapOptions) -> DilationSettings {
         DilationSettings {
             seam_aware: self.seam_dilation,
@@ -887,7 +884,7 @@ fn id_source(value: u8) -> IdSource {
 // the mesh itself has no high-poly, cage, skew or hit policy, so half of that struct would be unused on every call.
 //
 // It belongs to the whole shader bake and not to one image. A shader bake writes output textures and not one file per
-// socket, so the path, the bit depth, the colour space and the seam behaviour are arguments to `OutputBake::write`.
+// socket, so the path, the bit depth, the color space and the seam behavior are arguments to `OutputBake::write`.
 #[pyclass(module = "_native", from_py_object)]
 #[derive(Clone)]
 pub struct ShadeSettings {
@@ -975,7 +972,7 @@ impl ShadeSettings {
         }
     }
 
-    // `rebase_seams` belongs to the output, not to the bake: a colour crossing a seam is copied,
+    // `rebase_seams` belongs to the output, not to the bake: a color crossing a seam is copied,
     // and only an output holding vectors in a tangent basis has anything to express them against.
     //
     // The convention is always OpenGL, whatever the panel set, because the buffer Cycles returns

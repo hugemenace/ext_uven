@@ -33,7 +33,7 @@ pytestmark = NEEDS_GPU
 
 MAP_NAMES = sorted(name for name in dir(native) if name.startswith("MAP_"))
 
-# A scalar map is written as grey and alpha. A vector or colour map is written as RGBA.
+# A scalar map is written as gray and alpha. A vector or color map is written as RGBA.
 SCALAR_MAPS = {
     "MAP_HEIGHT",
     "MAP_WIREFRAME",
@@ -44,9 +44,9 @@ SCALAR_MAPS = {
     "MAP_CONCAVITY",
     "MAP_EXPOSURE",
 }
-GREY_ALPHA = 2
+GRAY_ALPHA = 2
 
-# The high-poly slopes up along one axis by this much per unit, so its normal is (-SLOPE, 0, 1) normalised.
+# The high-poly slopes up along one axis by this much per unit, so its normal is (-SLOPE, 0, 1) normalized.
 SLOPE = 0.2
 
 # An open plane has nothing over it, but a ray that leaves at a grazing angle can still hit the plane's edge.
@@ -97,7 +97,7 @@ def slope_normal() -> tuple[float, float]:
 @pytest.mark.parametrize("name", MAP_NAMES)
 def test_every_map_writes_its_file_at_the_requested_size(tmp_path: Path, name: str) -> None:
     result, (image,) = run_bake(tmp_path, [getattr(native, name)], [group(plane(12, bumpy))])
-    channels = GREY_ALPHA if name in SCALAR_MAPS else RGBA
+    channels = GRAY_ALPHA if name in SCALAR_MAPS else RGBA
 
     assert result.error is None
     assert image.shape == (SHEET_SIZE, SHEET_SIZE, channels)
@@ -185,48 +185,48 @@ def test_each_flip_inverts_only_its_own_channel(tmp_path: Path, flip: str, chann
     assert flipped_texel[others].tolist() == plain_texel[others].tolist()
 
 
-def test_the_material_id_map_colours_each_slot_with_its_hue(tmp_path: Path) -> None:
+def test_the_material_id_map_colors_each_slot_with_its_hue(tmp_path: Path) -> None:
     high = plane(8, materials=lambda column, row: 0 if column < 4 else 1)
     _, (image,) = run_bake(tmp_path, [native.MAP_MATERIAL_ID], [group(high)])
     left = texel_values(image[:, : SHEET_SIZE // 2 - 1])
     right = texel_values(image[:, SHEET_SIZE // 2 + 1 :])
 
     for texels, slot in ((left, 0), (right, 1)):
-        hue = [encoded_unit(value) for value in native.hue_colour(slot)]
+        hue = [encoded_unit(value) for value in native.hue_color(slot)]
 
         assert texels.tolist() == [[*hue, EIGHT_BIT_MAXIMUM]]
 
 
-def test_the_viewport_id_source_uses_the_colours_it_was_given(tmp_path: Path) -> None:
-    colours = np.array([0.2, 0.4, 0.6], dtype=np.float32)
+def test_the_viewport_id_source_uses_the_colors_it_was_given(tmp_path: Path) -> None:
+    colors = np.array([0.2, 0.4, 0.6], dtype=np.float32)
     _, (image,) = run_bake(
         tmp_path,
         [native.MAP_MATERIAL_ID],
         [group(plane(4, materials=lambda column, row: 0))],
         id_source=native.ID_SOURCE_VIEWPORT,
-        material_colours=colours,
+        material_colors=colors,
     )
 
-    assert texel_values(image).tolist() == [[*(encoded_unit(float(value)) for value in colours), EIGHT_BIT_MAXIMUM]]
+    assert texel_values(image).tolist() == [[*(encoded_unit(float(value)) for value in colors), EIGHT_BIT_MAXIMUM]]
 
 
-def test_the_object_id_map_colours_a_lone_object_with_the_first_hue(tmp_path: Path) -> None:
+def test_the_object_id_map_colors_a_lone_object_with_the_first_hue(tmp_path: Path) -> None:
     _, (image,) = run_bake(tmp_path, [native.MAP_OBJECT_ID], [group(plane(4))])
-    hue = [encoded_unit(value) for value in native.hue_colour(0)]
+    hue = [encoded_unit(value) for value in native.hue_color(0)]
 
     assert texel_values(image).tolist() == [[*hue, EIGHT_BIT_MAXIMUM]]
 
 
 @pytest.mark.parametrize("corners", [False, True])
 def test_the_transfer_map_copies_the_high_polys_attribute(tmp_path: Path, corners: bool) -> None:
-    colour = (0.25, 0.5, 0.75, 1.0)
-    high = plane(4, attribute=colour, attribute_corners=corners)
+    color = (0.25, 0.5, 0.75, 1.0)
+    high = plane(4, attribute=color, attribute_corners=corners)
     _, (image,) = run_bake(tmp_path, [native.MAP_TRANSFER], [group(high)])
 
-    assert texel_values(image).tolist() == [[encoded_unit(value) for value in colour]]
+    assert texel_values(image).tolist() == [[encoded_unit(value) for value in color]]
 
 
-# An automatic height range is fitted to the largest distance found. A locked range is centred on
+# An automatic height range is fitted to the largest distance found. A locked range is centered on
 # the low-poly surface, so an offset of half the extent is stored three quarters of the way up.
 def test_the_height_map_reports_and_uses_its_range(tmp_path: Path) -> None:
     offset = 0.1
@@ -273,7 +273,7 @@ def ridges(x: float, y: float) -> float:
     return RIDGE_HEIGHT * (1.0 - abs(4.0 * x % 2.0 - 1.0))
 
 
-# The mean of the column of texels whose centres are nearest `x`, leaving out the rows at the sheet's edges.
+# The mean of the column of texels whose centers are nearest `x`, leaving out the rows at the sheet's edges.
 def column(image: np.ndarray, x: float) -> int:
     return int(image[EDGE_TEXELS:-EDGE_TEXELS, int(x * SHEET_SIZE), 0].mean())
 
@@ -369,13 +369,13 @@ def test_a_bake_with_no_groups_is_a_result(tmp_path: Path) -> None:
     assert result.error == "no_triangles"
 
 
-def test_a_cancelled_bake_reports_that_it_was_cancelled(tmp_path: Path) -> None:
+def test_a_canceled_bake_reports_that_it_was_canceled(tmp_path: Path) -> None:
     settings = native.BakeSettings(SHEET_SIZE, SHEET_SIZE, [native.MAP_NORMAL], [str(tmp_path / "normal.png")])
     job = native.BakeJob([group(plane(4))], settings)
     job.cancel()
     job.start()
 
-    assert job.take_result().error == "cancelled"
+    assert job.take_result().error == "canceled"
 
 
 def test_a_job_runs_once_and_gives_its_result_once(tmp_path: Path) -> None:
@@ -428,16 +428,16 @@ def test_the_low_poly_helper_covers_the_whole_sheet() -> None:
     assert low_plane().triangle_count == 2
 
 
-# The ray outcome map's colours for a clean hit and a miss, as `resolve_outcome.slang` writes them.
+# The ray outcome map's colors for a clean hit and a miss, as `resolve_outcome.slang` writes them.
 OUTCOME_HIT = (0.0, 0.62, 0.45)
 OUTCOME_MISS = (1.0, 0.0, 1.0)
 
 
 # Each texel takes the worst outcome among its rays, so a cage that reaches the high-poly is green everywhere, and
 # one that falls short of it is magenta everywhere. Neither changes the counts, which come from the same rays.
-@pytest.mark.parametrize(("cage", "colour"), [(CAGE_DEPTH, OUTCOME_HIT), (0.05, OUTCOME_MISS)])
-def test_the_ray_outcome_map_colours_each_texel_by_its_worst_ray(
-    tmp_path: Path, cage: float, colour: tuple[float, float, float]
+@pytest.mark.parametrize(("cage", "color"), [(CAGE_DEPTH, OUTCOME_HIT), (0.05, OUTCOME_MISS)])
+def test_the_ray_outcome_map_colors_each_texel_by_its_worst_ray(
+    tmp_path: Path, cage: float, color: tuple[float, float, float]
 ) -> None:
     result, (image,) = run_bake(
         tmp_path,
@@ -446,8 +446,8 @@ def test_the_ray_outcome_map_colours_each_texel_by_its_worst_ray(
         hit_policy=native.HIT_CLOSEST,
     )
 
-    assert texel_values(image).tolist() == [[*(encoded_unit(value) for value in colour), EIGHT_BIT_MAXIMUM]]
-    assert (result.misses > 0) == (colour == OUTCOME_MISS)
+    assert texel_values(image).tolist() == [[*(encoded_unit(value) for value in color), EIGHT_BIT_MAXIMUM]]
+    assert (result.misses > 0) == (color == OUTCOME_MISS)
     assert result.dilated_texels == 0
 
 

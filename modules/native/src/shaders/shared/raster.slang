@@ -84,7 +84,7 @@ public float signed_area(float2 corners[3]) {
 
 
 // Cross products of absolute subtexel coordinates reach millions on a large map, where a
-// float step is coarser than the sliver of a border texel: the area then quantises to noise
+// float step is coarser than the sliver of a border texel: the area then quantizes to noise
 // or to zero, and the outermost row of an island is lost. Shifting onto the first vertex
 // keeps every term the size of the polygon itself, which is never wider than one subtexel.
 public float polygon_area(float2 polygon[MAX_CLIP_VERTICES], uint count) {
@@ -135,7 +135,7 @@ public uint clip_to_edge(inout float2 polygon[MAX_CLIP_VERTICES], uint count, fl
 
 
 // The exact area of the overlap between the triangle and the unit square whose lower corner is `minimum`,
-// which is the subtexel's real coverage. Conservative rasterisation only says that the triangle touches the
+// which is the subtexel's real coverage. Conservative rasterization only says that the triangle touches the
 // square, and not how much of it the triangle covers. Sub-sampling was the alternative, but a sliver that
 // misses every sample point would read as zero coverage, and bring back the border hole this exists to fill.
 public float unit_square_overlap(float2 corners[3], float2 minimum) {

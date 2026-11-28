@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use crate::bake::normal::NormalConvention;
 use crate::bake::target::{BakeImage, BakeStats, CHANNELS};
 
-// Which channel of a source a destination channel reads. `Luminance` lets a colour image drive a single-channel mask.
+// Which channel of a source a destination channel reads. `Luminance` lets a color image drive a single-channel mask.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Swizzle {
     Red,
@@ -32,7 +32,7 @@ pub enum Swizzle {
 }
 
 // Rec. 709 luma, which matches the sRGB primaries. A mask image is already
-// grey, so the weights only matter when a real colour is flattened.
+// gray, so the weights only matter when a real color is flattened.
 const LUMINANCE: [f32; 3] = [0.2126, 0.7152, 0.0722];
 
 // One channel of an output texture. `Unassigned` is zero in RGB.
@@ -295,23 +295,23 @@ fn read(pixels: &[f32], texel: usize, swizzle: Swizzle) -> f32 {
 mod tests {
     use super::*;
 
-    fn shaded(width: u32, height: u32, colour: [f32; 4], valid: bool) -> Source {
+    fn shaded(width: u32, height: u32, color: [f32; 4], valid: bool) -> Source {
         let texels = (width * height) as usize;
 
         Source::Shaded(BakeImage {
             width,
             height,
-            pixels: colour.repeat(texels),
+            pixels: color.repeat(texels),
             valid: vec![valid; texels],
             stats: BakeStats::default(),
         })
     }
 
-    fn sheet(width: u32, height: u32, colour: [f32; 4]) -> Source {
+    fn sheet(width: u32, height: u32, color: [f32; 4]) -> Source {
         Source::Sheet {
             width,
             height,
-            pixels: colour.repeat((width * height) as usize),
+            pixels: color.repeat((width * height) as usize),
         }
     }
 
@@ -357,18 +357,18 @@ mod tests {
     #[test]
     fn a_channel_reads_the_swizzle_it_was_pointed_at_and_can_invert_it() {
         let mut sources = HashMap::new();
-        sources.insert("colour".to_string(), sheet(2, 2, [0.1, 0.2, 0.3, 0.4]));
+        sources.insert("color".to_string(), sheet(2, 2, [0.1, 0.2, 0.3, 0.4]));
 
         let image = compose(
             &sources,
             &[
-                source("colour", Swizzle::Blue),
+                source("color", Swizzle::Blue),
                 Channel::Source {
-                    key: "colour".to_string(),
+                    key: "color".to_string(),
                     swizzle: Swizzle::Green,
                     invert: true,
                 },
-                source("colour", Swizzle::Alpha),
+                source("color", Swizzle::Alpha),
                 Channel::Constant(0.5),
             ],
             2,
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!((image.width, image.height), (4, 4));
 
         // The ends keep their values and the middle pair are between
-        // them, which a nearest-neighbour read would not give.
+        // them, which a nearest-neighbor read would not give.
         let row: Vec<f32> = (0..4).map(|x| image.texel(x, 0)[0]).collect();
 
         assert!(row[0] < row[1] && row[1] < row[2], "{row:?}");

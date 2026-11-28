@@ -89,7 +89,7 @@ STACK_OFFSET_VALUES: dict[str, int] = {"NONE": 0, "X": 1, "Y": 2}
 LOCK_MODE_VALUES: dict[str, int] = {"NONE": 0, "PINNED": 1}
 PADDING_MODE_VALUES: dict[str, int] = {"MANUAL": 0, "AUTOMATIC": 1}
 
-# Keep is never sent to Rust. It turns normalisation off, and then the mode is not read.
+# Keep is never sent to Rust. It turns normalization off, and then the mode is not read.
 DENSITY_MODE_VALUES: dict[str, int] = {"KEEP": 0, "SET": 0, "EQUALIZE": 1}
 
 # Each stat of a pack is stored twice, as `last_<name>` and `prior_<name>`.
@@ -125,7 +125,7 @@ def _update_link_resolution(self: "UvenPackSettings", context: Context) -> None:
 
 
 # Set fixes the scale itself, so there is nothing left to maximize. The toggle is
-# cleared and not only greyed out, so that the panel shows what the pack will do.
+# cleared and not only grayed out, so that the panel shows what the pack will do.
 def _update_texel_density_mode(self: "UvenPackSettings", context: Context) -> None:
     if self.texel_density_mode == "SET" and self.maximize_coverage:
         self.maximize_coverage = False
@@ -337,7 +337,7 @@ class UvenPackSettings(PropertyGroup):
         soft_max=60.0,
     )
 
-    # Islands are rasterised onto the placement grid and placed on its cells, so a cell is the finest
+    # Islands are rasterized onto the placement grid and placed on its cells, so a cell is the finest
     # step a pack can resolve, and every outline is rounded outward to whole cells. So on a coarse
     # grid, a rotated island takes up the staircase its edges make. A finer grid packs better but
     # tries fewer packs: halving the cell size quarters the number of candidates a round can try.

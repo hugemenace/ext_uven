@@ -39,7 +39,7 @@ pub struct Footprint {
 }
 
 impl Footprint {
-    // Half the padding on every side, since two neighbours share the
+    // Half the padding on every side, since two neighbors share the
     // padding between them. This is an estimate for ranking, not a bound.
     pub fn padded_area(&self, scale: f64, padding: f64) -> f64 {
         let half = padding * 0.5;

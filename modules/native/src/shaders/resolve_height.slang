@@ -22,7 +22,7 @@ import shared.gpu;
 
 
 // The signed distances the projection pass measured, averaged down to texels and written raw, not encoded. The
-// range a height map is normalised to belongs to the whole bake and not to one tile: `maps::normalise_heights`
+// range a height map is normalized to belongs to the whole bake and not to one tile: `maps::normalize_heights`
 // fits it once the whole image exists, and a tile already squashed into 0-1 could not be fitted.
 //
 // The average is weighted by coverage and not counted, so a partly covered border texel comes
@@ -38,7 +38,7 @@ struct ResolveSettings {
 
 [[vk::binding(0, 0)]] StructuredBuffer<RasterSample> samples;
 [[vk::binding(1, 0)]] StructuredBuffer<Projection> projections;
-// RGBA, four floats per texel, row-major from the tile's corner. Grey across
+// RGBA, four floats per texel, row-major from the tile's corner. Gray across
 // RGB, because height is a scalar map, and alpha holds the validity mask.
 [[vk::binding(2, 0)]] RWStructuredBuffer<float> pixels;
 [[vk::binding(3, 0)]] RWStructuredBuffer<uint> valid;
@@ -86,7 +86,7 @@ void main(uint3 id: SV_DispatchThreadID) {
 
     if (weight <= 0.0) {
         // Level with the low-poly, at zero alpha. The fit skips an invalid texel and dilation
-        // fills it, so this is only what a texel that nothing reaches reads as, and not a colour.
+        // fills it, so this is only what a texel that nothing reaches reads as, and not a color.
         pixels[base] = 0.0;
         pixels[base + 1] = 0.0;
         pixels[base + 2] = 0.0;

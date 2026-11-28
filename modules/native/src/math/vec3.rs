@@ -54,7 +54,7 @@ impl Vec3 {
         self.dot(self).sqrt()
     }
 
-    pub fn normalised(self) -> Vec3 {
+    pub fn normalized(self) -> Vec3 {
         let length = self.length();
 
         if length > 0.0 {
@@ -64,7 +64,7 @@ impl Vec3 {
         }
     }
 
-    // Duff et al.'s branchless basis construction. `self` must already be normalised. The
+    // Duff et al.'s branchless basis construction. `self` must already be normalized. The
     // sign keeps it stable near z = −1, where a basis built from a cross product collapses.
     pub fn orthonormal_basis(self) -> (Vec3, Vec3) {
         let sign = if self.z >= 0.0 { 1.0 } else { -1.0 };
@@ -132,8 +132,8 @@ mod tests {
             Vec3::new(0.0, 0.0, 1.0),
             Vec3::new(0.0, 0.0, -1.0),
             Vec3::new(1.0, 0.0, 0.0),
-            Vec3::new(0.3, -0.7, 0.2).normalised(),
-            Vec3::new(-0.1, 0.05, -0.99).normalised(),
+            Vec3::new(0.3, -0.7, 0.2).normalized(),
+            Vec3::new(-0.1, 0.05, -0.99).normalized(),
         ];
 
         for normal in normals {

@@ -63,7 +63,7 @@ fn loader() -> Result<&'static ash::Entry, String> {
 
     LOADER
         .get_or_init(|| {
-            // SAFETY: the entry is initialised once and kept for the life of the
+            // SAFETY: the entry is initialized once and kept for the life of the
             // process, which is the lifetime every handle loaded through it needs.
             unsafe { ash::Entry::load() }
                 .map_err(|_| "No Vulkan runtime was found. Install or update your graphics driver".to_string())
@@ -209,7 +209,7 @@ impl Device {
 
             // Everything below this is for the baker, and is only requested on a card that supports the ray tracing
             // tier. Descriptor indexing is what the shading attribute lookup needs, and the rest are for the raster.
-            // A fragment shader with no colour attachment needs `fragmentStoresAndAtomics` to reach a storage buffer
+            // A fragment shader with no color attachment needs `fragmentStoresAndAtomics` to reach a storage buffer
             // at all, the 64-bit atomic decides which triangle takes a subtexel, and dynamic rendering lets the pass
             // run without a render pass object and a framebuffer for attachments it does not have.
             //
@@ -333,7 +333,7 @@ impl Device {
     }
 
     // One command buffer, recorded, submitted and waited on. Every submit in the engine is a barrier between two phases
-    // that must be ordered anyway, such as an upload before a build, so a fence is all the synchronisation it needs.
+    // that must be ordered anyway, such as an upload before a build, so a fence is all the synchronization it needs.
     pub fn submit<F: FnOnce(&mut Commands)>(&self, record: F) -> Result<(), String> {
         // SAFETY: the command buffer is allocated and freed here. `run` returns only once
         // the queue has completed it, or once recording, the submit or the wait has failed.
@@ -766,7 +766,7 @@ fn check_driver(vendor: Vendor, info: &str) -> Result<(), String> {
             "Hardware ray tracing requires Mesa {major}.{minor} or newer, but this is \
              {found_major}.{found_minor}. Update Mesa"
         )),
-        // A driver string that is not recognised. Refusing it could block a machine that works.
+        // A driver string that is not recognized. Refusing it could block a machine that works.
         None => Ok(()),
     }
 }

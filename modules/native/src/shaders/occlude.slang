@@ -52,7 +52,7 @@ struct OccludeSettings {
 // One value per AA sample: 0 where nothing blocked the sky, 1 where everything did, and
 // `NO_SAMPLE` where there was no surface. The resolve applies the map's own polarity.
 [[vk::binding(3, 0)]] RWStructuredBuffer<float> occlusions;
-// Three floats per AA sample: the mean direction that was not blocked, unnormalised. It is
+// Three floats per AA sample: the mean direction that was not blocked, unnormalized. It is
 // only written if `wants_bent` is set, and is one float wide otherwise. The descriptor is
 // always bound, because an unbound descriptor is a validation error, and a placeholder is not.
 [[vk::binding(4, 0)]] RWStructuredBuffer<float> bent;

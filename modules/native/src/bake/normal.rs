@@ -52,10 +52,10 @@ impl NormalConvention {
     };
 }
 
-// World space in, encoded tangent-space RGB out. The vector is normalised
+// World space in, encoded tangent-space RGB out. The vector is normalized
 // again, because it is a resolved average and not a single sample.
 pub fn encode(basis: &TangentBasis, world_normal: Vec3, convention: NormalConvention) -> [f32; 3] {
-    let local = basis.to_tangent(world_normal).normalised();
+    let local = basis.to_tangent(world_normal).normalized();
 
     let signed = [
         if convention.flip_x { -local.x } else { local.x },
@@ -77,7 +77,7 @@ pub fn decode(basis: &TangentBasis, encoded: [f32; 3], convention: NormalConvent
         if convention.flip_z { -signed[2] } else { signed[2] },
     ];
 
-    (basis.tangent * local[0] + basis.bitangent * local[1] + basis.normal * local[2]).normalised()
+    (basis.tangent * local[0] + basis.bitangent * local[1] + basis.normal * local[2]).normalized()
 }
 
 // An encoded tangent-space normal read as the slope of the height field it describes. A derivative map holds this
@@ -107,7 +107,7 @@ pub fn normal_from_slope(encoded: [f32; 3], scale: f32) -> [f32; 3] {
     }
 
     let slope = [(encoded[0] * 2.0 - 1.0) / scale, (encoded[1] * 2.0 - 1.0) / scale];
-    let normal = Vec3::new(-slope[0], -slope[1], 1.0).normalised();
+    let normal = Vec3::new(-slope[0], -slope[1], 1.0).normalized();
 
     [normal.x * 0.5 + 0.5, normal.y * 0.5 + 0.5, normal.z * 0.5 + 0.5]
 }
@@ -130,9 +130,9 @@ mod tests {
             triangle_loops: vec![[0, 1, 2]],
             triangle_polygons: vec![0],
             corner_normals: vec![
-                Vec3::new(-1.0, -1.0, 0.5).normalised(),
-                Vec3::new(1.0, -0.2, 0.3).normalised(),
-                Vec3::new(-0.2, 1.0, 0.3).normalised(),
+                Vec3::new(-1.0, -1.0, 0.5).normalized(),
+                Vec3::new(1.0, -0.2, 0.3).normalized(),
+                Vec3::new(-0.2, 1.0, 0.3).normalized(),
             ],
             corner_tangents: vec![Vec3::new(1.0, 0.0, 0.0); 3],
             bitangent_signs: vec![1.0; 3],
@@ -166,12 +166,12 @@ mod tests {
 
         let along = encode(
             &basis,
-            (shading + basis.tangent * 0.5).normalised(),
+            (shading + basis.tangent * 0.5).normalized(),
             NormalConvention::OPEN_GL,
         );
         let across = encode(
             &basis,
-            (shading + basis.bitangent * 0.5).normalised(),
+            (shading + basis.bitangent * 0.5).normalized(),
             NormalConvention::OPEN_GL,
         );
 
@@ -183,7 +183,7 @@ mod tests {
     fn the_directx_convention_flips_only_green() {
         let mesh = low_poly();
         let (shading, basis) = basis_at(&mesh, [0.3, 0.4]);
-        let leaning = (shading + basis.tangent * 0.4 + basis.bitangent * 0.6).normalised();
+        let leaning = (shading + basis.tangent * 0.4 + basis.bitangent * 0.6).normalized();
 
         let open_gl = encode(&basis, leaning, NormalConvention::OPEN_GL);
         let direct_x = encode(&basis, leaning, NormalConvention::DIRECT_X);
@@ -199,10 +199,10 @@ mod tests {
     fn a_basis_taken_off_the_ray_direction_encodes_differently() {
         let mesh = low_poly();
         let (shading, basis) = basis_at(&mesh, [0.3, 0.4]);
-        let detail = Vec3::new(0.2, -0.5, 1.0).normalised();
+        let detail = Vec3::new(0.2, -0.5, 1.0).normalized();
 
         // An axis leaning off the shading normal, which is the direction a skewed ray takes.
-        let skewed = (shading + basis.tangent * 0.35).normalised();
+        let skewed = (shading + basis.tangent * 0.35).normalized();
         let wrong = TangentBasis::new(skewed, basis.tangent, 1.0);
 
         assert!(basis.normal.dot(shading) > 1.0 - 1e-6);
@@ -215,7 +215,7 @@ mod tests {
     fn a_slope_round_trips_through_the_normal_it_was_read_off() {
         let mesh = low_poly();
         let (shading, basis) = basis_at(&mesh, [0.3, 0.4]);
-        let leaning = (shading + basis.tangent * 0.4 - basis.bitangent * 0.25).normalised();
+        let leaning = (shading + basis.tangent * 0.4 - basis.bitangent * 0.25).normalized();
 
         for scale in [0.5, 1.0, 2.0] {
             let encoded = encode(&basis, leaning, NormalConvention::OPEN_GL);

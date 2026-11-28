@@ -799,7 +799,7 @@ struct Pending {
 }
 
 // Each dispatch reads what the one before it wrote, and nothing else is in flight
-// to overlap with, so one barrier after each is all the synchronisation needed.
+// to overlap with, so one barrier after each is all the synchronization needed.
 fn submit(device: &mut Device, pipeline: &Compute, pending: &mut Pending, budget: &mut Budget) -> Result<(), String> {
     if pending.items.is_empty() {
         return Ok(());
@@ -959,7 +959,7 @@ pub fn run(
         f64::from(coarse_runs + fine_runs) + f64::from(shapes.dilated_height + shapes.dilated_width) * OVERHEAD_ROWS
     };
 
-    // Initialisation copies whole maps and costs nothing like a step,
+    // Initialization copies whole maps and costs nothing like a step,
     // so it is its own submit, and its time does not update the price.
     let started = Instant::now();
 

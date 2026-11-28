@@ -56,12 +56,12 @@ impl RasterSurvey {
     }
 }
 
-// Rasterises every UV triangle that touches `tile`. Subtexel coordinates run from
+// Rasterizes every UV triangle that touches `tile`. Subtexel coordinates run from
 // the image corner, and the returned raster is indexed from the tile's own corner.
 //
 // Islands outside the tile are skipped and never wrapped: wrapping would put a stacked duplicate offset
 // by a UDIM tile on its representative's texels, and which of the two was kept would be arbitrary.
-pub fn rasterise(uvs: &[Vec2], triangle_loops: &[[u32; 3]], settings: &RasterSettings, tile: Tile) -> TileRaster {
+pub fn rasterize(uvs: &[Vec2], triangle_loops: &[[u32; 3]], settings: &RasterSettings, tile: Tile) -> TileRaster {
     let mut raster = TileRaster::new(tile, settings.ssaa);
     let mut claims = vec![Claim::default(); raster.subtexels.len()];
     let scale = Vec2::new(
@@ -89,7 +89,7 @@ pub fn rasterise(uvs: &[Vec2], triangle_loops: &[[u32; 3]], settings: &RasterSet
         let high = triangle[0].maximum(triangle[1]).maximum(triangle[2]);
 
         // Grown by one subtexel on each side, because a square whose
-        // centre is outside the triangle can still overlap it.
+        // center is outside the triangle can still overlap it.
         let start_x = clamp_to_range(low.x.floor() - 1.0, first_x, last_x);
         let start_y = clamp_to_range(low.y.floor() - 1.0, first_y, last_y);
         let end_x = clamp_to_range(high.x.ceil() + 1.0, first_x, last_x);
@@ -104,12 +104,12 @@ pub fn rasterise(uvs: &[Vec2], triangle_loops: &[[u32; 3]], settings: &RasterSet
                     continue;
                 }
 
-                let centre = minimum + Vec2::new(0.5, 0.5);
-                let bary = coverage::barycentric(&triangle, centre);
+                let center = minimum + Vec2::new(0.5, 0.5);
+                let bary = coverage::barycentric(&triangle, center);
                 let bary = if coverage::is_inside(bary) {
                     bary
                 } else {
-                    coverage::closest_point_barycentric(&triangle, centre)
+                    coverage::closest_point_barycentric(&triangle, center)
                 };
 
                 let slot = ((y - first_y) * raster.width() + (x - first_x)) as usize;
@@ -243,7 +243,7 @@ mod tests {
     fn a_quad_over_the_whole_tile_covers_every_subtexel() {
         let (uvs, triangle_loops) = quad(Vec2::ZERO, Vec2::new(1.0, 1.0));
         let settings = RasterSettings::new(16, 16, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(16, 16));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(16, 16));
 
         assert!(raster.subtexels.iter().all(|subtexel| subtexel.is_covered()));
         assert!(
@@ -258,7 +258,7 @@ mod tests {
     fn total_coverage_matches_the_uv_area() {
         let (uvs, triangle_loops) = quad(Vec2::new(0.213, 0.117), Vec2::new(0.781, 0.669));
         let settings = RasterSettings::new(64, 64, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(64, 64));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(64, 64));
 
         let expected = (0.781 - 0.213) * (0.669 - 0.117) * 64.0 * 64.0;
 
@@ -269,7 +269,7 @@ mod tests {
     fn a_non_square_image_keeps_coverage_in_subtexel_units() {
         let (uvs, triangle_loops) = quad(Vec2::new(0.1, 0.2), Vec2::new(0.6, 0.9));
         let settings = RasterSettings::new(128, 64, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(128, 64));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(128, 64));
 
         let expected = 0.5 * 128.0 * 0.7 * 64.0;
 
@@ -279,13 +279,13 @@ mod tests {
     #[test]
     fn supersampling_multiplies_the_subtexels_not_the_area() {
         let (uvs, triangle_loops) = quad(Vec2::new(0.25, 0.25), Vec2::new(0.75, 0.75));
-        let single = rasterise(
+        let single = rasterize(
             &uvs,
             &triangle_loops,
             &RasterSettings::new(32, 32, 1),
             Tile::full(32, 32),
         );
-        let supersampled = rasterise(
+        let supersampled = rasterize(
             &uvs,
             &triangle_loops,
             &RasterSettings::new(32, 32, 4),
@@ -302,7 +302,7 @@ mod tests {
         // cut through a row of squares, and are not on their boundaries.
         let (uvs, triangle_loops) = quad(Vec2::new(0.2, 0.2), Vec2::new(0.8, 0.8));
         let settings = RasterSettings::new(16, 16, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(16, 16));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(16, 16));
 
         let partial = raster
             .subtexels
@@ -320,8 +320,8 @@ mod tests {
     }
 
     #[test]
-    fn a_texel_whose_centre_misses_the_island_is_still_claimed() {
-        // A sliver along one texel row, too thin for any texel centre to be inside it.
+    fn a_texel_whose_center_misses_the_island_is_still_claimed() {
+        // A sliver along one texel row, too thin for any texel center to be inside it.
         let uvs = vec![
             Vec2::new(0.0, 0.24),
             Vec2::new(1.0, 0.24),
@@ -330,7 +330,7 @@ mod tests {
         ];
         let triangle_loops = vec![[0, 1, 2], [0, 2, 3]];
         let settings = RasterSettings::new(8, 8, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(8, 8));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(8, 8));
 
         let covered = raster.subtexels.iter().filter(|subtexel| subtexel.is_covered()).count();
 
@@ -342,10 +342,10 @@ mod tests {
     fn tiling_gives_the_same_result_as_one_pass() {
         let (uvs, triangle_loops) = quad(Vec2::new(0.13, 0.07), Vec2::new(0.91, 0.83));
         let settings = RasterSettings::new(48, 48, 2);
-        let whole = rasterise(&uvs, &triangle_loops, &settings, Tile::full(48, 48));
+        let whole = rasterize(&uvs, &triangle_loops, &settings, Tile::full(48, 48));
 
         for tile in tiles(48, 48, 16) {
-            let part = rasterise(&uvs, &triangle_loops, &settings, tile);
+            let part = rasterize(&uvs, &triangle_loops, &settings, tile);
 
             for y in 0..part.height() {
                 for x in 0..part.width() {
@@ -366,7 +366,7 @@ mod tests {
         // keeps the first quad, but the overlap is still counted.
         let (uvs, triangle_loops) = stacked_quads();
         let settings = RasterSettings::new(20, 20, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(20, 20));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(20, 20));
 
         assert!(raster.overlaps > 0);
         assert!(raster.subtexels.iter().all(|subtexel| subtexel.triangle < 2));
@@ -378,7 +378,7 @@ mod tests {
 
         for ssaa in [1, 2, 4] {
             let settings = RasterSettings::new(20, 20, ssaa);
-            let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(20, 20));
+            let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(20, 20));
 
             assert_eq!(raster.overlaps, 16, "at {ssaa}× SSAA");
         }
@@ -388,10 +388,10 @@ mod tests {
     fn a_tiled_overlap_totals_the_same_as_one_pass() {
         let (uvs, triangle_loops) = stacked_quads();
         let settings = RasterSettings::new(20, 20, 2);
-        let whole = rasterise(&uvs, &triangle_loops, &settings, Tile::full(20, 20));
+        let whole = rasterize(&uvs, &triangle_loops, &settings, Tile::full(20, 20));
         let parts: u32 = tiles(20, 20, 8)
             .iter()
-            .map(|tile| rasterise(&uvs, &triangle_loops, &settings, *tile).overlaps)
+            .map(|tile| rasterize(&uvs, &triangle_loops, &settings, *tile).overlaps)
             .sum();
 
         assert_eq!(parts, whole.overlaps);
@@ -411,7 +411,7 @@ mod tests {
         triangle_loops.extend_from_slice(&[[base, base + 1, base + 2], [base, base + 2, base + 3]]);
 
         let settings = RasterSettings::new(32, 32, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(32, 32));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(32, 32));
         let survey = survey(&uvs, &triangle_loops, &settings);
 
         assert!(
@@ -429,7 +429,7 @@ mod tests {
     fn a_straddling_island_contributes_only_its_in_tile_part() {
         let (uvs, triangle_loops) = quad(Vec2::new(0.5, 0.5), Vec2::new(1.5, 1.5));
         let settings = RasterSettings::new(32, 32, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(32, 32));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(32, 32));
         let survey = survey(&uvs, &triangle_loops, &settings);
 
         // A quarter of the quad is inside the tile.
@@ -442,7 +442,7 @@ mod tests {
         let uvs = vec![Vec2::new(0.2, 0.2), Vec2::new(0.8, 0.8), Vec2::new(0.5, 0.5)];
         let triangle_loops = vec![[0, 1, 2]];
         let settings = RasterSettings::new(16, 16, 1);
-        let raster = rasterise(&uvs, &triangle_loops, &settings, Tile::full(16, 16));
+        let raster = rasterize(&uvs, &triangle_loops, &settings, Tile::full(16, 16));
 
         assert!(raster.subtexels.iter().all(|subtexel| !subtexel.is_covered()));
         assert_eq!(survey(&uvs, &triangle_loops, &settings).degenerate, 1);

@@ -73,7 +73,7 @@ float3 high_normal(uint triangle, uint corner) {
 }
 
 
-// Cycles' `svm_bevel_cubic_eval`: the (R − r)³ profile the bevel's disk is sampled from, normalised over the
+// Cycles' `svm_bevel_cubic_eval`: the (R − r)³ profile the bevel's disk is sampled from, normalized over the
 // disk. It is zero past the radius, which keeps a hit outside the ball out of the average without a second test.
 float cubic_pdf(float radius, float distance) {
     if (distance >= radius) {
@@ -213,10 +213,9 @@ float3 bevel_normal(float3 origin, float3 normal, uint2 subtexel) {
             float3 crossing = desc.Origin + desc.Direction * query.CandidateTriangleRayT();
             float3 reach = crossing - origin;
 
-            // A neighbouring surface that falls away below the shading point's own tangent
-            // plane is on a convex edge, and one that rises above it is in a concave crease. It
-            // is measured against the shading point's normal and not the crossing's, so a
-            // crossing on the same face is at exactly zero, whatever that face's neighbours do.
+            // A neighboring surface that falls away below the shading point's own tangent plane is on a convex edge,
+            // and one that rises above it is in a concave crease. It is measured against the shading point's normal and
+            // not the crossing's, so a crossing on the same face is at exactly zero, whatever that face's neighbors do.
             float span = length(reach);
 
             if (settings.convex != 0 && span > 0.0 && dot(normal, reach) > span * CONVEX_SLACK) {

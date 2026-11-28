@@ -137,9 +137,9 @@ void main(uint3 id: SV_DispatchThreadID) {
     uint base = id.x * CHANNELS;
 
     if (weight <= 0.0) {
-        // Straight out of the surface in tangent space, and mid-grey in any other
+        // Straight out of the surface in tangent space, and mid-gray in any other
         // frame: the neutral value of each encoding. Alpha is zero either way, so
-        // dilation fills the texel from a neighbour and does not spread this value.
+        // dilation fills the texel from a neighbor and does not spread this value.
         pixels[base] = 0.5;
         pixels[base + 1] = 0.5;
         pixels[base + 2] = settings.tangent != 0 ? 1.0 : 0.5;
@@ -149,7 +149,7 @@ void main(uint3 id: SV_DispatchThreadID) {
         return;
     }
 
-    // Normalised again, because this is a resolved average and not a single sample.
+    // Normalized again, because this is a resolved average and not a single sample.
     float3 world = normalize(found);
     float3 encoded;
 

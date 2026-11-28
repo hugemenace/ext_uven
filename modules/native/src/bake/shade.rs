@@ -25,7 +25,7 @@ use crate::raster::texel::{RasterSettings, Tile, TileRaster, tiles};
 
 // Output texels per tile side. This is not the map bake's `schedule::TILE_SIZE`.
 // Small enough that a 1K bake still has work for every core, and large enough that
-// the rasteriser's sweep over the mesh for each tile is not most of the cost.
+// the rasterizer's sweep over the mesh for each tile is not most of the cost.
 pub const TILE_SIZE: u32 = 64;
 
 // Rust cannot evaluate Blender's shader graph, so Cycles shades each PBR channel,
@@ -100,7 +100,7 @@ pub fn resolve(low: &BakeMesh, shaded: &[f32], settings: &ShadeSettings) -> Resu
 }
 
 fn resolve_tile(low: &BakeMesh, shaded: &[f32], settings: &ShadeSettings, tile: Tile) -> TileOutput {
-    let raster = conservative::rasterise(&low.corner_uvs, &low.triangle_loops, &settings.raster, tile);
+    let raster = conservative::rasterize(&low.corner_uvs, &low.triangle_loops, &settings.raster, tile);
     let count = (tile.width * tile.height) as usize;
 
     let mut output = TileOutput {
@@ -114,13 +114,13 @@ fn resolve_tile(low: &BakeMesh, shaded: &[f32], settings: &ShadeSettings, tile: 
 
     for y in 0..tile.height {
         for x in 0..tile.width {
-            let (colour, shaded_count, unshaded_count) = resolve_texel(shaded, settings, &raster, x, y);
+            let (color, shaded_count, unshaded_count) = resolve_texel(shaded, settings, &raster, x, y);
             let slot = (y * tile.width + x) as usize;
 
             output.shaded += shaded_count;
             output.unshaded += unshaded_count;
-            output.valid[slot] = colour[3] > 0.0;
-            output.pixels[slot * CHANNELS..slot * CHANNELS + CHANNELS].copy_from_slice(&colour);
+            output.valid[slot] = color[3] > 0.0;
+            output.pixels[slot * CHANNELS..slot * CHANNELS + CHANNELS].copy_from_slice(&color);
         }
     }
 
@@ -132,7 +132,7 @@ fn resolve_tile(low: &BakeMesh, shaded: &[f32], settings: &ShadeSettings, tile: 
 //
 // A subtexel only counts if two things are true. The conservative raster says the surface is under it,
 // including at partial coverage. Cycles says it shaded there, which it only does if the subtexel's
-// centre is inside a triangle. The difference between the two is border data that cannot be recovered,
+// center is inside a triangle. The difference between the two is border data that cannot be recovered,
 // and `unshaded` counts it. Supersampling makes it smaller, and dilation fills what is left.
 fn resolve_texel(
     shaded: &[f32],
@@ -144,7 +144,7 @@ fn resolve_texel(
     let ssaa = raster.ssaa;
     let stride = (settings.raster.width * ssaa) as usize;
 
-    let mut colour = [0.0f32; 3];
+    let mut color = [0.0f32; 3];
     let mut total = 0.0;
     let mut shaded_count = 0;
     let mut unshaded_count = 0;
@@ -169,7 +169,7 @@ fn resolve_texel(
             }
 
             for channel in 0..3 {
-                colour[channel] += shaded[read + channel] * subtexel.coverage;
+                color[channel] += shaded[read + channel] * subtexel.coverage;
             }
 
             total += subtexel.coverage;
@@ -184,7 +184,7 @@ fn resolve_texel(
     let scale = 1.0 / total;
 
     (
-        [colour[0] * scale, colour[1] * scale, colour[2] * scale, 1.0],
+        [color[0] * scale, color[1] * scale, color[2] * scale, 1.0],
         shaded_count,
         unshaded_count,
     )
@@ -270,10 +270,10 @@ mod tests {
         ShadeSettings::new(RasterSettings::new(resolution, resolution, ssaa))
     }
 
-    // The buffer Cycles returns: one colour everywhere it shaded, and the cleared zero
-    // everywhere it did not. `centres_only` follows its rule that a subtexel is shaded
-    // if its centre is inside the island, which leaves the border partly covered.
-    fn shaded(settings: &ShadeSettings, colour: [f32; 3], centres_only: bool) -> Vec<f32> {
+    // The buffer Cycles returns: one color everywhere it shaded, and the cleared zero
+    // everywhere it did not. `centers_only` follows its rule that a subtexel is shaded
+    // if its center is inside the island, which leaves the border partly covered.
+    fn shaded(settings: &ShadeSettings, color: [f32; 3], centers_only: bool) -> Vec<f32> {
         let width = settings.raster.width * settings.raster.ssaa;
         let height = settings.raster.height * settings.raster.ssaa;
         let (uv_low, uv_high) = island();
@@ -285,13 +285,13 @@ mod tests {
                 let uv = settings.raster.subtexel_uv(x, y);
                 let inside = uv.x >= uv_low.x && uv.x <= uv_high.x && uv.y >= uv_low.y && uv.y <= uv_high.y;
 
-                if centres_only && !inside {
+                if centers_only && !inside {
                     continue;
                 }
 
                 let slot = (y as usize * width as usize + x as usize) * CHANNELS;
 
-                buffer[slot..slot + 3].copy_from_slice(&colour);
+                buffer[slot..slot + 3].copy_from_slice(&color);
                 buffer[slot + 3] = 1.0;
             }
         }
@@ -299,7 +299,7 @@ mod tests {
         buffer
     }
 
-    // A border texel must resolve to the same colour as an interior texel. Averaging its
+    // A border texel must resolve to the same color as an interior texel. Averaging its
     // uncovered subtexels in as black puts a dark fringe around every island, and avoiding that
     // is the reason for resolving here instead of letting Cycles write the output directly.
     #[test]
@@ -324,9 +324,9 @@ mod tests {
     }
 
     // This is why supersampling matters more here than on the raytraced path. Without it, a
-    // border texel's single subtexel has its centre outside the island, so Cycles shades no part
+    // border texel's single subtexel has its center outside the island, so Cycles shades no part
     // of it, and the texel comes back invalid. Supersampling gives that texel subtexels whose
-    // centres are inside, so whole texels are recovered, and dilation fills whatever is left.
+    // centers are inside, so whole texels are recovered, and dilation fills whatever is left.
     #[test]
     fn supersampling_recovers_the_border_texels_cycles_cannot_shade() {
         let (uv_low, uv_high) = island();

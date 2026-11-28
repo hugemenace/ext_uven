@@ -43,7 +43,7 @@ struct Varying {
 void main(Varying input) {
     uint2 local = uint2(input.position.xy);
 
-    // A conservative rasteriser may produce more fragments than requested, and a fragment outside the render area
+    // A conservative rasterizer may produce more fragments than requested, and a fragment outside the render area
     // would index another row's slot. Rejecting it here is simpler than relying on how generous each driver is.
     if (local.x >= tile.width || local.y >= tile.height) {
         return;

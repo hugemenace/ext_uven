@@ -187,7 +187,7 @@ pub fn thicken(
     settings: &OcclusionSettings,
 ) -> Result<Thicknesses, String> {
     // The same check as in `occlude`, for the same reason: zero means the caller wants the
-    // distance derived, and an unresolved distance gives an image of one colour with no error.
+    // distance derived, and an unresolved distance gives an image of one color with no error.
     if !settings.thickness_distance.is_finite() || settings.thickness_distance <= 0.0 {
         return Err("the thickness search distance was never resolved — it is still zero".into());
     }

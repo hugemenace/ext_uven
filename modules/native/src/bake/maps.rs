@@ -21,13 +21,13 @@ use crate::bake::exposure::ExposureMode;
 use crate::bake::input::DEFAULT_EXPOSURE_SPREAD;
 use crate::bake::normal::NormalConvention;
 use crate::geom::mesh::BakeMesh;
-use crate::image::encode::{ColourSpace, Layout};
+use crate::image::encode::{ColorSpace, Layout};
 use crate::math::aabb::Aabb3;
 use crate::math::affine::Affine;
 use crate::math::vec3::Vec3;
 
 // The values Python passes for each map, which `lib/bake_maps.py` mirrors. They are integers and
-// not strings, so the enum identifiers stay the UI's values and the numbers stay the marshalling's.
+// not strings, so the enum identifiers stay the UI's values and the numbers stay the marshaling's.
 pub const MAP_NORMAL: u8 = 0;
 pub const MAP_NORMAL_OBJECT: u8 = 1;
 pub const MAP_POSITION: u8 = 2;
@@ -47,18 +47,18 @@ pub const MAP_EXPOSURE: u8 = 15;
 pub const MAP_RAY_OUTCOME: u8 = 16;
 
 // The golden ratio conjugate. Stepping a hue by it spreads any number of materials
-// around the wheel, and two adjacent slots never get neighbouring colours.
+// around the wheel, and two adjacent slots never get neighboring colors.
 const GOLDEN_RATIO: f32 = 0.618_034;
 
 const ID_SATURATION: f32 = 0.65;
 const ID_VALUE: f32 = 0.95;
 
 // A high-poly exactly on the low-poly surface gives the auto-fit no range
-// to normalise to, so it uses this value and does not divide by zero.
+// to normalize to, so it uses this value and does not divide by zero.
 const MINIMUM_HEIGHT_EXTENT: f32 = 1e-6;
 
 // A high-poly as flat as the low-poly gives the auto-fit nothing to
-// normalise to, so it uses this value and does not divide by zero.
+// normalize to, so it uses this value and does not divide by zero.
 const MINIMUM_CURVATURE_EXTENT: f32 = 1e-6;
 
 // Where the auto-fit puts full white. It is a quantile and not the maximum, because
@@ -90,7 +90,7 @@ pub enum MapKind {
     RayOutcome,
 }
 
-// Averaging two material colours across a texel gives a third colour that belongs to
+// Averaging two material colors across a texel gives a third color that belongs to
 // neither, so a boundary resolved by the mean is blurred. `Mode` takes the value with
 // the most coverage instead, which keeps the boundary where the geometry put it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,8 +123,8 @@ pub enum Space {
     Object,
 }
 
-// Where an ID map's colours come from. `Slot` is a generated hue and needs nothing marshalled. `Viewport`
-// is each material's viewport display colour, so a baked ID map matches what the user sees in the viewport.
+// Where an ID map's colors come from. `Slot` is a generated hue and needs nothing marshaled. `Viewport` is
+// each material's viewport display color, so a baked ID map matches what the user sees in the viewport.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdSource {
     Slot,
@@ -150,7 +150,7 @@ pub struct MapOptions {
     pub curvature_scale: Option<f32>,
     pub derivative_scale: f32,
     pub id_source: IdSource,
-    pub material_colours: Vec<[f32; 3]>,
+    pub material_colors: Vec<[f32; 3]>,
     // A bent normal is usually wanted in tangent space, where it combines with the normal map in
     // one basis. If this is off, it uses `normal_space`, as the object-space normal map does.
     pub bent_tangent_space: bool,
@@ -182,7 +182,7 @@ impl Default for MapOptions {
             curvature_scale: None,
             derivative_scale: 1.0,
             id_source: IdSource::Slot,
-            material_colours: Vec::new(),
+            material_colors: Vec::new(),
             bent_tangent_space: true,
             position_bounds: Aabb3::empty(),
             position_scale: None,
@@ -225,7 +225,7 @@ impl MapKind {
     }
 
     // Only a tangent-space map has a basis for a texel copied across a seam to be expressed
-    // against. Every other map is a colour or a world-space vector, and is copied unchanged.
+    // against. Every other map is a color or a world-space vector, and is copied unchanged.
     pub fn seam_fill(&self, options: &MapOptions) -> SeamFill {
         match self {
             // A slope is not a direction, so the rebase goes back through the
@@ -245,12 +245,12 @@ impl MapKind {
         }
     }
 
-    // A property of the map, never a setting. Every map here is data and not colour.
-    pub fn space(&self) -> ColourSpace {
-        ColourSpace::Linear
+    // A property of the map, never a setting. Every map here is data and not color.
+    pub fn space(&self) -> ColorSpace {
+        ColorSpace::Linear
     }
 
-    // A map with one value per texel is written as grey and alpha, which is the same image
+    // A map with one value per texel is written as gray and alpha, which is the same image
     // at half the size, since the resolve copies the scalar to red, green and blue anyway.
     pub fn layout(&self) -> Layout {
         match self {
@@ -261,7 +261,7 @@ impl MapKind {
             | MapKind::Curvature
             | MapKind::Convexity
             | MapKind::Concavity
-            | MapKind::Exposure => Layout::GreyAlpha,
+            | MapKind::Exposure => Layout::GrayAlpha,
             _ => Layout::Rgba,
         }
     }
@@ -295,7 +295,7 @@ impl MapKind {
         !matches!(self, MapKind::RayOutcome)
     }
 
-    // The only map that reads a marshalled attribute, and so the
+    // The only map that reads a marshaled attribute, and so the
     // only one that needs the high-poly's attribute array uploaded.
     pub fn needs_attribute(&self) -> bool {
         matches!(self, MapKind::Transfer)
@@ -303,29 +303,29 @@ impl MapKind {
 
     // Height is the only map whose values are not already in range when
     // the trace ends, because it is a signed distance in scene units.
-    pub fn needs_normalising(&self) -> bool {
+    pub fn needs_normalizing(&self) -> bool {
         matches!(self, MapKind::Height)
     }
 }
 
-// One material slot's colour. The viewport source uses the generated hue for a slot with no marshalled
-// colour, so an object with fewer colours than slots still bakes separate regions and not a black image.
+// One material slot's color. The viewport source uses the generated hue for a slot with no marshaled
+// color, so an object with fewer colors than slots still bakes separate regions and not a black image.
 //
-// The colours are built into a palette on the host and uploaded, and not computed per texel, since
-// the resolve finds the winning slot, and turning that into a colour is then a table lookup.
-pub fn id_colour(options: &MapOptions, slot: usize) -> [f32; 3] {
+// The colors are built into a palette on the host and uploaded, and not computed per texel, since
+// the resolve finds the winning slot, and turning that into a color is then a table lookup.
+pub fn id_color(options: &MapOptions, slot: usize) -> [f32; 3] {
     if options.id_source == IdSource::Viewport
-        && let Some(colour) = options.material_colours.get(slot)
+        && let Some(color) = options.material_colors.get(slot)
     {
-        return *colour;
+        return *color;
     }
 
-    hue_colour(slot)
+    hue_color(slot)
 }
 
 // Stepping around the wheel by the golden ratio conjugate never puts
 // two consecutive slots close together, however many there are.
-pub fn hue_colour(slot: usize) -> [f32; 3] {
+pub fn hue_color(slot: usize) -> [f32; 3] {
     let hue = (slot as f32 * GOLDEN_RATIO).fract();
     let sector = hue * 6.0;
     let index = sector.floor() as u32 % 6;
@@ -347,7 +347,7 @@ pub fn hue_colour(slot: usize) -> [f32; 3] {
 }
 
 // Where a curvature in inverse scene units is converted to a value an image can hold. The signed map keeps both
-// directions around a mid-grey midpoint, and each split output keeps one direction and clamps the other to zero.
+// directions around a mid-gray midpoint, and each split output keeps one direction and clamps the other to zero.
 pub fn encode_curvature(kind: MapKind, curvature: f32, scale: f32) -> [f32; 3] {
     let scaled = curvature * scale;
 
@@ -363,10 +363,10 @@ pub fn encode_curvature(kind: MapKind, curvature: f32, scale: f32) -> [f32; 3] {
 // The image-wide part of the height map. The auto-fit measures how far the bake
 // reached and reports it, so a later bake can use the same value and match.
 //
-// The midpoint is always mid-grey, which means the low-poly's own surface, so a height map can be read at a
+// The midpoint is always mid-gray, which means the low-poly's own surface, so a height map can be read at a
 // glance and not only with the range it was written with. That is also why there is one extent and not two ends:
 // the range is symmetric around the surface by construction, and the encoding could not use a second number.
-pub fn normalise_heights(pixels: &mut [f32], valid: &[bool], channels: usize, locked: Option<f32>) -> f32 {
+pub fn normalize_heights(pixels: &mut [f32], valid: &[bool], channels: usize, locked: Option<f32>) -> f32 {
     let extent = locked
         .unwrap_or_else(|| {
             let (minimum, maximum) = measure_heights(pixels, valid, channels);
@@ -505,10 +505,10 @@ mod tests {
         assert_eq!(MapKind::from_id(200), None);
     }
 
-    // The auto-fit centres on the low-poly surface and not on the middle of the range it
-    // found, so mid-grey means level with the low-poly, whatever the map was fitted to.
+    // The auto-fit centers on the low-poly surface and not on the middle of the range it
+    // found, so mid-gray means level with the low-poly, whatever the map was fitted to.
     #[test]
-    fn auto_fitting_a_height_map_puts_the_low_poly_surface_at_grey() {
+    fn auto_fitting_a_height_map_puts_the_low_poly_surface_at_gray() {
         let mut pixels = vec![
             -0.5, -0.5, -0.5, 1.0, //
             0.0, 0.0, 0.0, 1.0, //
@@ -516,7 +516,7 @@ mod tests {
             9.0, 9.0, 9.0, 0.0,
         ];
         let valid = [true, true, true, false];
-        let extent = normalise_heights(&mut pixels, &valid, 4, None);
+        let extent = normalize_heights(&mut pixels, &valid, 4, None);
 
         assert_eq!(extent, 0.5);
         assert!((pixels[0] - 0.0).abs() < 1e-6);
@@ -530,21 +530,21 @@ mod tests {
     #[test]
     fn a_locked_height_extent_is_used_instead_of_the_measured_one() {
         let mut pixels = vec![0.25, 0.25, 0.25, 1.0];
-        let extent = normalise_heights(&mut pixels, &[true], 4, Some(1.0));
+        let extent = normalize_heights(&mut pixels, &[true], 4, Some(1.0));
 
         assert_eq!(extent, 1.0);
         assert!((pixels[0] - 0.625).abs() < 1e-6);
     }
 
     #[test]
-    fn a_flat_height_field_normalises_to_grey_rather_than_to_a_nan() {
+    fn a_flat_height_field_normalizes_to_gray_rather_than_to_a_nan() {
         let mut pixels = vec![0.0, 0.0, 0.0, 1.0];
-        normalise_heights(&mut pixels, &[true], 4, None);
+        normalize_heights(&mut pixels, &[true], 4, None);
 
         assert!((pixels[0] - 0.5).abs() < 1e-6);
     }
 
-    // Curvature is measured in inverse scene units, so the same asset modelled ten
+    // Curvature is measured in inverse scene units, so the same asset modeled ten
     // times larger reads a tenth of the curvature, and must still encode identically.
     #[test]
     fn auto_fitting_curvature_reads_the_same_at_any_scene_scale() {

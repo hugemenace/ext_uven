@@ -75,10 +75,10 @@ public struct LowCorner {
 // a large tile would otherwise pay hundreds of megabytes for data most bakes never read.
 public struct HitSurface {
     public float2 bary;
-    // The high-poly's material slot at the hit, or `NO_MATERIAL` on a mesh marshalled without one.
+    // The high-poly's material slot at the hit, or `NO_MATERIAL` on a mesh marshaled without one.
     public int material;
     // `instanceCustomIndex`, which `job.rs` numbers across the whole set and not
-    // within the group, because two groups' objects must not share an ID colour.
+    // within the group, because two groups' objects must not share an ID color.
     public uint object;
     // The global triangle index, the same one `high_normals` is indexed by.
     public uint triangle;

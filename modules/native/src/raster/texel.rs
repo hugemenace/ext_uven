@@ -19,10 +19,10 @@
 use crate::math::vec2::Vec2;
 
 // One sample of the low-poly surface. `bary` is (u, v), weighting the corners (1 - u - v,
-// u, v), as everywhere else, so a rasterised sample and a ray hit interpolate identically.
+// u, v), as everywhere else, so a rasterized sample and a ray hit interpolate identically.
 //
 // A border subtexel has the barycentric of the nearest point on the triangle, and not the extrapolated
-// one under its centre, which keeps the position and the normal continuous across an edge.
+// one under its center, which keeps the position and the normal continuous across an edge.
 #[derive(Clone, Copy, Debug)]
 pub struct Subtexel {
     pub triangle: u32,
@@ -89,7 +89,7 @@ impl RasterSettings {
         }
     }
 
-    // The centre of one subtexel in UV, from subtexel coordinates relative to the image corner.
+    // The center of one subtexel in UV, from subtexel coordinates relative to the image corner.
     // Only the tile loop has this coordinate: after it, a sample is a triangle and a barycentric.
     pub fn subtexel_uv(&self, x: u32, y: u32) -> Vec2 {
         Vec2::new(
@@ -179,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn a_subtexel_uv_is_the_centre_of_its_own_square() {
+    fn a_subtexel_uv_is_the_center_of_its_own_square() {
         let settings = RasterSettings::new(4, 2, 2);
 
         assert_eq!(settings.subtexel_uv(0, 0), Vec2::new(0.0625, 0.125));

@@ -37,7 +37,7 @@ class Channel(NamedTuple):
     description: str
     socket: str
     pass_type: str
-    # `srgb` is part of the channel's definition, not a setting. Base colour is the only sRGB channel.
+    # `srgb` is part of the channel's definition, not a setting. Base color is the only sRGB channel.
     # The output decides what a file is written as, so this is only one of the inputs to that choice.
     srgb: bool
 
@@ -134,7 +134,7 @@ def channel_socket(material: Material, channel: Channel) -> Any:
 
 
 # The value a socket has when nothing is plugged into it, copied to red, green and
-# blue. A float socket gives one value, so the scalar channels come back grey.
+# blue. A float socket gives one value, so the scalar channels come back gray.
 def socket_constant(socket: Any) -> tuple[float, float, float]:
     value = socket.default_value
 
@@ -233,7 +233,7 @@ def _route_to_emission(material: Material, channel: Channel) -> None:
     cast(Any, emission.inputs["Strength"]).default_value = 1.0
 
     if socket.is_linked:
-        # A float output is converted to grey when linked to a colour input, so the scalar channels come back grey.
+        # A float output is converted to gray when linked to a color input, so the scalar channels come back gray.
         tree.links.new(socket.links[0].from_socket, emission.inputs["Color"])
     else:
         red, green, blue = socket_constant(socket)
@@ -244,7 +244,7 @@ def _route_to_emission(material: Material, channel: Channel) -> None:
     tree.links.new(emission.outputs["Emission"], output.inputs["Surface"])
 
 
-# Every Cycles setting the bake changes is restored afterwards, so a cancelled bake does not leave the
+# Every Cycles setting the bake changes is restored afterwards, so a canceled bake does not leave the
 # scene changed. Only baking reads these settings, so changing them does not affect how the user renders.
 @contextmanager
 def bake_scene(context: Context, samples: int) -> Generator[None, None, None]:
@@ -274,7 +274,7 @@ def bake_scene(context: Context, samples: int) -> Generator[None, None, None]:
 
     try:
         # The stubs type each of these as one literal. Their values come from
-        # the registered render engines and from the colour management config.
+        # the registered render engines and from the color management config.
         scene.render.engine = "CYCLES"  # pyright: ignore[reportAttributeAccessIssue]
         view.view_transform = VIEW_TRANSFORM  # pyright: ignore[reportAttributeAccessIssue]
         view.look = "None"  # pyright: ignore[reportAttributeAccessIssue]
@@ -315,7 +315,7 @@ def bake_scene(context: Context, samples: int) -> Generator[None, None, None]:
 
 
 # A float buffer, because a shaded value is linear and unbounded, and
-# quantising it to bytes here would lose its range before the resolve reads it.
+# quantizing it to bytes here would lose its range before the resolve reads it.
 def target_image(width: int, height: int) -> Image:
     image = bpy.data.images.new(
         "UVen Shade Target",

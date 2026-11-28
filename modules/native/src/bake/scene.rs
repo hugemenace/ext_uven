@@ -88,7 +88,7 @@ impl Residency {
     }
 
     // The structure for this mesh, which is built if it is not already held. `positions` and `triangles` are
-    // the marshalled buffers, cast and not copied. `keep` holds the keys the caller still needs, such as the
+    // the marshaled buffers, cast and not copied. `keep` holds the keys the caller still needs, such as the
     // other structures of a top-level structure it has yet to build, and these are never evicted for room.
     pub fn structure(
         &mut self,

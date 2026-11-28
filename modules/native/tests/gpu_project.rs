@@ -108,7 +108,7 @@ fn trace(
     max_ray_distance: f32,
     cage_map: Option<&PaintMap>,
 ) -> Option<(Vec<Projection>, [u32; 4])> {
-    trace_bevelled(low, highs, cage, selection, max_ray_distance, cage_map, &Bevel::none())
+    trace_beveled(low, highs, cage, selection, max_ray_distance, cage_map, &Bevel::none())
 }
 
 // Each test opens its own device and builds acceleration structures on it. If several tests
@@ -117,7 +117,7 @@ fn trace(
 static TRACING: Mutex<()> = Mutex::new(());
 
 #[allow(clippy::too_many_arguments)]
-fn trace_bevelled(
+fn trace_beveled(
     low: &BakeMesh,
     highs: &[&BakeMesh],
     cage: &Cage,
@@ -176,7 +176,7 @@ fn trace_in(
     let placements = residency.placements(&keys).expect("the placements");
 
     let uv = raster::upload(&mut device, &low.corner_uvs, &low.triangle_loops, &grid).expect("the UV triangles");
-    let visibility = raster::rasterise(&mut device, &uv, Tile::full(SIDE, SIDE)).expect("the visibility buffer");
+    let visibility = raster::rasterize(&mut device, &uv, Tile::full(SIDE, SIDE)).expect("the visibility buffer");
     let surface = project::upload_low(&mut device, low).expect("the low poly");
     let attributes = project::upload_high(&mut device, highs, &placements, false).expect("the high poly");
     let painted = PaintSurfaces::open(&mut device, cage_map, None).expect("the paint maps");
@@ -245,7 +245,7 @@ fn selection(policy: HitPolicy) -> HitSelection {
 // sampled: no threshold and no tolerance band, one float per ray against `Cage::outward` at the same UV.
 //
 // The map's resolution is 37 × 5, which is neither the image's resolution nor a multiple of
-// it, so every bilinear weight in the sampler is tested, and not only the texel centres.
+// it, so every bilinear weight in the sampler is tested, and not only the texel centers.
 #[test]
 fn the_cage_lookup_agrees_with_the_host_sampler() {
     let width = 37u32;
@@ -454,7 +454,7 @@ fn a_longer_ray_recovers_what_the_cage_stopped_short_of() {
 
 // The last fallback. Every direction the other fallbacks try points the same way on a flat quad, and all of
 // them go down, so a shell within the cage's radius but above where the ray started is one that no other
-// fallback can reach. The fan is centred on the surface point and not on the cage, so it finds the shell.
+// fallback can reach. The fan is centered on the surface point and not on the cage, so it finds the shell.
 //
 // The distance is not 0.6, and it is not the same for every ray: none of the fan's directions is
 // straight up, so each one meets the shell a little further along than a vertical ray would. Near a
@@ -570,8 +570,8 @@ fn a_neutral_cage_map_traces_from_the_maximum() {
 // away at 45°, and every corner has its own face's normal, so the shading normal steps across the edge and does
 // not turn. That step is what the bevel exists to round, and why a smooth-shaded fixture would prove nothing here.
 fn roof() -> BakeMesh {
-    let left = Vec3::new(-1.0, 0.0, 1.0).normalised();
-    let right = Vec3::new(1.0, 0.0, 1.0).normalised();
+    let left = Vec3::new(-1.0, 0.0, 1.0).normalized();
+    let right = Vec3::new(1.0, 0.0, 1.0).normalized();
 
     BakeMesh {
         vertex_positions: vec![
@@ -605,26 +605,26 @@ fn across(answers: &[Projection]) -> Vec<Vec3> {
 #[test]
 fn a_bevel_of_no_radius_leaves_the_pass_byte_for_byte() {
     let cage = Cage::uniform(OUTWARD, OUTWARD);
-    let unbevelled = Bevel::none();
+    let unbeveled = Bevel::none();
     let idle = Bevel {
         radius: 0.0,
         samples: 16,
         convex_only: false,
     };
 
-    let Some((plain, _)) = trace_bevelled(
+    let Some((plain, _)) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
         &selection(HitPolicy::Closest),
         0.0,
         None,
-        &unbevelled,
+        &unbeveled,
     ) else {
         return;
     };
 
-    let (zeroed, _) = trace_bevelled(
+    let (zeroed, _) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -651,14 +651,14 @@ fn a_bevel_of_no_radius_leaves_the_pass_byte_for_byte() {
     }
 }
 
-// The bevel itself. The eight texel centres are at |x − 0.5| of 0.4375, 0.3125, 0.1875 and
+// The bevel itself. The eight texel centers are at |x − 0.5| of 0.4375, 0.3125, 0.1875 and
 // 0.0625, which on a 45° face is 0.619, 0.442, 0.265 and 0.088 of surface away from the ridge. So
 // a radius of 0.3 reaches the far face from the inner two texels of each pair, and from neither
 // of the outer two. That is the whole check: the normal turns monotonically from one face's
 // normal to the other's, and the turn stops at the radius, and does not spread across the island.
 //
 // The profile is not a ball with a hard edge. Cycles' (R − r)³ falls away steeply, so a crossing
-// at 0.88 of the radius has less than two thousandths of the weight of one at the centre. So the
+// at 0.88 of the radius has less than two thousandths of the weight of one at the center. So the
 // turn is confined well inside the radius, which makes a bevel look like a chamfer and not a
 // smudge, and is why the inner pair moves and the pair outside it barely does.
 //
@@ -674,7 +674,7 @@ fn a_bevel_turns_the_normal_across_the_edge_and_stops_where_its_radius_does() {
         convex_only: false,
     };
 
-    let Some((sharp, _)) = trace_bevelled(
+    let Some((sharp, _)) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -686,7 +686,7 @@ fn a_bevel_turns_the_normal_across_the_edge_and_stops_where_its_radius_does() {
         return;
     };
 
-    let (rounded, _) = trace_bevelled(
+    let (rounded, _) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -747,7 +747,7 @@ fn the_bevel_does_not_move_the_hit_point() {
         convex_only: false,
     };
 
-    let Some((sharp, _)) = trace_bevelled(
+    let Some((sharp, _)) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -759,7 +759,7 @@ fn the_bevel_does_not_move_the_hit_point() {
         return;
     };
 
-    let (rounded, _) = trace_bevelled(
+    let (rounded, _) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -798,7 +798,7 @@ fn restricting_the_bevel_to_convex_edges_keeps_a_convex_one() {
         ..both
     };
 
-    let Some((rounded, _)) = trace_bevelled(
+    let Some((rounded, _)) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -810,7 +810,7 @@ fn restricting_the_bevel_to_convex_edges_keeps_a_convex_one() {
         return;
     };
 
-    let (restricted, _) = trace_bevelled(
+    let (restricted, _) = trace_beveled(
         &low(-1),
         &[&roof()],
         &cage,
@@ -831,7 +831,7 @@ fn restricting_the_bevel_to_convex_edges_keeps_a_convex_one() {
     }
 }
 
-// The faceted grid's quads along each side. Odd, so no texel centre of the 8 × 8 image is on a quad's edge,
+// The faceted grid's quads along each side. Odd, so no texel center of the 8 × 8 image is on a quad's edge,
 // where the two triangles beside it tie, and a tie broken differently would fail the test for no reason.
 const DIVISIONS: u32 = 13;
 
@@ -881,7 +881,7 @@ fn faceted(columns: std::ops::Range<u32>, z: f32, salt: u32) -> BakeMesh {
         .flat_map(|triangle| {
             let angle = (triangle + salt * count) as f32 * 2.399_963;
 
-            [Vec3::new(0.2 * angle.cos(), 0.2 * angle.sin(), 1.0).normalised(); 3]
+            [Vec3::new(0.2 * angle.cos(), 0.2 * angle.sin(), 1.0).normalized(); 3]
         })
         .collect();
 

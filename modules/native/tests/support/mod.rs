@@ -26,7 +26,7 @@ use _native::pack::input::{PackMesh, PackSettings, SCALE_PRESERVE};
 use _native::pack::island::IslandSet;
 use _native::pack::mask::{dilate_disc, rasterize};
 
-// A grid of separate quads. Each is `size` × `size` in UV and exactly one square metre in 3D, so
+// A grid of separate quads. Each is `size` × `size` in UV and exactly one square meter in 3D, so
 // an island's texel density is a round number, and the two areas can be reasoned about separately.
 pub fn grid_of_quads(columns: usize, rows: usize, size: f32) -> PackMesh {
     let mut triangle_loops = Vec::new();
@@ -168,7 +168,7 @@ pub fn settings(resolution_x: u32, resolution_y: u32, padding: u32) -> PackSetti
     }
 }
 
-// Rasterises the packed result again and checks every island's core against every other island's core
+// Rasterizes the packed result again and checks every island's core against every other island's core
 // dilated by the padding. This checks the separation without using the masks the packer itself used.
 pub fn assert_padding_holds(set: &IslandSet, uvs: &[Vec2], settings: &PackSettings) {
     // Always checked at texel resolution, whatever grid the search

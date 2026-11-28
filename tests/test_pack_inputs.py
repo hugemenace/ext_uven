@@ -89,7 +89,7 @@ def test_a_pack_mesh_counts_its_triangles_and_corners() -> None:
         ({"rotation_mode": native.ROTATION_STEPS + 1}, "unknown rotation_mode"),
         ({"scale_mode": native.SCALE_PRESERVE + 1}, "unknown scale_mode"),
         ({"density_mode": native.DENSITY_LARGEST + 1}, "unknown density_mode"),
-        ({"density_target": -1.0}, "density_target must be a non-negative texels-per-metre value"),
+        ({"density_target": -1.0}, "density_target must be a non-negative texels-per-meter value"),
         ({"stack_offset": native.STACK_OFFSET_Y + 1}, "unknown stack_offset"),
         ({"lock_mode": native.LOCK_SELECTED + 1}, "unknown lock_mode"),
     ],

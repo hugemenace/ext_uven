@@ -24,7 +24,7 @@ use rayon::slice::ParallelSliceMut;
 
 use crate::math::vec3::Vec3;
 
-// A triangle with no neighbour across an edge.
+// A triangle with no neighbor across an edge.
 const NONE: u32 = u32::MAX;
 
 // A collapse that would leave a triangle with a smaller angle than this is refused. A flat area then keeps
@@ -72,13 +72,13 @@ pub struct Decimated {
     pub corner_normals: Vec<Vec3>,
 }
 
-// Triangles are grouped into planar regions, then vertices are collapsed onto a neighbour: any vertex
+// Triangles are grouped into planar regions, then vertices are collapsed onto a neighbor: any vertex
 // inside a region, and any vertex on a region's border where the border runs straight. Edges inside
 // each region are then flipped where that gives rounder triangles. Triangles that no collapse changed
 // keep their corners and normals exactly. A merged triangle takes its normals from the original corners
 // at the same vertices, which needs no search, because a collapse never moves or creates a vertex.
 //
-// A region holds the triangles within `max_angle` of its first triangle, not of each neighbour. A chain of
+// A region holds the triangles within `max_angle` of its first triangle, not of each neighbor. A chain of
 // small steps around a curve would otherwise merge a whole cylinder, so this limits how far a region can bend.
 pub fn decimate(mesh: &PlanarMesh, max_angle: f32, margin: u32) -> Decimated {
     let cosine = max_angle.cos();
@@ -108,7 +108,7 @@ fn face_normals(mesh: &PlanarMesh) -> Vec<Vec3> {
         .map(|triangle| {
             let [a, b, c] = triangle.map(|vertex| mesh.positions[vertex as usize]);
 
-            (b - a).cross(c - a).normalised()
+            (b - a).cross(c - a).normalized()
         })
         .collect()
 }
@@ -314,19 +314,19 @@ impl Regions {
 
             while let Some(triangle) = queue.pop() {
                 for edge in 0..3 {
-                    let neighbour = edges.across[triangle as usize][edge];
+                    let neighbor = edges.across[triangle as usize][edge];
 
-                    if neighbour == NONE || !edges.linked[triangle as usize][edge] || of[neighbour as usize] != NONE {
+                    if neighbor == NONE || !edges.linked[triangle as usize][edge] || of[neighbor as usize] != NONE {
                         continue;
                     }
 
-                    if !fits(neighbour as usize, normal) {
+                    if !fits(neighbor as usize, normal) {
                         continue;
                     }
 
-                    of[neighbour as usize] = region;
+                    of[neighbor as usize] = region;
                     size += 1;
-                    queue.push(neighbour);
+                    queue.push(neighbor);
                 }
             }
 
@@ -359,7 +359,7 @@ fn classify(mesh: &PlanarMesh, fans: &Fans, edges: &Edges, regions: &Regions) ->
         .collect()
 }
 
-// A vertex inside one merged region can collapse onto any neighbour. A vertex with exactly two border edges,
+// A vertex inside one merged region can collapse onto any neighbor. A vertex with exactly two border edges,
 // whether a region ends there or the mesh does, can only collapse along that border. Every other vertex is
 // kept: one where three borders meet, one on a non-manifold edge, one where two fans meet at a point, and
 // one on a sharp edge with the same region on both sides, since nothing else would keep that edge.
@@ -502,9 +502,9 @@ impl<'a> Collapse<'a> {
 
     // The best-shaped collapses go first. A vertex's version goes up whenever its fan changes, which makes
     // any candidate queued for it before then out of date, and a new one is queued in its place. A collapse
-    // depends only on the vertex's own fan, apart from the link check, which reads the target's neighbours.
-    // A neighbour's collapse can change those without touching this fan, so the link is checked again
-    // before the collapse. `scratch` holds the vertex's ring after that check, which includes the target.
+    // depends only on the vertex's own fan, apart from the link check, which reads the target's neighbors.
+    // A neighbor's collapse can change those without touching this fan, so the link is checked again before
+    // the collapse. `scratch` holds the vertex's ring after that check, which includes the target.
     fn run(&mut self, kinds: &[Kind], regions: &Regions, cosine: f32) {
         let mut versions = vec![0u32; kinds.len()];
         let mut scratch = Vec::new();
@@ -556,34 +556,34 @@ impl<'a> Collapse<'a> {
                 continue;
             }
 
-            // Only the fans of the vertex's neighbours and the target change, so only their candidates are worked out
-            // again. The target's other neighbours keep theirs, since a candidate's link is checked before it is used.
+            // Only the fans of the vertex's neighbors and the target change, so only their candidates are worked out
+            // again. The target's other neighbors keep theirs, since a candidate's link is checked before it is used.
             let changed = scratch.to_vec();
             let fan = self.fans[vertex as usize].clone();
             self.apply(vertex, candidate.target, &fan);
 
-            for neighbour in changed {
-                versions[neighbour as usize] += 1;
+            for neighbor in changed {
+                versions[neighbor as usize] += 1;
 
                 if let Some((target, sine)) =
-                    self.candidate(neighbour, kinds[neighbour as usize], regions, cosine, &mut scratch)
+                    self.candidate(neighbor, kinds[neighbor as usize], regions, cosine, &mut scratch)
                 {
                     queue.push(Candidate {
                         sine,
-                        vertex: neighbour,
+                        vertex: neighbor,
                         target,
-                        version: versions[neighbour as usize],
+                        version: versions[neighbor as usize],
                     });
                 }
             }
         }
     }
 
-    // The neighbour that leaves the largest smallest angle is chosen. Every new triangle must keep at
+    // The neighbor that leaves the largest smallest angle is chosen. Every new triangle must keep at
     // least the minimum angle, and stay within the angle of its own region's normal. A border vertex is
     // only collapsed if the border is straight within the angle there, so the border keeps its shape.
     //
-    // `ring` is only somewhere to put the vertex's neighbours, kept by the caller to avoid an allocation per call.
+    // `ring` is only somewhere to put the vertex's neighbors, kept by the caller to avoid an allocation per call.
     fn candidate(
         &self,
         vertex: u32,
@@ -604,11 +604,11 @@ impl<'a> Collapse<'a> {
             Kind::Pinned => return None,
             Kind::Interior => ring.iter().map(|&target| (target, 2)).collect(),
             Kind::Border => {
-                let [before, after] = self.border_neighbours(fan, ring, regions)?;
+                let [before, after] = self.border_neighbors(fan, ring, regions)?;
 
                 let position = self.positions[vertex as usize];
-                let incoming = (position - self.positions[before.0 as usize]).normalised();
-                let outgoing = (self.positions[after.0 as usize] - position).normalised();
+                let incoming = (position - self.positions[before.0 as usize]).normalized();
+                let outgoing = (self.positions[after.0 as usize] - position).normalized();
 
                 if incoming.dot(outgoing) < cosine {
                     return None;
@@ -648,9 +648,9 @@ impl<'a> Collapse<'a> {
         ring.dedup();
     }
 
-    // The two neighbours along a border vertex's border, each with the number of triangles on the edge to it.
+    // The two neighbors along a border vertex's border, each with the number of triangles on the edge to it.
     // An edge is on the border if only one triangle holds it, or if the two that do are in different regions.
-    fn border_neighbours(&self, fan: &[u32], ring: &[u32], regions: &Regions) -> Option<[(u32, usize); 2]> {
+    fn border_neighbors(&self, fan: &[u32], ring: &[u32], regions: &Regions) -> Option<[(u32, usize); 2]> {
         let mut found = Vec::with_capacity(2);
 
         for &other in ring {
@@ -675,11 +675,11 @@ impl<'a> Collapse<'a> {
         }
     }
 
-    // If the two ends of the edge share any neighbour other than those across it,
+    // If the two ends of the edge share any neighbor other than those across it,
     // collapsing the edge would join two triangles back to back into a non-manifold fold.
     //
-    // The shared neighbours are counted from the target's fan as they are found, and the count
-    // stops as soon as it passes `sharing`, since that is already a failure. Usually there are two.
+    // The shared neighbors are counted from the target's fan as they are found, and the count stops
+    // as soon as it passes `sharing`, since that is already a failure. Usually there are two.
     fn link_holds(&self, target: u32, ring: &[u32], sharing: usize) -> bool {
         let mut shared = [0u32; 3];
         let mut count = 0;
@@ -732,7 +732,7 @@ impl<'a> Collapse<'a> {
             let sine = smallest_angle_sine(a, b, c);
             let normal = regions.normals[regions.of[triangle as usize] as usize];
 
-            if sine < self.minimum_sine || sine <= floor || (b - a).cross(c - a).normalised().dot(normal) < cosine {
+            if sine < self.minimum_sine || sine <= floor || (b - a).cross(c - a).normalized().dot(normal) < cosine {
                 return None;
             }
 
@@ -834,7 +834,7 @@ impl<'a> Collapse<'a> {
         for [x, y, z] in [[a, d, c], [d, b, c]] {
             let (x, y, z) = (position(x), position(y), position(z));
 
-            if (y - x).cross(z - x).normalised().dot(normal) < cosine {
+            if (y - x).cross(z - x).normalized().dot(normal) < cosine {
                 return false;
             }
 
@@ -944,7 +944,7 @@ impl Corners<'_> {
             normal = normal + self.mesh.corner_normals[corner_loop as usize];
         }
 
-        (source, normal.normalised())
+        (source, normal.normalized())
     }
 }
 
@@ -1070,7 +1070,7 @@ mod tests {
         fn shade_flat(&mut self) {
             for (triangle, vertices) in self.triangle_vertices.iter().enumerate() {
                 let [a, b, c] = vertices.map(|vertex| self.positions[vertex as usize]);
-                let normal = (b - a).cross(c - a).normalised();
+                let normal = (b - a).cross(c - a).normalized();
 
                 for &corner in &self.triangle_loops[triangle] {
                     self.corner_normals[corner as usize] = normal;

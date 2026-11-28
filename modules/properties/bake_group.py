@@ -94,8 +94,8 @@ class UvenBakeGroup(PropertyGroup):
 
     # The bevel is a property of the high-poly, not a bake mode. The hit's normal is averaged over
     # a ball of this radius, so a boolean model with a hard edge at every cut bakes a chamfer that
-    # was never modelled. It is set per group like the cage, and a group whose high-poly is already
-    # bevelled leaves it at zero, which costs nothing. It is in scene units and not texels, like
+    # was never modeled. It is set per group like the cage, and a group whose high-poly is already
+    # beveled leaves it at zero, which costs nothing. It is in scene units and not texels, like
     # `wireframe_thickness`, so one value means the same on a large part and on a small one.
     bevel_radius: FloatProperty(
         name="Bevel Radius",
@@ -124,7 +124,7 @@ class UvenBakeGroup(PropertyGroup):
     )
 
     # Ambient Occlusion, Thickness and the Bent Normal are gathered against the whole set. So a part that
-    # moves at run time casts a shadow onto its neighbours and receives theirs, and both shadows are wrong
+    # moves at run time casts a shadow onto its neighbors and receives theirs, and both shadows are wrong
     # once it moves. Isolating the group removes it from the gathers in both directions. Exposure is
     # measured against the set's hull for the same reason, and an isolated group has a hull of its own.
     isolate: BoolProperty(

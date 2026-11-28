@@ -44,7 +44,7 @@ struct ResolveSettings {
 
 [[vk::binding(0, 0)]] StructuredBuffer<RasterSample> samples;
 [[vk::binding(1, 0)]] StructuredBuffer<LowCorner> corners;
-// RGBA, four floats per texel, row-major from the tile's corner. Grey across
+// RGBA, four floats per texel, row-major from the tile's corner. Gray across
 // RGB, since the wireframe is a scalar map, and alpha holds the validity mask.
 [[vk::binding(2, 0)]] RWStructuredBuffer<float> pixels;
 [[vk::binding(3, 0)]] RWStructuredBuffer<uint> valid;

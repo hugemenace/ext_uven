@@ -21,7 +21,7 @@ from pathlib import Path
 from tooling.lib.blender_session import Session, run
 
 
-# A bevelled box through the remesh stack, so its flats are dense and nearly flat
+# A beveled box through the remesh stack, so its flats are dense and nearly flat
 # and its rounded edges are curved. The box has two material slots and a UV map.
 SCENE = """
 import bpy

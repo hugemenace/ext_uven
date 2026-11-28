@@ -307,7 +307,7 @@
     "uv.uven_swap_resolution": "UVen's native module is not loaded. Restart Blender",
     "uv.uven_unstack_islands": "UVen's native module is not loaded. Restart Blender"
   },
-  "node editor, ID colours": {
+  "node editor, ID colors": {
     "node.uven_add_id_mask": null,
     "node.uven_add_output": null,
     "node.uven_move_output": null,
@@ -335,7 +335,7 @@
     "uv.uven_swap_resolution": null,
     "uv.uven_unstack_islands": "Only available in edit mode"
   },
-  "node editor, no ID colours": {
+  "node editor, no ID colors": {
     "node.uven_add_id_mask": "This image has no ID colors. Bake the ID map again",
     "node.uven_add_output": null,
     "node.uven_move_output": null,

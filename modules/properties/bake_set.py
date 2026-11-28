@@ -246,7 +246,7 @@ class UvenBakeSet(PropertyGroup):
 
     # The set has one cage map, and each group sets the range the map spans (`bake_group.py`). There is
     # no cage mode: every offset comes from this map between the group's two distances, and the map is
-    # created with the bake set, so it always exists. A new map is mid-grey (`paint_maps.CREATED_AT`).
+    # created with the bake set, so it always exists. A new map is mid-gray (`paint_maps.CREATED_AT`).
     cage_map: PointerProperty(
         name="Cage Map",
         description="Painted cage offset. Black is each group's Minimum, white its Maximum",
@@ -592,7 +592,7 @@ class UvenBakeSet(PropertyGroup):
     last_shared: IntProperty(name="Shared Texels", default=0, options={"HIDDEN"})
     last_skipped: IntProperty(name="Skipped Triangles", default=0, options={"HIDDEN"})
 
-    # The extent that an auto-fitted height map was normalised to, so
+    # The extent that an auto-fitted height map was normalized to, so
     # that the panel shows a value the user can enter as a manual extent.
     last_height_extent: FloatProperty(name="Height Extent", default=0.0, options={"HIDDEN"})
 

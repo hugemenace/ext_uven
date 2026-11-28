@@ -44,7 +44,7 @@ const PROJECT_BINDINGS: [Binding; 11] = [
     Binding::Storage,
 ];
 
-// The material of a mesh marshalled without materials, which never matches anything: the
+// The material of a mesh marshaled without materials, which never matches anything: the
 // match-by-ID policy compares two of these, so two unknowns must not count as a match.
 const NO_MATERIAL: i32 = -1;
 
@@ -72,7 +72,7 @@ pub struct LowCorner {
     // here are the shading normal, which is the encoding basis, and `cast`, which is the cage direction.
     pub geometric: Vec3,
     // Blender's material slot, numbered against the same table as the high-poly's, for
-    // the match-by-ID policy. `NO_MATERIAL` on a mesh that was marshalled without one.
+    // the match-by-ID policy. `NO_MATERIAL` on a mesh that was marshaled without one.
     pub material: i32,
 }
 
@@ -320,7 +320,7 @@ impl RayCounts {
 // needs the face normal at the sample, the match-by-ID policy needs the slot, and neither varies across a face.
 pub fn upload_low(device: &mut Device, mesh: &BakeMesh) -> Result<LowSurface, String> {
     if mesh.triangle_loops.is_empty() || mesh.corner_normals.is_empty() {
-        return Err("the low poly was marshalled without corner normals, so nothing can be cast from it".into());
+        return Err("the low poly was marshaled without corner normals, so nothing can be cast from it".into());
     }
 
     let averaged = !mesh.vertex_averaged_normals.is_empty();
@@ -387,7 +387,7 @@ pub fn upload_high(
         let mesh = meshes[placement.mesh];
 
         if mesh.corner_normals.is_empty() || mesh.triangle_loops.is_empty() {
-            return Err("a high poly was marshalled without corner normals, so it has no surface to read".into());
+            return Err("a high poly was marshaled without corner normals, so it has no surface to read".into());
         }
 
         let count = placement
@@ -413,7 +413,7 @@ pub fn upload_high(
             // policy compares slots, and Blender's material is a per-polygon attribute.
             materials.push(mesh.triangle_material(triangle).unwrap_or(NO_MATERIAL));
 
-            // Flattened to the triangle's three corners here, and not uploaded as the marshalled array and an
+            // Flattened to the triangle's three corners here, and not uploaded as the marshaled array and an
             // index buffer, so the transfer reads it exactly as `high_normals` is read: one lookup, one stride
             // and no second indexing rule to keep in step. Alpha is dropped because the map writes RGB.
             if wants_transfer {
@@ -471,7 +471,7 @@ pub fn upload_high(
     })
 }
 
-// One corner's marshalled attribute, as the three channels the map writes. A mesh
+// One corner's marshaled attribute, as the three channels the map writes. A mesh
 // without the attribute reads black, so in a group where only some of the high-polys
 // have the attribute, those still bake, and the whole group is not refused.
 fn attribute_corner(mesh: &BakeMesh, triangle: usize, corner: usize) -> [f32; 3] {

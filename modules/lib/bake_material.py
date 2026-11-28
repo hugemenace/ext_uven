@@ -28,9 +28,9 @@ from . import bake_maps
 
 # The Base Color that the ambient occlusion map darkens. It is a separate
 # input, so it can be changed without unlinking the ambient occlusion.
-BASE_GREY = (0.5, 0.5, 0.5, 1.0)
+BASE_GRAY = (0.5, 0.5, 0.5, 1.0)
 
-# The height map stores `height / extent * 0.5 + 0.5`, so zero height is mid-grey.
+# The height map stores `height / extent * 0.5 + 0.5`, so zero height is mid-gray.
 HEIGHT_MIDLEVEL = 0.5
 
 # Where each column of nodes goes, from the image nodes on the left to the output on the right.
@@ -124,7 +124,7 @@ def _link_occlusion(tree: NodeTree, image: Node, shader: Node) -> None:
     mix.label = "Ambient Occlusion"
 
     _input(mix, "Factor", "VALUE").default_value = 1.0
-    _input(mix, "A", "RGBA").default_value = BASE_GREY
+    _input(mix, "A", "RGBA").default_value = BASE_GRAY
     tree.links.new(image.outputs["Color"], _input(mix, "B", "RGBA"))
     tree.links.new(_socket(mix.outputs, "Result", "RGBA"), shader.inputs["Base Color"])
 
@@ -141,11 +141,11 @@ def _normal_output(tree: NodeTree, nodes: dict[str, Node], settings: Any) -> Nod
         image = nodes["NORMAL"]
         setattr(normal_map, "space", "TANGENT")
         setattr(normal_map, "uv_map", settings.uv_map)
-        colour = _opengl_colour(tree, image, settings.resolve_flips())
+        color = _opengl_color(tree, image, settings.resolve_flips())
     else:
         image = nodes["NORMAL_OBJECT"]
         setattr(normal_map, "space", "OBJECT" if settings.normal_space == "OBJECT" else "WORLD")
-        colour = image.outputs["Color"]
+        color = image.outputs["Color"]
 
     # The bake measures normals against the low-poly before any displacement. Blender 5.1 added `base`,
     # which defaults to the displaced surface, so it is set to the original surface to match the bake.
@@ -153,14 +153,14 @@ def _normal_output(tree: NodeTree, nodes: dict[str, Node], settings: Any) -> Nod
         setattr(normal_map, "base", "ORIGINAL")
 
     normal_map.location = (NORMAL_X, image.location.y)
-    tree.links.new(colour, normal_map.inputs["Color"])
+    tree.links.new(color, normal_map.inputs["Color"])
 
     return normal_map.outputs["Normal"]
 
 
 # Blender reads tangent space normal maps in the OpenGL convention. A flipped channel was written as one minus its
 # OpenGL value, so it is inverted again here. A map baked for OpenGL is linked straight to the Normal Map node.
-def _opengl_colour(tree: NodeTree, image: Node, flips: tuple[bool, bool, bool]) -> NodeSocket:
+def _opengl_color(tree: NodeTree, image: Node, flips: tuple[bool, bool, bool]) -> NodeSocket:
     if not any(flips):
         return image.outputs["Color"]
 

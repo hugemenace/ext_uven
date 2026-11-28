@@ -117,7 +117,7 @@ def ctx_has_active_image_node(context: Context) -> bool:
     return id_masks.active_image_node(context) is not None
 
 
-def ctx_active_image_has_id_colours(context: Context) -> bool:
+def ctx_active_image_has_id_colors(context: Context) -> bool:
     node = id_masks.active_image_node(context)
 
     return node is not None and bool(id_masks.read(node.image))
@@ -187,5 +187,5 @@ MOVE_OUTPUT: tuple[Check, ...] = ((ctx_has_several_outputs, "Add another output 
 ADD_ID_MASK: tuple[Check, ...] = (
     *NATIVE,
     (ctx_has_active_image_node, "Select an Image Texture node with a baked ID map"),
-    (ctx_active_image_has_id_colours, "This image has no ID colors. Bake the ID map again"),
+    (ctx_active_image_has_id_colors, "This image has no ID colors. Bake the ID map again"),
 )

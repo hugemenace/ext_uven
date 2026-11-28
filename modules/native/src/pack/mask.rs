@@ -251,7 +251,7 @@ pub fn dilate_disc(core: &BitMask, radius: u32) -> BitMask {
     dilate(core, &disc_half_widths(radius))
 }
 
-// Dilates by any kernel that is symmetric on both axes, given as its half width on each row from the centre outward.
+// Dilates by any kernel that is symmetric on both axes, given as its half width on each row from the center outward.
 pub fn dilate(core: &BitMask, half_widths: &[u32]) -> BitMask {
     let mut output = BitMask::new(core.width, core.height);
     let radius = half_widths.len() as u32 - 1;
@@ -321,7 +321,7 @@ fn triangle_overlaps_box(triangle: &[Vec2; 3], box_minimum: Vec2, box_maximum: V
         return false;
     }
 
-    // A cell whose centre is inside the triangle always overlaps it, and inside an island
+    // A cell whose center is inside the triangle always overlaps it, and inside an island
     // that is nearly every cell, so the axis tests below only run along the edges.
     let center = (box_minimum + box_maximum) * 0.5;
     let first = (triangle[1] - triangle[0]).cross(center - triangle[0]);
@@ -371,7 +371,7 @@ fn triangle_overlaps_box(triangle: &[Vec2; 3], box_minimum: Vec2, box_maximum: V
     true
 }
 
-// Rasterises triangles given in grid-cell coordinates into a mask whose cell (0, 0) is the grid
+// Rasterizes triangles given in grid-cell coordinates into a mask whose cell (0, 0) is the grid
 // cell `origin`. Interior holes are left unset, so a small island can be placed inside a ring.
 pub fn rasterize(triangles: &[[Vec2; 3]], origin: (i32, i32), width: u32, height: u32) -> BitMask {
     let mut mask = BitMask::new(width, height);
@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn rasterize_leaves_interior_holes_unset() {
-        // A square ring around an empty centre.
+        // A square ring around an empty center.
         let outer = 20.0f32;
         let inner = 8.0f32;
         let mut triangles = Vec::new();

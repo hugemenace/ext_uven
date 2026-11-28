@@ -117,9 +117,9 @@ struct PositionSettings {
     ssaa: u32,
     axis: u32,
     space: u32,
-    centre_x: f32,
-    centre_y: f32,
-    centre_z: f32,
+    center_x: f32,
+    center_y: f32,
+    center_z: f32,
     scale: f32,
     transform: [f32; 12],
 }
@@ -171,11 +171,11 @@ fn flatten(transform: &Affine) -> [f32; 12] {
     flat
 }
 
-// The set's ID colours on the card: one RGB triple per material slot and one per source object,
-// built by `maps::id_colour` and `maps::hue_colour` once per bake and not derived per texel.
+// The set's ID colors on the card: one RGB triple per material slot and one per source object,
+// built by `maps::id_color` and `maps::hue_color` once per bake and not derived per texel.
 //
 // There are two palettes and not one, because they are indexed by different things, and only one of them has
-// a source the user chooses: the viewport colour belongs to a material, and an object index must not read it.
+// a source the user chooses: the viewport color belongs to a material, and an object index must not read it.
 pub struct Palettes {
     pub materials: Buffer,
     pub material_count: u32,
@@ -280,7 +280,7 @@ pub struct Accumulators<'a> {
     // The high-poly attributes, which only the transfer map reads, and only
     // for the array beside the normals, not for the normals themselves.
     pub high: Option<&'a HighAttributes>,
-    // The set's ID colours, built once per bake. They are not an accumulator like the rest, but
+    // The set's ID colors, built once per bake. They are not an accumulator like the rest, but
     // they are a buffer a map is resolved from, and this is where a resolve's inputs are named.
     pub palettes: Option<&'a Palettes>,
     pub occlusions: Option<&'a Occlusions>,
@@ -302,7 +302,7 @@ pub struct Accumulators<'a> {
 pub struct ResolvedTile {
     pub tile: Tile,
     // RGBA, row-major from the tile's corner. Alpha holds the validity mask, so an invalid
-    // texel is transparent, and not a colour that dilation would have to recognise as wrong.
+    // texel is transparent, and not a color that dilation would have to recognize as wrong.
     pub pixels: Vec<f32>,
     pub valid: Vec<bool>,
 }
@@ -310,9 +310,9 @@ pub struct ResolvedTile {
 // One tile of the curvature field's input: a normal and a position per texel, in world space and
 // unencoded. The three curvature maps are one measurement over the assembled image of these.
 //
-// `whole` is the texels the island covers entirely, which are the texels sampled at their own centre. `valid`
+// `whole` is the texels the island covers entirely, which are the texels sampled at their own center. `valid`
 // and `whole` differ: a border texel resolved to a surface and has a guide, but it is still not a lattice
-// sample of the field. `bake/curvature.rs`'s `neighbour` decides how the measurement handles the difference.
+// sample of the field. `bake/curvature.rs`'s `neighbor` decides how the measurement handles the difference.
 pub struct GuideTile {
     pub tile: Tile,
     pub guides: Vec<Guide>,
@@ -401,11 +401,11 @@ pub fn resolve(
             bytemuck::bytes_of(&shape).to_vec(),
         ),
         MapKind::Position => {
-            // The centre goes through the axis convention and the scale does not: a swizzle that negates an
+            // The center goes through the axis convention and the scale does not: a swizzle that negates an
             // axis swaps that end of the box, and the largest of three sizes is the same number in any order.
             let minimum = options.axis.apply(options.position_bounds.minimum);
             let maximum = options.axis.apply(options.position_bounds.maximum);
-            let centre = (minimum + maximum) * 0.5;
+            let center = (minimum + maximum) * 0.5;
 
             (
                 shaders::RESOLVE_POSITION,
@@ -416,9 +416,9 @@ pub fn resolve(
                     ssaa: shape.ssaa,
                     axis: axis_index(options.axis),
                     space: space_index(options.position_space),
-                    centre_x: centre.x,
-                    centre_y: centre.y,
-                    centre_z: centre.z,
+                    center_x: center.x,
+                    center_y: center.y,
+                    center_z: center.z,
                     scale: options
                         .position_scale
                         .unwrap_or_else(|| maps::position_scale(&options.position_bounds)),
@@ -631,7 +631,7 @@ pub fn guide(
 }
 
 // The scratch buffers, the readback and the dispatch, which every resolve above does identically, and
-// which only differ from the guide's in how wide a texel is. `channels` is floats per texel, not colours.
+// which only differ from the guide's in how wide a texel is. `channels` is floats per texel, not colors.
 //
 // The second buffer comes back as the shader wrote it, and not as a validity mask. Every map
 // writes zero or one there and converts it to a `bool` above. The guide writes a chart ID,

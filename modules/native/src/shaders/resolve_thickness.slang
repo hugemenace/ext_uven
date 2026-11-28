@@ -41,7 +41,7 @@ struct ResolveSettings {
 // One value per AA sample: 0 where the far side is directly behind
 // the surface, and 1 where no ray found one within the distance.
 [[vk::binding(1, 0)]] StructuredBuffer<float> thicknesses;
-// RGBA, four floats per texel, row-major from the tile's corner. Grey across
+// RGBA, four floats per texel, row-major from the tile's corner. Gray across
 // RGB, because thickness is a scalar map, and alpha holds the validity mask.
 [[vk::binding(2, 0)]] RWStructuredBuffer<float> pixels;
 [[vk::binding(3, 0)]] RWStructuredBuffer<uint> valid;

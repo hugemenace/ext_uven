@@ -20,7 +20,7 @@ use crate::math::vec2::Vec2;
 use crate::pack::input::{PackMesh, PackSettings, SCALE_PRESERVE};
 
 // A grid of separate quads, each `size` × `size` in UV and exactly
-// one square metre in 3D, so texel densities are round numbers.
+// one square meter in 3D, so texel densities are round numbers.
 pub fn grid_of_quads(columns: usize, rows: usize, size: f32) -> PackMesh {
     let mut triangle_loops = Vec::new();
     let mut triangle_vertices = Vec::new();
@@ -73,8 +73,8 @@ pub fn grid_of_quads(columns: usize, rows: usize, size: f32) -> PackMesh {
 // Quads of different shapes, each separate from the next, so each one is extracted as its own island. A grid of
 // identical squares hides the failures that only happen when islands of unequal shape compete for one image.
 //
-// The 3D quad stays one square metre whatever the UV size, so the islands
-// arrive at different texel densities, and normalisation has something to do.
+// The 3D quad stays one square meter whatever the UV size, so the islands
+// arrive at different texel densities, and normalization has something to do.
 pub fn varied_quads(sizes: &[(f32, f32)]) -> PackMesh {
     let mut triangle_loops = Vec::new();
     let mut triangle_vertices = Vec::new();

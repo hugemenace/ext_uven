@@ -23,7 +23,7 @@
 #     python scripts/blue_noise.py
 #
 # The method is void-and-cluster (Ulichney 1993). Every threshold level of the finished
-# mask is a blue noise pattern, so it can be used as a rounding offset: quantising
+# mask is a blue noise pattern, so it can be used as a rounding offset: quantizing
 # against it keeps the error at high frequencies at every signal level, not just one.
 
 import numpy as np

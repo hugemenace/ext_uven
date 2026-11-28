@@ -111,7 +111,7 @@ impl Structure {
 // plus everything already compacted. Building them all in one command buffer would keep every object's geometry, built
 // structure and compacted copy resident at once, which does not fit for a dense asset. Build speed is not the limit.
 //
-// `positions` and `triangles` are the marshalled mesh's own buffers, cast and not copied.
+// `positions` and `triangles` are the marshaled mesh's own buffers, cast and not copied.
 pub fn build_blas(device: &mut Device, positions: &[u8], triangles: &[u8]) -> Result<Structure, String> {
     let vertex_count = positions.len() / VERTEX_STRIDE;
     let triangle_count = triangles.len() / TRIANGLE_STRIDE;
@@ -266,7 +266,7 @@ fn build_one(
 
 // A built structure is sized for the worst case the builder might have needed. Compacting
 // copies it down to what it used and gives the original back. This is required and not an
-// optimisation, because uncompacted structures do not fit beside a Blender session.
+// optimization, because uncompacted structures do not fit beside a Blender session.
 fn compact(device: &mut Device, blas: Structure) -> Result<Structure, String> {
     let info = vk::QueryPoolCreateInfo::default()
         .query_type(vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR)
@@ -367,7 +367,7 @@ fn compact(device: &mut Device, blas: Structure) -> Result<Structure, String> {
 pub struct Instance {
     pub blas: Reference,
     pub custom_index: u32,
-    // Row-major 3×4, the layout Vulkan takes. The identity where the marshalled
+    // Row-major 3×4, the layout Vulkan takes. The identity where the marshaled
     // mesh is already in the rays' space, which the bake's own transform makes it.
     pub transform: [f32; 12],
 }

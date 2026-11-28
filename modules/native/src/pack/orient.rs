@@ -30,7 +30,7 @@ pub struct Orientation {
 
 // The rotation happens with U stretched by `aspect`, so it is a rotation in texels and not in
 // UVs. Rotating raw UVs on a 2:1 image would stretch the island along one axis and squash it
-// along the other. For the same reason, an island is always transformed before it is rasterised.
+// along the other. For the same reason, an island is always transformed before it is rasterized.
 #[derive(Clone, Copy, Debug)]
 pub struct IslandTransform {
     center: Vec2,

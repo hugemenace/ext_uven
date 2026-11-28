@@ -255,10 +255,10 @@ class VIEW3D_PT_uven_bake_set(Panel):
         col = box.box().column(align=True)
         col.prop(group, "bevel_radius")
 
-        bevelled = col.column(align=True)
-        bevelled.enabled = group.bevel_radius > 0.0
-        bevelled.prop(group, "bevel_samples")
-        bevelled.prop(group, "bevel_convex_only")
+        beveled = col.column(align=True)
+        beveled.enabled = group.bevel_radius > 0.0
+        beveled.prop(group, "bevel_samples")
+        beveled.prop(group, "bevel_convex_only")
 
         box.box().prop(group, "isolate")
 
@@ -326,7 +326,7 @@ class VIEW3D_PT_uven_bake_maps(Panel):
             drawn = True
 
         # Object ID always uses generated hues, because objects have no
-        # viewport colour to read. So the source only applies to Material ID.
+        # viewport color to read. So the source only applies to Material ID.
         if "MATERIAL_ID" in selected:
             col = layout.box().column(align=True)
             col.label(text="Material ID")
@@ -448,7 +448,7 @@ class VIEW3D_PT_uven_bake_rays(Panel):
         row.prop(settings, "paint_map_resolution_x", text="X")
         row.prop(settings, "paint_map_resolution_y", text="Y")
 
-        # The set has one cage map and no cage mode. A new map is mid-grey, so black and
+        # The set has one cage map and no cage mode. A new map is mid-gray, so black and
         # white each reach one end. The distances are set per group in the bake set panel,
         # because a set with parts at very different scales needs a range for each.
         col = layout.box().column(align=True)

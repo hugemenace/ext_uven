@@ -342,7 +342,7 @@ impl SolveJob {
     }
 
     fn cancel(&self) {
-        self.state.progress.cancelled.store(true, Ordering::Relaxed);
+        self.state.progress.canceled.store(true, Ordering::Relaxed);
     }
 
     fn is_finished(&self) -> bool {

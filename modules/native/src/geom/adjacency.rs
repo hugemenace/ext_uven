@@ -23,7 +23,7 @@ use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
 
 // Two UVs closer than this are the same point. An unsplit corner is bit-identical
-// on both sides, so this only has to cover the marshalling round trip.
+// on both sides, so this only has to cover the marshaling round trip.
 const WELD_EPSILON: f32 = 1e-6;
 
 // One 3D edge shared by two triangles whose UV corners do not coincide,
@@ -78,9 +78,9 @@ pub fn seam_edges(
 // Which UV chart each triangle belongs to: the connected components of the mesh once every seam edge is cut.
 //
 // Curvature uses this to reject a derivative between texels of two different charts. The
-// rasteriser is conservative, so islands grow by about a texel, and two islands packed close
-// together get touching borders whose neighbours are unrelated parts of the model. World-space
-// distance cannot tell those from a real step, because the two surfaces may be millimetres apart.
+// rasterizer is conservative, so islands grow by about a texel, and two islands packed close
+// together get touching borders whose neighbors are unrelated parts of the model. World-space
+// distance cannot tell those from a real step, because the two surfaces may be millimeters apart.
 //
 // Charts are numbered by their lowest triangle index and not by the union-find representative,
 // so the numbers do not change when the disjoint set roots a component the other way round.

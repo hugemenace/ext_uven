@@ -116,10 +116,10 @@ impl Compute {
     }
 }
 
-// The visibility pass, and the only graphics pipeline in the engine, because it needs the hardware rasteriser.
+// The visibility pass, and the only graphics pipeline in the engine, because it needs the hardware rasterizer.
 // It renders to no attachment at all, because a visibility sample is a triangle index, a barycentric and a
-// coverage, and not a colour. So the fragment shader writes storage buffers directly, and the pipeline declares
-// no colour attachments. `fragmentStoresAndAtomics` and dynamic rendering are enabled for this: with a render
+// coverage, and not a color. So the fragment shader writes storage buffers directly, and the pipeline declares
+// no color attachments. `fragmentStoresAndAtomics` and dynamic rendering are enabled for this: with a render
 // pass object, the framebuffer would need to name attachments that do not exist. The viewport and scissor are
 // dynamic, so one pipeline serves every tile, including the partial ones at the right and bottom edges.
 pub struct Graphics {
@@ -168,7 +168,7 @@ impl Graphics {
                 .scissor_count(1);
 
             // `OVERESTIMATE` is the reason this is a graphics pipeline: it produces a fragment for every subtexel the
-            // triangle touches, and not only those whose centre it covers, which reaches the border texels the raster
+            // triangle touches, and not only those whose center it covers, which reaches the border texels the raster
             // must cover. The extra overestimation stays at zero, because a driver may be more generous than requested,
             // which costs nothing here: a fragment whose exact clipped area is zero is discarded and not written.
             let mut conservative = vk::PipelineRasterizationConservativeStateCreateInfoEXT::default()
@@ -191,7 +191,7 @@ impl Graphics {
             let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
             let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
 
-            // No colour attachments, and no depth or stencil format. This must agree with the
+            // No color attachments, and no depth or stencil format. This must agree with the
             // `RenderingInfo` the draw begins with, and both say the same thing: nothing is attached.
             let mut rendering = vk::PipelineRenderingCreateInfo::default();
 

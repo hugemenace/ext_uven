@@ -185,7 +185,7 @@ impl Atlas {
 
     // The first `x` in `[low, high]` at which the core fits the map on row `y`. `hot` is the index
     // into `shape.order` of the row that rejected the last position, and it is tried first at the
-    // next position, because neighbouring positions are usually rejected by the same obstacle.
+    // next position, because neighboring positions are usually rejected by the same obstacle.
     pub fn first_in_row(&self, shape: &Shape, y: u32, low: u32, high: u32, hot: &mut usize) -> Option<u32> {
         let mut x = low;
 

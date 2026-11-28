@@ -29,7 +29,7 @@ from typing import Any, NamedTuple, cast
 TRANSFORM_TOLERANCE = 1e-5
 
 
-# The maps' behaviour is in Rust, so `identifier` and `native_id` are the only values that Python
+# The maps' behavior is in Rust, so `identifier` and `native_id` are the only values that Python
 # and Rust must agree on. `suffix` is the map's part of the output file name. `srgb` is part of the
 # map's definition, not a setting, and every map here is data, so it is `False` for all of them.
 class BakeMap(NamedTuple):
@@ -356,16 +356,16 @@ def object_transforms(obj: Object) -> tuple[Any, Any]:
     return points, np.ascontiguousarray(directions.ravel(), dtype=np.float32)
 
 
-# One material table for the whole bake set, with a remap from each object's slots to it. Slot
-# indices are per object, so without the table, two objects that both use slot 0 would share
-# one ID colour for two materials, and one material on two objects would get two colours.
+# One material table for the whole bake set, with a remap from each object's slots to it.
+# Slot indices are per object, so without the table, two objects that both use slot 0 would
+# share one ID color for two materials, and one material on two objects would get two colors.
 #
-# This returns the flat colour array the bake reads, a remap array for each object
-# keyed by its name, and each entry's name. The colours are the materials' viewport
-# display colours, so a viewport ID map matches Solid mode. An empty slot is black.
+# This returns the flat color array the bake reads, a remap array for each object
+# keyed by its name, and each entry's name. The colors are the materials' viewport
+# display colors, so a viewport ID map matches Solid mode. An empty slot is black.
 def material_table(objects: list[Object]) -> tuple[Any, dict[str, Any], list[str]]:
     order: dict[str, int] = {}
-    colours: list[tuple[float, float, float]] = []
+    colors: list[tuple[float, float, float]] = []
     remaps: dict[str, Any] = {}
 
     for obj in objects:
@@ -378,14 +378,14 @@ def material_table(objects: list[Object]) -> tuple[Any, dict[str, Any], list[str
             key = material.name if material is not None else f"{obj.name}/{index}"
 
             if key not in order:
-                order[key] = len(colours)
-                colour = tuple(cast(Any, material.diffuse_color))[:3] if material is not None else (0.0, 0.0, 0.0)
-                colours.append(colour)
+                order[key] = len(colors)
+                color = tuple(cast(Any, material.diffuse_color))[:3] if material is not None else (0.0, 0.0, 0.0)
+                colors.append(color)
 
             remap[index] = order[key]
 
         remaps[obj.name] = remap
 
-    flat = np.array(colours or [(0.0, 0.0, 0.0)], dtype=np.float32)
+    flat = np.array(colors or [(0.0, 0.0, 0.0)], dtype=np.float32)
 
     return np.ascontiguousarray(flat.ravel(), dtype=np.float32), remaps, list(order)

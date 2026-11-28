@@ -31,7 +31,7 @@ const QUARTER_TURNS: [f32; 4] = [0.0, FRAC_PI_2, PI, PI + FRAC_PI_2];
 // the tie goes to the lowest island index, which keeps the group's position stable across packs.
 const AREA_MARGIN: f32 = 1e-4;
 
-// The similarity that places a stack member on its representative. It has separate source and target centres, unlike
+// The similarity that places a stack member on its representative. It has separate source and target centers, unlike
 // `IslandTransform`, which rotates around one point. It rotates in texels the same way, with U stretched by `aspect`.
 #[derive(Clone, Copy, Debug)]
 pub struct Align {
@@ -69,7 +69,7 @@ pub struct Stack {
 }
 
 // A uniform grid over the representative's points, sized for about one point per cell. A correct candidate only
-// needs the neighbouring cells to be searched. A wrong candidate gets a penalty, which is enough to rank it last.
+// needs the neighboring cells to be searched. A wrong candidate gets a penalty, which is enough to rank it last.
 struct PointGrid {
     cell_size: f32,
     cells: HashMap<(i32, i32), Vec<Vec2>>,
@@ -486,10 +486,10 @@ mod tests {
         assert_folds_onto(&set, &stacks, 1, 1e-4);
     }
 
-    // A member at a different UV scale is normalised onto the representative,
+    // A member at a different UV scale is normalized onto the representative,
     // since a stack is one footprint at the representative's density.
     #[test]
-    fn a_member_at_a_different_scale_is_normalised_onto_the_representative() {
+    fn a_member_at_a_different_scale_is_normalized_onto_the_representative() {
         let mut first = grid_of_quads(1, 1, 0.2);
         let mut second = grid_of_quads(1, 1, 0.05);
         mark_stack_group(&mut first, 1, &[0]);

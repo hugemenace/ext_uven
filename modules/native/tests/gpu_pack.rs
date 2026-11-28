@@ -18,7 +18,7 @@
 
 // The packer's guarantees. Every property here is checked on the packed result read back from the mesh: no
 // two islands closer than the padding, nothing outside the border, and a pinned island exactly where it
-// started. They are checked by rasterising the result again, and never by inspecting the packer's internals.
+// started. They are checked by rasterizing the result again, and never by inspecting the packer's internals.
 //
 // A machine with no capable card skips with a printed reason, as in `gpu_device.rs`.
 // The tests limit rounds and not time, so they give the same result every run.
@@ -209,7 +209,7 @@ fn scale_to_fit_lands_where_one_step_up_does_not() {
 }
 
 #[test]
-fn scale_to_fit_normalises_the_islands_before_it_searches_the_global_scale() {
+fn scale_to_fit_normalizes_the_islands_before_it_searches_the_global_scale() {
     if let Some(problem) = unavailable() {
         println!("skipped — {problem}");
 

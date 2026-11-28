@@ -129,7 +129,7 @@ impl Hull {
     // object must turn far enough that `point` is as low as that vertex. It is a lower bound, since another vertex can
     // also hold `point` off the floor, so the count fades from an edge onto its faces and does not drop at the edge.
     //
-    // `resolve_exposure.slang` makes the same estimate. This copy measures the corner that the map is normalised to.
+    // `resolve_exposure.slang` makes the same estimate. This copy measures the corner that the map is normalized to.
     pub fn contact(&self, point: Vec3, spread: f32) -> f32 {
         let total: f32 = self
             .directions
@@ -270,7 +270,7 @@ struct Face {
 }
 
 impl Face {
-    // `None` for a face with no area, which has no plane. Its neighbours still enclose the hull.
+    // `None` for a face with no area, which has no plane. Its neighbors still enclose the hull.
     fn new(points: &[Point], corners: [usize; 3], inside: Point) -> Option<Face> {
         let [a, b, c] = corners.map(|corner| points[corner]);
         let normal = cross(subtract(b, a), subtract(c, a));

@@ -26,12 +26,12 @@ pub const TILE: usize = 256;
 // Typed as a fixed-size array, so a size mismatch is a compile error and not a misread mask.
 static MASK: &[u8; TILE * TILE] = include_bytes!("blue_noise_256.bin");
 
-// Where each channel reads the mask from. With one offset for all of RGB, the whole quantisation error
+// Where each channel reads the mask from. With one offset for all of RGB, the whole quantization error
 // would go into luminance, where the eye is most sensitive. Separate offsets move two thirds of it into
 // chroma. The shifts share no factor with 256, so no two channels read a correlated neighbourhood.
 const OFFSETS: [(usize, usize); CHANNELS] = [(0, 0), (97, 149), (191, 61), (0, 0)];
 
-// The rounding offset a plain quantise uses, and the midpoint every dithered offset varies around.
+// The rounding offset a plain quantize uses, and the midpoint every dithered offset varies around.
 const ROUND: f32 = 0.5;
 
 // `lib/output_textures.py`'s `DITHER_VALUES` mirrors these.
@@ -39,7 +39,7 @@ pub const DITHER_OFF: u8 = 0;
 pub const DITHER_STANDARD: u8 = 1;
 pub const DITHER_NORMAL_MAP: u8 = 2;
 
-// `NormalMap` exists because a normal is not a colour. Its blue channel is usually discarded
+// `NormalMap` exists because a normal is not a color. Its blue channel is usually discarded
 // and rebuilt from the other two, so dithering it adds error to data nothing reads, and its
 // red and green feed a specular highlight that magnifies any noise they have.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,7 +64,7 @@ impl Dither {
     //
     // The halved amplitude gives quieter noise with a dead zone: an offset that spans only
     // the middle half cannot move a value to the next code from more than a quarter of a code
-    // away, so the outer half of every interval quantises exactly as a plain rounding would.
+    // away, so the outer half of every interval quantizes exactly as a plain rounding would.
     //
     // Alpha is never dithered in either mode. It holds the validity mask, where
     // noise shows as a speckled island border and not as a smoother gradient.
@@ -80,7 +80,7 @@ impl Dither {
 }
 
 // Uniform over the unit interval: the mask holds every byte value the same
-// number of times, and the half-step centres each value in its own bin.
+// number of times, and the half-step centers each value in its own bin.
 fn sample(x: usize, y: usize, channel: usize) -> f32 {
     let (offset_x, offset_y) = OFFSETS[channel];
     let value = MASK[((y + offset_y) % TILE) * TILE + (x + offset_x) % TILE];
@@ -127,7 +127,7 @@ mod tests {
             }
         }
 
-        // ±0.5 and ±0.25 of a code, to within the half-step that centres a byte in its bin.
+        // ±0.5 and ±0.25 of a code, to within the half-step that centers a byte in its bin.
         assert!(standard.0 < 0.01 && standard.1 > 0.99);
         assert!(normal.0 > 0.24 && normal.0 < 0.26);
         assert!(normal.1 > 0.74 && normal.1 < 0.76);
@@ -154,7 +154,7 @@ mod tests {
 
     // This only checks that the three channels read different texels. Nothing here measures the spectrum.
     #[test]
-    fn the_colour_channels_do_not_share_one_offset() {
+    fn the_color_channels_do_not_share_one_offset() {
         let mut differences = 0;
 
         for y in 0..TILE {

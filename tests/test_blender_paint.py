@@ -24,7 +24,7 @@ from tests.test_blender_bake import bake_scene
 from tooling.lib.blender_session import Session, run
 
 
-def test_a_new_cage_map_is_mid_grey_and_a_new_skew_map_is_white(blender: Session, tmp_path: Path) -> None:
+def test_a_new_cage_map_is_mid_gray_and_a_new_skew_map_is_white(blender: Session, tmp_path: Path) -> None:
     script = bake_scene(tmp_path) + """
 settings.paint_map_resolution_x = 32
 settings.paint_map_resolution_y = 16
@@ -154,8 +154,8 @@ image_node = tree.nodes.new("ShaderNodeTexImage")
 image_node.image = bpy.data.images.new("bake_id.png", 4, 4)
 tree.nodes.active = image_node
 reports = []
-targets = [SimpleNamespace(name=name, color=colour, selected=chosen)
-           for name, colour, chosen in (("Red", (1.0, 0.0, 0.0), True), ("Blue", (0.0, 0.0, 1.0), False),
+targets = [SimpleNamespace(name=name, color=color, selected=chosen)
+           for name, color, chosen in (("Red", (1.0, 0.0, 0.0), True), ("Blue", (0.0, 0.0, 1.0), False),
                                         ("Green", (0.0, 1.0, 0.0), True))]
 stand_in = SimpleNamespace(targets=targets, report=lambda kinds, text: reports.append([sorted(kinds), text]))
 editor = SimpleNamespace(type="NODE_EDITOR", tree_type="ShaderNodeTree", edit_tree=tree)

@@ -142,7 +142,7 @@ class NODE_PT_uven_bake(Panel):
         col.prop(settings, "prefix")
 
         # Only an output that reads the shader normal has a handedness to rebuild, so these
-        # settings are greyed out until an output does. Every other socket is a colour or a mask.
+        # settings are grayed out until an output does. Every other socket is a color or a mask.
         col.separator(factor=0.5)
         block = col.column(align=True)
         block.enabled = any(output_textures.rebases_seams(output) for output in settings.outputs)
@@ -213,14 +213,14 @@ class NODE_PT_uven_bake_outputs(Panel):
         col.label(text=f"Saves {settings.prefix or 'texture'}_{output.name or 'output'}.png")
         col.prop(output, "bit_depth")
 
-        # Dithering has no effect at sixteen bits, so it is greyed out and
+        # Dithering has no effect at sixteen bits, so it is grayed out and
         # not hidden, to show what an output changed to eight bits would do.
         sub = col.row()
         sub.enabled = output.bit_depth == "8"
         sub.prop(output, "dither")
 
-        # The colour space comes from the channels' sources and is not a setting. An output that
-        # mixes an sRGB colour with a linear mask has no correct colour space, so the panel says so.
+        # The color space comes from the channels' sources and is not a setting. An output that
+        # mixes an sRGB color with a linear mask has no correct color space, so the panel says so.
         srgb, mixed = output_textures.output_space(output)
         col.separator(factor=0.5)
 
@@ -288,7 +288,7 @@ class NODE_PT_uven_bake_info(Panel):
         if settings.last_dilated:
             col.label(text=f"{settings.last_dilated} pixels dilated")
 
-        # Cycles only shades a texel whose centre is inside a triangle, so a border texel inside the coverage
+        # Cycles only shades a texel whose center is inside a triangle, so a border texel inside the coverage
         # can come back unshaded. Dilation fills those texels, so this is information and not an error.
         if settings.last_unshaded:
             col.label(text=f"{settings.last_unshaded} border pixels dilated", icon="INFO")

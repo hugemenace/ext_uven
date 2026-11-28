@@ -54,7 +54,7 @@ def results_scene(folder: Path) -> str:
     return bake_scene(folder) + WRITE_MAPS
 
 
-# A DirectX map has its green channel inverted back to OpenGL, the ambient occlusion darkens a grey base, the
+# A DirectX map has its green channel inverted back to OpenGL, the ambient occlusion darkens a gray base, the
 # height map drives displacement at twice the extent, and a map with no input in the shader is added unlinked.
 def test_create_material_links_each_baked_map_and_assigns_it(blender: Session, tmp_path: Path) -> None:
     script = results_scene(tmp_path) + """
@@ -73,8 +73,8 @@ displacement = next(node for node in nodes if node.type == "DISPLACEMENT")
 inputs = displacement.inputs
 scenes.record("displacement", [inputs["Midlevel"].default_value, round(inputs["Scale"].default_value, 4)])
 mix = next(node for node in nodes if node.type == "MIX")
-grey = next(socket for socket in mix.inputs if socket.name == "A" and socket.type == "RGBA")
-scenes.record("mix", [mix.blend_type, list(grey.default_value)])
+gray = next(socket for socket in mix.inputs if socket.name == "A" and socket.type == "RGBA")
+scenes.record("mix", [mix.blend_type, list(gray.default_value)])
 normal_map = next(node for node in nodes if node.type == "NORMAL_MAP")
 # Blender 4.5 and 5.0 have no `base`, and always use the original surface.
 scenes.record("normal map", [normal_map.space, normal_map.uv_map, getattr(normal_map, "base", "ORIGINAL")])
@@ -193,7 +193,7 @@ scenes.record("shared", [shared.use_fake_user, shared.users])
 
 
 # Background Blender cannot open a dialog, so a stand-in window manager records
-# the confirmation it is asked for. Cancelling the dialog never calls `execute`.
+# the confirmation it is asked for. Canceling the dialog never calls `execute`.
 def test_create_material_asks_before_replacing_a_material(blender: Session, tmp_path: Path) -> None:
     script = results_scene(tmp_path) + TEXTURED_LOWS + """
 from types import SimpleNamespace

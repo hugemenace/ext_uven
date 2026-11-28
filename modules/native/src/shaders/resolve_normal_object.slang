@@ -25,7 +25,7 @@ import shared.gpu;
 // frame. It has no tangent basis, so it has no seams, and needs none of that file's basis averaging.
 //
 // The average is taken in world space and the frame is applied once, at the end. The
-// transform is linear, so the order would not change the mean itself, but the normalisation
+// transform is linear, so the order would not change the mean itself, but the normalization
 // after it would, and a non-uniform object scale makes the two orders give different results.
 
 
@@ -117,7 +117,7 @@ void main(uint3 id: SV_DispatchThreadID) {
     uint base = id.x * CHANNELS;
 
     if (weight <= 0.0) {
-        // The zero direction, encoded. Mid-grey and not a plausible normal, at zero alpha,
+        // The zero direction, encoded. Mid-gray and not a plausible normal, at zero alpha,
         // so a texel that dilation never reaches reads as empty and not as a surface.
         pixels[base] = 0.5;
         pixels[base + 1] = 0.5;
@@ -128,7 +128,7 @@ void main(uint3 id: SV_DispatchThreadID) {
         return;
     }
 
-    // Normalised because this is a resolved average and not a single sample, and normalised
+    // Normalized because this is a resolved average and not a single sample, and normalized
     // again after the transform, because a non-uniform scale changes the length.
     float3 world = normalize(found);
     float3 framed = settings.space == SPACE_OBJECT ? normalize(into_object(world)) : world;

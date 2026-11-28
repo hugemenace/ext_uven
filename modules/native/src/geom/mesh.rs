@@ -22,12 +22,12 @@ use crate::math::aabb::Aabb3;
 use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
 
-// Loop triangles as Blender marshals them, in world space, so the rasteriser uses the
+// Loop triangles as Blender marshals them, in world space, so the rasterizer uses the
 // triangulation the tangents were built from. `triangle_vertices` and `triangle_loops` are in
 // step: the first indexes the vertex-domain arrays, and the second the corner-domain arrays.
 //
 // Several fields below are empty and not optional. An empty array means the
-// caller marshalled nothing for it, and each reader handles that in its own way.
+// caller marshaled nothing for it, and each reader handles that in its own way.
 #[derive(Clone, Default)]
 pub struct BakeMesh {
     pub vertex_positions: Vec<Vec3>,
@@ -47,8 +47,8 @@ pub struct BakeMesh {
     // mesh. It is indexed by corner if `attribute_corners` is set, and by vertex otherwise.
     pub attribute: Vec<[f32; 4]>,
     pub attribute_corners: bool,
-    // Which source object each triangle came from. `merge` fills it,
-    // and it is empty on a mesh marshalled from a single object.
+    // Which source object each triangle came from. `merge` fills
+    // it, and it is empty on a mesh marshaled from a single object.
     pub triangle_objects: Vec<u32>,
 }
 
@@ -57,10 +57,10 @@ impl BakeMesh {
         self.triangle_vertices.len()
     }
 
-    // Several marshalled meshes as one, so a group of high-poly meshes builds a single BVH,
-    // and a set of low-poly meshes forms one topology for dilation to work across. Every index
-    // is rebased as it is copied. A triangle left pointing at its old mesh's corners reads a
-    // neighbour's value without crashing, so the offset arithmetic is kept in one place.
+    // Several marshaled meshes as one, so a group of high-poly meshes builds a single BVH, and
+    // a set of low-poly meshes forms one topology for dilation to work across. Every index is
+    // rebased as it is copied. A triangle left pointing at its old mesh's corners reads a
+    // neighbor's value without crashing, so the offset arithmetic is kept in one place.
     //
     // This copies everything, so a caller with one mesh should use that mesh directly.
     pub fn merge(meshes: &[&BakeMesh]) -> BakeMesh {
@@ -170,7 +170,7 @@ impl BakeMesh {
                 self.corner_normals[loops[2] as usize],
             ],
         )
-        .normalised()
+        .normalized()
     }
 
     // The basis a tangent-space encode writes against. `normal` must be the sample's interpolated shading normal,
@@ -240,9 +240,9 @@ mod tests {
             triangle_loops: vec![[0, 1, 2]],
             triangle_polygons: vec![0],
             corner_normals: vec![
-                Vec3::new(-1.0, 0.0, 1.0).normalised(),
-                Vec3::new(1.0, 0.0, 1.0).normalised(),
-                Vec3::new(0.0, 1.0, 1.0).normalised(),
+                Vec3::new(-1.0, 0.0, 1.0).normalized(),
+                Vec3::new(1.0, 0.0, 1.0).normalized(),
+                Vec3::new(0.0, 1.0, 1.0).normalized(),
             ],
             ..Default::default()
         }

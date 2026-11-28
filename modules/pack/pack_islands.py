@@ -80,7 +80,7 @@ class UV_OT_uven_pack_islands(ModalProgress, UvenOperatorBase):
 
         self._job.start()
 
-        # The best layout so far is kept, so Esc stops the search rather than cancelling it.
+        # The best layout so far is kept, so Esc stops the search rather than canceling it.
         self.begin_progress(context, cancel_label="Stop")
 
         return {"RUNNING_MODAL"}

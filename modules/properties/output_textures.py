@@ -81,7 +81,7 @@ class UvenOutputChannel(PropertyGroup):
 
 # One written file, composed channel by channel. The bit depth is set per output and
 # not per set, because a normal needs sixteen bits and a mixmap of three masks does
-# not. There is no colour space setting, because it comes from the channels' sources.
+# not. There is no color space setting, because it comes from the channels' sources.
 class UvenOutputTexture(PropertyGroup):
     name: StringProperty(
         name="Name",
@@ -103,7 +103,7 @@ class UvenOutputTexture(PropertyGroup):
     )
 
     # On by default, because an eight-bit image bands without it, and the noise it adds is
-    # one quantisation step. Only a normal map has a channel that is better left undithered.
+    # one quantization step. Only a normal map has a channel that is better left undithered.
     dither: EnumProperty(
         name="Dither",
         description="Reduce banding in 8-bit images. Ignored at 16-bit",

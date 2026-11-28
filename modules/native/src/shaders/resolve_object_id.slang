@@ -21,9 +21,9 @@ import shared.bake;
 import shared.gpu;
 
 
-// A flat colour per high-poly object across the whole set, resolved by mode as the material ID map is. The ID is
+// A flat color per high-poly object across the whole set, resolved by mode as the material ID map is. The ID is
 // `instanceCustomIndex`, which `job.rs` numbers across the set and not within the group, because two groups' objects
-// with the same colour would defeat the purpose of the map. The palette is only the generated hue: the viewport
+// with the same color would defeat the purpose of the map. The palette is only the generated hue: the viewport
 // source reads the set's material table, and an object index must not index into it (`object_palette` in `job.rs`).
 
 
@@ -34,7 +34,7 @@ struct ResolveSettings {
     uint ssaa;
     // How many entries the palette holds. An ID past the end wraps into the palette
     // and does not read past the end of the buffer: a slot the host did not count is
-    // a bug, and a wrapped colour shows it, where an out-of-bounds read is undefined.
+    // a bug, and a wrapped color shows it, where an out-of-bounds read is undefined.
     uint palette;
 };
 
@@ -68,7 +68,7 @@ bool has_surface(uint slot) {
 }
 
 
-// Averaging two ID colours across a texel gives a third colour that belongs to
+// Averaging two ID colors across a texel gives a third color that belongs to
 // neither, so a boundary resolved by the mean is blurred. The ID with the most
 // coverage takes the whole texel, and the boundary stays where the geometry put it.
 //
@@ -110,7 +110,7 @@ uint mode(uint texel_x, uint texel_y, uint stride) {
             }
         }
 
-        // On a tie, the lower ID wins, so the colour does not depend on the order of the samples.
+        // On a tie, the lower ID wins, so the color does not depend on the order of the samples.
         if (winner == EMPTY || total > best || (total == best && id < winner)) {
             best = total;
             winner = id;
@@ -133,7 +133,7 @@ void main(uint3 id: SV_DispatchThreadID) {
 
     if (winner == EMPTY) {
         // Black at zero alpha. An ID map is a mask, and a texel that nothing reached belongs
-        // to no region, which black shows. Dilation fills it from a neighbour anyway.
+        // to no region, which black shows. Dilation fills it from a neighbor anyway.
         pixels[base] = 0.0;
         pixels[base + 1] = 0.0;
         pixels[base + 2] = 0.0;

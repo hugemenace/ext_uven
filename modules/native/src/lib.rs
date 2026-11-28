@@ -67,17 +67,17 @@ fn finish_gpu_survey(py: Python<'_>) {
     py.detach(crate::gpu::device::finish_survey);
 }
 
-// The generated ID colour for one slot, so the legend stored on a baked
+// The generated ID color for one slot, so the legend stored on a baked
 // ID map uses the bake's own palette and not a Python copy of it.
 #[pyfunction]
-fn hue_colour(slot: usize) -> [f32; 3] {
-    crate::bake::maps::hue_colour(slot)
+fn hue_color(slot: usize) -> [f32; 3] {
+    crate::bake::maps::hue_color(slot)
 }
 
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
-    m.add_function(wrap_pyfunction!(hue_colour, m)?)?;
+    m.add_function(wrap_pyfunction!(hue_color, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_problem, m)?)?;
     m.add_function(wrap_pyfunction!(gpu_compute_problem, m)?)?;
     m.add_function(wrap_pyfunction!(start_gpu_survey, m)?)?;

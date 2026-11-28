@@ -27,7 +27,7 @@ pub const CHANNELS: usize = 4;
 // a sentence and not a code, so the job's error is a `String`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BakeError {
-    Cancelled,
+    Canceled,
     NoTriangles,
     NoUvs,
     NoTangents,
@@ -50,7 +50,7 @@ pub struct BakeStats {
     // are deliberate, so this is a count to report and not a warning. The first group to reach a texel keeps it.
     pub shared_texels: usize,
     pub dilated_texels: usize,
-    // The value an auto-fitted map was normalised to, so a later bake can use
+    // The value an auto-fitted map was normalized to, so a later bake can use
     // the same value and match. Each one is `None` on every map but its own.
     pub height_extent: Option<f32>,
     pub curvature_scale: Option<f32>,
@@ -58,8 +58,8 @@ pub struct BakeStats {
 }
 
 // RGBA, row-major from the image corner. `valid` is true wherever a subtexel resolved to a
-// real surface sample, and dilation reads it. A texel whose rays all failed every fallback is
-// not valid, so dilation fills it from a neighbour instead of spreading whatever it holds.
+// real surface sample, and dilation reads it. A texel whose rays all failed every fallback
+// is not valid, so dilation fills it from a neighbor instead of spreading whatever it holds.
 pub struct BakeImage {
     pub width: u32,
     pub height: u32,

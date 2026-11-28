@@ -27,7 +27,7 @@ pub const TILE_SIZE: u32 = 512;
 // coverage reaches across a tile's edge is never in a tile that is left out.
 const REACH_MARGIN: f32 = 1.0;
 
-// A Hilbert order, so two tiles traced one after the other are neighbours in UV space, and so neighbours in the
+// A Hilbert order, so two tiles traced one after the other are neighbors in UV space, and so neighbors in the
 // structure the rays traverse. A scanline order crosses the whole image at the end of every row, which starts each
 // row with a cold traversal, and it fills the partial image from the top down, where this order fills it evenly.
 pub fn tiles(width: u32, height: u32) -> Vec<Tile> {
@@ -85,7 +85,7 @@ pub fn reached(tiles: &[Tile], uvs: &[Vec2], triangle_loops: &[[u32; 3]], grid: 
     let (width, height) = (grid.width as f32, grid.height as f32);
 
     for loops in triangle_loops {
-        // In texels, as the rasteriser places them: the UDIM tile's origin at texel zero, and no flip.
+        // In texels, as the rasterizer places them: the UDIM tile's origin at texel zero, and no flip.
         let corners = loops.map(|corner| {
             let uv = uvs[corner as usize];
 
@@ -184,7 +184,7 @@ mod tests {
     // This is what the order is for: the next tile's rays traverse a structure
     // that the last tile's rays have already brought into the cache.
     #[test]
-    fn every_step_of_a_full_grid_moves_to_a_neighbour() {
+    fn every_step_of_a_full_grid_moves_to_a_neighbor() {
         let tiles = tiles_of(2048, 2048, 512);
 
         assert_eq!(tiles.len(), 16);
@@ -269,7 +269,7 @@ mod tests {
         assert!(reach([[f32::NAN, 0.1], [0.2, 0.1], [0.1, 0.2]], 2048, 2048).is_empty());
     }
 
-    // The UDIM tile's own origin is texel zero, as it is for the rasteriser.
+    // The UDIM tile's own origin is texel zero, as it is for the rasterizer.
     #[test]
     fn a_triangle_in_a_udim_tile_reaches_from_that_tile_s_origin() {
         let uvs = [Vec2::new(1.30, 0.30), Vec2::new(1.45, 0.30), Vec2::new(1.30, 0.45)];

@@ -22,7 +22,7 @@ use crate::math::vec3::Vec3;
 const DEGENERATE_TANGENT: f32 = 1e-6;
 
 // The shading basis a game engine rebuilds at shade time: Blender's MikkTSpace tangent
-// interpolated per texel, then orthonormalised against the interpolated normal. Tangents are never
+// interpolated per texel, then orthonormalized against the interpolated normal. Tangents are never
 // recomputed here, because Blender owns them, and a different result would not match the engine's.
 #[derive(Clone, Copy, Debug)]
 pub struct TangentBasis {
@@ -35,11 +35,11 @@ impl TangentBasis {
     // `bitangent_sign` is Blender's handedness flag per corner. Only its
     // sign is read, so an interpolated value works as well as a raw one.
     pub fn new(normal: Vec3, tangent: Vec3, bitangent_sign: f32) -> Self {
-        let normal = normal.normalised();
+        let normal = normal.normalized();
         let projected = tangent - normal * normal.dot(tangent);
 
         let tangent = if projected.length() > DEGENERATE_TANGENT {
-            projected.normalised()
+            projected.normalized()
         } else {
             fallback_tangent(normal)
         };
@@ -74,7 +74,7 @@ fn fallback_tangent(normal: Vec3) -> Vec3 {
         Vec3::new(0.0, 0.0, 1.0)
     };
 
-    normal.cross(axis).normalised()
+    normal.cross(axis).normalized()
 }
 
 #[cfg(test)]
@@ -101,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn a_skewed_tangent_is_orthonormalised_against_the_normal() {
+    fn a_skewed_tangent_is_orthonormalized_against_the_normal() {
         let normal = Vec3::new(0.0, 0.0, 1.0);
         let basis = TangentBasis::new(normal, Vec3::new(1.0, 0.0, 0.7), 1.0);
 
@@ -128,7 +128,7 @@ mod tests {
         for normal in [
             Vec3::new(0.0, 0.0, 1.0),
             Vec3::new(1.0, 0.0, 0.0),
-            Vec3::new(0.3, -0.6, 0.2).normalised(),
+            Vec3::new(0.3, -0.6, 0.2).normalized(),
         ] {
             for tangent in [Vec3::ZERO, normal, normal * -2.0] {
                 let basis = TangentBasis::new(normal, tangent, 1.0);
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn the_normal_itself_lands_on_the_z_axis() {
-        let normal = Vec3::new(0.2, 0.4, 1.0).normalised();
+        let normal = Vec3::new(0.2, 0.4, 1.0).normalized();
         let basis = TangentBasis::new(normal, Vec3::new(1.0, 0.0, 0.0), 1.0);
         let local = basis.to_tangent(normal);
 
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn a_world_vector_keeps_its_length_through_the_basis() {
-        let basis = TangentBasis::new(Vec3::new(0.0, 0.3, 1.0).normalised(), Vec3::new(1.0, 0.2, 0.0), -1.0);
+        let basis = TangentBasis::new(Vec3::new(0.0, 0.3, 1.0).normalized(), Vec3::new(1.0, 0.2, 0.0), -1.0);
         let world = Vec3::new(0.4, -0.7, 0.5);
 
         assert!((basis.to_tangent(world).length() - world.length()).abs() < 1e-5);

@@ -73,8 +73,8 @@ class PackTarget:
         return self.mesh.uv_layers[self.uv_map_name]
 
 
-# Marshalling goes through loop triangles, so Blender does the triangulation. Every
-# buffer is a preallocated flat array, to avoid per-element Python loops on the hot path.
+# Marshaling goes through loop triangles, so Blender does the triangulation. Every buffer
+# is a preallocated flat array, to avoid per-element Python loops on the hot path.
 def marshal_mesh(mesh: Mesh, uv_layer: MeshUVLoopLayer, matrix_world: Matrix) -> "PackMesh":
     triangle_loops, triangle_vertices, triangle_polygons = loop_triangles(mesh)
 
@@ -161,7 +161,7 @@ def write_uvs(target: PackTarget, uvs: Any) -> None:
     target.mesh.update()
 
 
-# `uv_layer` is the low-poly's. A high-poly is traced and not rasterised, so it has no UVs
+# `uv_layer` is the low-poly's. A high-poly is traced and not rasterized, so it has no UVs
 # and no tangents, and Rust reads those as empty arrays. `polygons.foreach_get` reads one
 # polygon at a time through RNA, which takes seconds on a dense mesh, and the attribute holds
 # the same values in one copy. A mesh without the attribute has every polygon in slot 0.
@@ -187,7 +187,7 @@ def marshal_bake_mesh(
     material_indices = polygon_materials(mesh)
 
     # Slot indices are per object, so two objects in one bake set that both use slot 0 would
-    # get the same ID colour. `material_remap` maps them onto the set's own material table.
+    # get the same ID color. `material_remap` maps them onto the set's own material table.
     if material_remap is not None and len(material_indices):
         material_indices = material_remap[np.clip(material_indices, 0, len(material_remap) - 1)]
 

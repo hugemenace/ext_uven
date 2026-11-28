@@ -47,7 +47,7 @@ from ..lib.bake_maps import AXIS_VALUES, ID_SOURCE_VALUES, SPACE_VALUES, EXPOSUR
 
 
 ERROR_MESSAGES: dict[str, str] = {
-    "cancelled": "Bake cancelled",
+    "canceled": "Bake canceled",
     "no_triangles": "A low-poly or high-poly has no faces",
     "no_uvs": "A low-poly has no UV map to bake into",
     "no_tangents": "Could not read the low-poly's tangents. Check its UV map",
@@ -186,17 +186,17 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
                 return False
 
         # The transfer map reads the attribute from the high-poly at each
-        # hit. The attribute is only marshalled if the transfer map is baked.
+        # hit. The attribute is only marshaled if the transfer map is baked.
         transfer = settings.transfer_attribute if any(entry.identifier == "TRANSFER" for entry in self._maps) else ""
         # The low-polys are in the material table too, although only a high-poly's
-        # material colours a texel. The `MATCH_ID` hit policy compares the low-poly's
+        # material colors a texel. The `MATCH_ID` hit policy compares the low-poly's
         # material with the high-poly's, so both are numbered from one table.
         with self._profile.phase("material_table"):
-            colours, remaps, names = bake_maps.material_table([obj for _, low, highs in pairs for obj in (low, *highs)])
+            colors, remaps, names = bake_maps.material_table([obj for _, low, highs in pairs for obj in (low, *highs)])
 
         set_highs = [high for _, _, highs in pairs for high in highs]
         self._legends = {
-            "MATERIAL_ID": id_masks.material_legend(set_highs, names, colours, remaps, settings.id_source),
+            "MATERIAL_ID": id_masks.material_legend(set_highs, names, colors, remaps, settings.id_source),
             "OBJECT_ID": id_masks.object_legend(set_highs),
         }
 
@@ -301,7 +301,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
                 position_scale=settings.resolve_position_scale(),
                 derivative_scale=settings.derivative_scale,
                 id_source=ID_SOURCE_VALUES[settings.id_source],
-                material_colours=colours,
+                material_colors=colors,
                 object_from_world=points,
                 object_normals_from_world=directions,
                 bent_tangent_space=settings.bent_space == "TANGENT",
@@ -324,9 +324,9 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         return True
 
-    # The gathers only test whether an occluder blocks a ray, so occluders are marshalled
-    # without a UV layer, an attribute or a material remap. A mesh that is already in the
-    # set is skipped, because a second copy of its triangles blocks the same rays.
+    # The gathers only test whether an occluder blocks a ray, so occluders are marshaled
+    # without a UV layer, an attribute or a material remap. A mesh that is already in
+    # the set is skipped, because a second copy of its triangles blocks the same rays.
     def _marshal_occluders(self, settings: UvenBakeSet, pairs: Any, depsgraph: Any) -> list[Any]:
         if settings.occluders is None:
             return []
@@ -418,7 +418,7 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
         settings.last_height_extent = result.height_extent
         settings.baked_maps = set(settings.baked_maps) | {entry.identifier for entry in self._maps}
 
-        # `output_paths` is in the same order as `self._maps`, so each file is loaded with its own map's colour space.
+        # `output_paths` is in the same order as `self._maps`, so each file is loaded with its own map's color space.
         with self._profile.phase("load_back"):
             for entry, path in zip(self._maps, result.output_paths, strict=True):
                 image = bake_maps.load_map_image(path, entry)
@@ -462,8 +462,8 @@ class OBJECT_OT_uven_bake(ModalProgress, UvenOperatorBase):
 
         return {"FINISHED"}
 
-    # The wall time comes from the profile, not from `result.duration_ms`. The
-    # job's clock starts with its thread, after the meshes are marshalled.
+    # The wall time comes from the profile, not from `result.duration_ms`.
+    # The job's clock starts with its thread, after the meshes are marshaled.
     def _report_profile(self, result: Any, settings: UvenBakeSet) -> None:
         preferences = get_preferences(UvenPreferences)
 

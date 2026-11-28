@@ -30,34 +30,34 @@ LEGEND_PROPERTY = "uven_id_legend"
 
 GROUP_NAME = "UVen ID Mask"
 
-# Wide enough for 8-bit quantisation and dithering, and much narrower than the difference between two generated hues.
+# Wide enough for 8-bit quantization and dithering, and much narrower than the difference between two generated hues.
 DEFAULT_TOLERANCE = 0.01
 
-Colour = tuple[float, float, float]
+Color = tuple[float, float, float]
 
-Legend = list[tuple[str, Colour]]
+Legend = list[tuple[str, Color]]
 
 
-# Only a high-poly colours a texel, so a material that is only on a low-poly is not in the map. An
+# Only a high-poly colors a texel, so a material that is only on a low-poly is not in the map. An
 # object with no slots reads as entry zero, which has no name, so it adds nothing to the legend.
-def material_legend(highs: list[Object], names: list[str], colours: Any, remaps: dict[str, Any], source: str) -> Legend:
+def material_legend(highs: list[Object], names: list[str], colors: Any, remaps: dict[str, Any], source: str) -> Legend:
     used = sorted({int(index) for obj in highs if obj.material_slots for index in remaps[obj.name]})
-    table = colours.reshape(-1, 3)
+    table = colors.reshape(-1, 3)
 
     if source == "VIEWPORT":
-        return [(names[index], _colour(table[index])) for index in used]
+        return [(names[index], _color(table[index])) for index in used]
 
-    return [(names[index], _colour(native.hue_colour(index))) for index in used]
+    return [(names[index], _color(native.hue_color(index))) for index in used]
 
 
 # The objects are numbered across the whole set in the order the bake
 # marshals them, which is the order `job.rs` assigns object IDs in.
 def object_legend(highs: list[Object]) -> Legend:
-    return [(obj.name, _colour(native.hue_colour(index))) for index, obj in enumerate(highs)]
+    return [(obj.name, _color(native.hue_color(index))) for index, obj in enumerate(highs)]
 
 
 def store(image: Image, legend: Legend) -> None:
-    image[LEGEND_PROPERTY] = [{"name": name, "color": list(colour)} for name, colour in legend]
+    image[LEGEND_PROPERTY] = [{"name": name, "color": list(color)} for name, color in legend]
 
 
 def read(image: Image | None) -> Legend:
@@ -66,7 +66,7 @@ def read(image: Image | None) -> Legend:
 
     entries = image.get(LEGEND_PROPERTY) or []
 
-    return [(str(entry["name"]), _colour(entry["color"])) for entry in entries]
+    return [(str(entry["name"]), _color(entry["color"])) for entry in entries]
 
 
 def active_image_node(context: Context) -> ShaderNodeTexImage | None:
@@ -146,7 +146,7 @@ def node_group() -> ShaderNodeTree:
     return group
 
 
-def _colour(values: Iterable[float]) -> Colour:
+def _color(values: Iterable[float]) -> Color:
     red, green, blue = values
 
     return float(red), float(green), float(blue)

@@ -30,7 +30,7 @@ pytestmark = NEEDS_GPU_COMPUTE
 CORNERS_PER_QUAD = 4
 
 
-# Each quad is one square metre in 3D, so its texel density is a round number. Each quad is also
+# Each quad is one square meter in 3D, so its texel density is a round number. Each quad is also
 # one island and one face, so a quad's index is also the index of its island and of its face.
 def quad_grid(
     columns: int,
@@ -211,7 +211,7 @@ def test_fixed_density_puts_every_island_at_the_target() -> None:
     assert abs(result.density_maximum - 96.0) < 0.1
 
 
-def test_fixed_density_normalises_across_every_mesh_in_the_pack() -> None:
+def test_fixed_density_normalizes_across_every_mesh_in_the_pack() -> None:
     result = run_pack(
         [quad_grid(2, 2, 0.05), quad_grid(2, 2, 0.15)],
         scale_mode=native.SCALE_PRESERVE,
@@ -225,8 +225,8 @@ def test_fixed_density_normalises_across_every_mesh_in_the_pack() -> None:
 
 
 # Scale to Fit scales the whole layout to fill the sheet, so an absolute density target has no effect. The
-# islands are normalised to the mean of their measured densities, 25.6 and 76.8 px/m, which is 51.2 px/m.
-def test_scale_to_fit_normalises_before_it_fills_the_sheet() -> None:
+# islands are normalized to the mean of their measured densities, 25.6 and 76.8 px/m, which is 51.2 px/m.
+def test_scale_to_fit_normalizes_before_it_fills_the_sheet() -> None:
     result = run_pack(
         [quad_grid(2, 2, 0.05), quad_grid(2, 2, 0.15)],
         scale_mode=native.SCALE_TO_FIT,
@@ -247,7 +247,7 @@ def test_preserve_reports_the_density_the_islands_already_have() -> None:
     )
 
     assert result.error is None
-    # A 0.05 by 0.05 island on a 512 by 512 sheet, over one square metre, has a density of 0.05 × 512 = 25.6 px/m.
+    # A 0.05 by 0.05 island on a 512 by 512 sheet, over one square meter, has a density of 0.05 × 512 = 25.6 px/m.
     assert abs(result.density_mean - 25.6) < 1e-2
 
 
@@ -525,9 +525,9 @@ def test_a_mesh_index_outside_the_pack_is_refused() -> None:
         selection.mesh_polygons(1)
 
 
-# If a solve is cancelled, the sizes it did not try are left off the
+# If a solve is canceled, the sizes it did not try are left off the
 # report, so a size is never reported as the winner without a trial pack.
-def test_a_solve_cancelled_before_it_starts_reports_no_winner() -> None:
+def test_a_solve_canceled_before_it_starts_reports_no_winner() -> None:
     settings = native.PackSettings(
         1024, 1024, scale_mode=native.SCALE_PRESERVE, normalize_density=True, density_target=48.0
     )

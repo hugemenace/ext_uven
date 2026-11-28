@@ -39,7 +39,7 @@ MAP_PROPERTIES: dict[str, str] = {
 # as `paint::NEUTRAL` in Rust, because a missing map reaches Rust as `None` and not as a buffer.
 #
 # The skew map starts at its neutral white, so an unpainted skew map has no effect. The cage map starts at
-# mid-grey, so that it can be painted both up and down. At white, every texel would start at the group's
+# mid-gray, so that it can be painted both up and down. At white, every texel would start at the group's
 # maximum and could only be painted down. The cost is that a new set traces at the middle of the cage range,
 # not at its top. The buffer has eight bits a channel, so 0.5 reads back a fifth of a percent above the middle.
 CREATED_AT: dict[str, float] = {

@@ -40,7 +40,7 @@ NATIVE_TABLES = {
     },
     "properties.pack_settings.LOCK_MODE_VALUES": {"NONE": "LOCK_NONE", "PINNED": "LOCK_PINNED"},
     "properties.pack_settings.PADDING_MODE_VALUES": {"MANUAL": "PADDING_MANUAL", "AUTOMATIC": "PADDING_AUTOMATIC"},
-    # Keep turns density normalising off, so its mode is never read.
+    # Keep turns density normalizing off, so its mode is never read.
     "properties.pack_settings.DENSITY_MODE_VALUES": {
         "KEEP": "DENSITY_TARGET",
         "SET": "DENSITY_TARGET",

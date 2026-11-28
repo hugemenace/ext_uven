@@ -142,7 +142,7 @@ def test_a_bake_group_refuses_unusable_distances(changes: dict[str, Any], messag
         ({"height_extent": math.nan}, "a locked height extent must be finite and above zero"),
         ({"curvature_scale": -1.0}, "a locked curvature scale must be finite and above zero"),
         ({"position_scale": 0.0}, "a locked position scale must be finite and above zero"),
-        ({"material_colours": np.zeros(4, dtype=np.float32)}, "material_colours must be a flat array of triples"),
+        ({"material_colors": np.zeros(4, dtype=np.float32)}, "material_colors must be a flat array of triples"),
         (
             {"cage_map": np.zeros(3, dtype=np.float32), "cage_map_size": (2, 2)},
             r"cage_map does not hold one value per texel of \(2, 2\)",
@@ -235,6 +235,6 @@ def test_averaged_normals_refuse_a_triangle_outside_the_vertices() -> None:
 
 
 def test_each_slot_has_its_own_hue() -> None:
-    colours = {tuple(native.hue_colour(slot)) for slot in range(8)}
+    colors = {tuple(native.hue_color(slot)) for slot in range(8)}
 
-    assert len(colours) == 8
+    assert len(colors) == 8

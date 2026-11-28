@@ -257,7 +257,7 @@ def test_the_stubs_give_each_array_the_dtype_in_the_rust_signature() -> None:
 
 
 # The tests pass with or without a capable GPU. They check that each answer is well formed,
-# because if a poll returns an empty message, Blender greys out the button and shows no reason.
+# because if a poll returns an empty message, Blender grays out the button and shows no reason.
 def test_gpu_problem_is_none_or_a_reason() -> None:
     problem = native.gpu_problem()
 

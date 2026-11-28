@@ -86,7 +86,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     _total: int = 0
     _shaded: int = 0
     _written: int = 0
-    _cancelled: bool = False
+    _canceled: bool = False
 
     @classmethod
     def poll(cls, context: Context) -> bool:
@@ -106,7 +106,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
     @reports_errors(HOST, clean_up=lambda operator, context: operator._cleanup(context))
     def modal(self, context: Context, event: Event) -> OperatorResult:
         if event.type == "ESC" and event.value == "PRESS":
-            self._cancelled = True
+            self._canceled = True
 
             return {"RUNNING_MODAL"}
 
@@ -121,12 +121,12 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
             return {"RUNNING_MODAL"}
 
         if self._running is not None:
-            self._cancelled = self._cancelled or OBJECT_OT_uven_watch_bake.escaped
-            self._take_shade(keep=not self._cancelled)
+            self._canceled = self._canceled or OBJECT_OT_uven_watch_bake.escaped
+            self._take_shade(keep=not self._canceled)
             self._done += 1
 
-        if self._cancelled:
-            self.report({"WARNING"}, f"Bake cancelled after {self._shaded} of {self._total} sockets")
+        if self._canceled:
+            self.report({"WARNING"}, f"Bake canceled after {self._shaded} of {self._total} sockets")
             self._cleanup(context)
 
             return {"CANCELLED"}
@@ -201,7 +201,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
         # `shader_bake.bake_scene` sets the view transform for the bake and restores it afterwards,
         # so the user is told that the bake used a different view transform. The stubs type
-        # `view_transform` as one literal, but its values come from the colour management config.
+        # `view_transform` as one literal, but its values come from the color management config.
         if queue and view.view_transform != shader_bake.VIEW_TRANSFORM:  # pyright: ignore[reportUnnecessaryComparison]
             self.report(
                 {"INFO"},
@@ -233,7 +233,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         self._done = 0
         self._shaded = 0
         self._written = 0
-        self._cancelled = False
+        self._canceled = False
         self._image = None
         self._running = None
         self._channel = None
@@ -327,7 +327,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
         if "RUNNING_MODAL" not in outcome:
             self._take_shade(keep=True)
 
-    # If `keep` is not set, as when the bake was cancelled, the job's result is left out.
+    # If `keep` is not set, as when the bake was canceled, the job's result is left out.
     def _take_shade(self, keep: bool) -> None:
         running, channel = self._running, self._channel
         assert running is not None and channel is not None
@@ -432,7 +432,7 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
             return
 
-        # Cycles only shades a texel whose centre is inside a triangle, so a border texel inside the coverage can
+        # Cycles only shades a texel whose center is inside a triangle, so a border texel inside the coverage can
         # come back unshaded. Dilation fills those texels, so they are reported as information and not as a warning.
         if settings.last_unshaded:
             self.report({"INFO"}, f"{settings.last_unshaded} border pixels were filled by dilation")
@@ -465,8 +465,8 @@ class OBJECT_OT_uven_bake_shader(ModalProgress, UvenOperatorBase):
 
         srgb, mixed = output_textures.output_space(output)
 
-        # An output that combines an sRGB colour with a linear mask has no
-        # correct colour space, so it is saved as Non-Color with a warning.
+        # An output that combines an sRGB color with a linear mask has no
+        # correct color space, so it is saved as Non-Color with a warning.
         if mixed:
             self.report({"WARNING"}, f"'{output.name}' mixes sRGB and Non-Color sources. Saved as Non-Color")
 

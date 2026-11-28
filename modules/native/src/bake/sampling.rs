@@ -216,7 +216,7 @@ mod tests {
     // Two texels must not trace the same pattern. Otherwise the grain stops being
     // noise and becomes a repeating tile, which is far more visible than the noise.
     #[test]
-    fn neighbouring_texels_draw_different_sequences() {
+    fn neighboring_texels_draw_different_sequences() {
         let one = Sampler::new(64, 64);
         let next = Sampler::new(65, 64);
         let below = Sampler::new(64, 65);
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn a_full_hemisphere_stays_on_the_normals_side_of_the_surface() {
-        let normal = Vec3::new(0.3, -0.7, 0.2).normalised();
+        let normal = Vec3::new(0.3, -0.7, 0.2).normalized();
         let sampler = Sampler::new(3, 4);
 
         for index in 0..512 {

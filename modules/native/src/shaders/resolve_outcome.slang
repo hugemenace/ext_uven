@@ -21,7 +21,7 @@ import shared.bake;
 import shared.gpu;
 
 
-// How each texel's rays found the high-poly, as one of four colours, so the cage can be fixed where it fails. A texel
+// How each texel's rays found the high-poly, as one of four colors, so the cage can be fixed where it fails. A texel
 // takes the worst outcome among its samples, and not the most common one, so a single miss under SSAA still shows.
 
 
@@ -42,8 +42,8 @@ struct ResolveSettings {
 
 
 // Indexed by the `OUTCOME_*` values. Green, yellow, orange and magenta, which differ in lightness as well as hue, so a
-// reader who cannot tell red from green can still tell them apart. Magenta is the usual colour for something missing.
-static const float3 COLOURS[OUTCOMES] = {
+// reader who cannot tell red from green can still tell them apart. Magenta is the usual color for something missing.
+static const float3 COLORS[OUTCOMES] = {
     float3(0.0, 0.62, 0.45),
     float3(0.94, 0.89, 0.26),
     float3(0.90, 0.38, 0.0),
@@ -90,11 +90,11 @@ void main(uint3 id: SV_DispatchThreadID) {
         return;
     }
 
-    float3 colour = COLOURS[worst];
+    float3 color = COLORS[worst];
 
-    pixels[base] = colour.x;
-    pixels[base + 1] = colour.y;
-    pixels[base + 2] = colour.z;
+    pixels[base] = color.x;
+    pixels[base + 1] = color.y;
+    pixels[base + 2] = color.z;
     pixels[base + 3] = 1.0;
     valid[id.x] = 1;
 }

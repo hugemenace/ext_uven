@@ -77,7 +77,7 @@ def stamp_layout(context: Context, settings: UvenBakeSet, image: Image) -> None:
             paint_maps.stamp_uv_state(image, corner_uvs(uv_layer))
 
 
-# If the solid shading colour is Texture, the viewport draws the paint canvas on the
+# If the solid shading color is Texture, the viewport draws the paint canvas on the
 # mesh. Otherwise it draws the object's own material, which does not use these maps.
 def show_canvas(context: Context) -> None:
     assert context.screen is not None

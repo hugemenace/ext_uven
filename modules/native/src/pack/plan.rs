@@ -111,8 +111,8 @@ impl PackPlan {
 }
 
 pub fn plan(set: &IslandSet, settings: &PackSettings) -> PackPlan {
-    // Stacking comes before density normalisation, so a member takes its scale
-    // from the representative it stacks onto, and is not normalised on its own.
+    // Stacking comes before density normalization, so a member takes its scale
+    // from the representative it stacks onto, and is not normalized on its own.
     let locked = lock_flags(set, settings);
     let stacks: Vec<Option<Stack>> = if settings.stack_enabled {
         stack::groups(set, &locked, aspect(settings.resolution_x, settings.resolution_y))
@@ -122,7 +122,7 @@ pub fn plan(set: &IslandSet, settings: &PackSettings) -> PackPlan {
 
     // Neither a locked island nor a stacked member is placed: the first keeps the UVs
     // the user pinned it at, and the second follows its representative. For the same
-    // reason, both are left out of density normalisation and out of the density report.
+    // reason, both are left out of density normalization and out of the density report.
     let excluded: Vec<bool> = locked
         .iter()
         .zip(&stacks)

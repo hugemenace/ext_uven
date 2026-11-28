@@ -301,8 +301,8 @@ fn triangle_area_3d(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> f32 {
 }
 
 // What an island covers, for islands that overlap themselves. Summing triangle areas counts a fold's shared
-// region once per layer, so the island reads as denser than it is, and normalisation shrinks it too much.
-// Rasterising over the island's own bounds and counting the cells it covers measures the footprint instead.
+// region once per layer, so the island reads as denser than it is, and normalization shrinks it too much.
+// Rasterizing over the island's own bounds and counting the cells it covers measures the footprint instead.
 //
 // The count has a positive bias, since a cell that the boundary crosses counts whole, so it is
 // only used if it is smaller than the summed area. So a clean island is never corrected, whatever
@@ -315,7 +315,7 @@ fn footprint_area(uvs: &[Vec2], triangles: &[[u32; 3]], island: &Island, signed_
         return island.uv_area;
     }
 
-    // Rasterising costs far more than the rest of extraction, so it only runs on an
+    // Rasterizing costs far more than the rest of extraction, so it only runs on an
     // island that could overlap itself. Two cheap tests detect this: the triangles do
     // not all wind the same way, or they sum to more than the bounding box could hold.
     //
@@ -328,7 +328,7 @@ fn footprint_area(uvs: &[Vec2], triangles: &[[u32; 3]], island: &Island, signed_
     }
 
     let cells = FOOTPRINT_CELLS as f32;
-    let mut rasterised: Vec<[Vec2; 3]> = Vec::with_capacity(island.triangles.len());
+    let mut rasterized: Vec<[Vec2; 3]> = Vec::with_capacity(island.triangles.len());
 
     for &triangle_index in &island.triangles {
         let triangle = triangles[triangle_index as usize];
@@ -342,10 +342,10 @@ fn footprint_area(uvs: &[Vec2], triangles: &[[u32; 3]], island: &Island, signed_
             );
         }
 
-        rasterised.push(points);
+        rasterized.push(points);
     }
 
-    let claimed = rasterize(&rasterised, (0, 0), FOOTPRINT_CELLS, FOOTPRINT_CELLS).count() as f32;
+    let claimed = rasterize(&rasterized, (0, 0), FOOTPRINT_CELLS, FOOTPRINT_CELLS).count() as f32;
     let cell_area = size.x * size.y / (cells * cells);
 
     island.uv_area.min(claimed * cell_area)
@@ -518,7 +518,7 @@ pub fn extract(meshes: &[PackMesh], selected_faces_only: bool) -> IslandSet {
 mod tests {
     use super::*;
 
-    // Each quad is one square metre in 3D and 0.1 × 0.1 in UV,
+    // Each quad is one square meter in 3D and 0.1 × 0.1 in UV,
     // so its texel density is a round number at any resolution.
     fn quad_mesh(offsets: &[(f32, f32)]) -> PackMesh {
         let mut triangle_loops = Vec::new();

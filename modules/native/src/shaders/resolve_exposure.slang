@@ -60,7 +60,7 @@ struct ResolveSettings {
 [[vk::binding(3, 0)]] StructuredBuffer<float4> points;
 // The hull's faces, as an outward normal and the offset of the face along it.
 [[vk::binding(4, 0)]] StructuredBuffer<float4> planes;
-// RGBA, four floats per texel, row-major from the tile's corner. Grey across RGB, which
+// RGBA, four floats per texel, row-major from the tile's corner. Gray across RGB, which
 // is how `MapKind::layout` writes a scalar map, and alpha holds the validity mask.
 [[vk::binding(5, 0)]] RWStructuredBuffer<float> pixels;
 [[vk::binding(6, 0)]] RWStructuredBuffer<uint> valid;

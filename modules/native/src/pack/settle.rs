@@ -39,7 +39,7 @@ const ATTEMPTS: u32 = 3;
 // limits the cost of a pass, since an island high up the image would otherwise scan every row below it.
 const WINDOW: u32 = 512;
 
-// How far past the padding the verification looks for a neighbour. This is enough to see every
+// How far past the padding the verification looks for a neighbor. This is enough to see every
 // gap that could break the padding and no further, since this runs on every improvement.
 const REACH: f64 = 1.0;
 

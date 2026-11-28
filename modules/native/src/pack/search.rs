@@ -75,7 +75,7 @@ const PROBE_ATTEMPTS: u32 = 3;
 // How much a proven scale must exceed the current one to be worth rebuilding the shapes at,
 // and how many times that is worth doing in one search. Each move is to a scale the last
 // round proved, so this converges and does not oscillate, and the limit is only a safeguard.
-const SCALE_RECENTRE: f32 = 0.002;
+const SCALE_RECENTER: f32 = 0.002;
 const SCALE_RESCALES: u32 = 24;
 
 // How many of a round's candidates are replayed on the host before the round is given up as having found nothing.
@@ -295,7 +295,7 @@ fn fill(context: &Context<'_>, scale: f32) -> f32 {
 // Scale to Fit turns the region into a scale instead of bisecting for one. A layout that fits a region at some
 // scale can be grown around the border corner by the reciprocal of that region: every distance in it grows, so
 // the padding still holds, and the resulting scale is proved to fit. So the scale rises from below and never has
-// to be reduced, where bisecting would try a new scale every round and rasterise every island again for each one.
+// to be reduced, where bisecting would try a new scale every round and rasterize every island again for each one.
 struct Bracket {
     fitting: bool,
     // The region bracket at the current scale: the floor that nothing fits below, the
@@ -382,10 +382,10 @@ impl Bracket {
     }
 
     // Growing a layout grows its padding with it, so shapes built far below the result waste image area
-    // on extra padding. Against that, each move rasterises every island again at every orientation, and
+    // on extra padding. Against that, each move rasterizes every island again at every orientation, and
     // after the first few moves, the padding is already within a rounding of the target.
     fn worth_rescaling(&self) -> bool {
-        self.rescales < SCALE_RESCALES && self.proven > self.scale * (1.0 + SCALE_RECENTRE)
+        self.rescales < SCALE_RESCALES && self.proven > self.scale * (1.0 + SCALE_RECENTER)
     }
 
     // Rebuilds the shapes at a new scale and starts a new region bracket for it.
@@ -507,7 +507,7 @@ fn propose(
 ) -> Batch {
     let mut orders: Vec<u32> = Vec::with_capacity(count as usize * slots);
     let mut offsets: Vec<u32> = Vec::with_capacity(count as usize * population::BANDS);
-    let neighbours = count / 2;
+    let neighbors = count / 2;
 
     for candidate in 0..count {
         let mut random = Random(
@@ -520,7 +520,7 @@ fn propose(
         let held = incumbent.filter(|held| held.order.len() == slots);
         let (order, phases) = match held {
             Some(held) if candidate == 0 => (held.order.clone(), held.offsets.clone()),
-            Some(held) if candidate <= neighbours => {
+            Some(held) if candidate <= neighbors => {
                 let window = 2 + random.below(PERTURB_MAXIMUM - 1);
                 let mut phases = held.offsets.clone();
 

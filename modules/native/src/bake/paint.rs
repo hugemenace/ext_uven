@@ -20,7 +20,7 @@ use crate::math::vec2::Vec2;
 
 // A painted map in UV space: the skew weight or the cage offset. It has one channel and
 // its own resolution, because its values change slowly, and storing them at an 8K bake's
-// resolution would cost a lot of memory for values that barely differ between neighbours.
+// resolution would cost a lot of memory for values that barely differ between neighbors.
 //
 // Row 0 is the bottom of the image, as in Blender and in the encoder's
 // output, so a map painted over a bake lines up with it texel for texel.
@@ -34,7 +34,7 @@ pub struct PaintMap {
 // maximum offset, and the skew reads white as no correction. So a bake with neither map bound traces exactly
 // like one whose maps are white everywhere, which lets a single neutral texel replace an unbound descriptor.
 //
-// This is not the value a new map is filled with, which is mid-grey for the
+// This is not the value a new map is filled with, which is mid-gray for the
 // cage, so that both ends of the group's range can be reached by painting.
 pub const NEUTRAL: f32 = 1.0;
 
@@ -105,7 +105,7 @@ mod tests {
 
     // Row 0 is the bottom of the image, so the lower v reads the first row.
     #[test]
-    fn a_texel_centre_samples_its_own_value() {
+    fn a_texel_center_samples_its_own_value() {
         let map = corners();
 
         assert!((map.sample(Vec2::new(0.25, 0.25)) - 0.0).abs() < 1e-6);

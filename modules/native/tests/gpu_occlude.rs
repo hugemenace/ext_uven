@@ -193,7 +193,7 @@ fn bake(
 
     let tile = Tile::full(settings.width, settings.height);
     let uv = raster::upload(&mut device, &low.corner_uvs, &low.triangle_loops, settings).expect("the UV triangles");
-    let visibility = raster::rasterise(&mut device, &uv, tile).expect("the visibility buffer");
+    let visibility = raster::rasterize(&mut device, &uv, tile).expect("the visibility buffer");
     let surface = project::upload_low(&mut device, low).expect("the low poly");
     let attributes = project::upload_high(&mut device, highs, &placements, false).expect("the high poly");
     let painted = PaintSurfaces::open(&mut device, None, None).expect("the neutral paint maps");

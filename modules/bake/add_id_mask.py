@@ -68,10 +68,10 @@ class NODE_OT_uven_add_id_mask(UvenOperatorBase):
 
         self.targets.clear()
 
-        for name, colour in id_masks.read(image_node.image):
+        for name, color in id_masks.read(image_node.image):
             target = self.targets.add()
             target.name = name
-            target.color = colour
+            target.color = color
 
         return window_manager.invoke_props_dialog(self)
 
@@ -128,7 +128,7 @@ class NODE_OT_uven_add_id_mask(UvenOperatorBase):
         tree.nodes.active = previous
 
         # If the image is not sampled with Closest interpolation, two IDs blend into
-        # a colour that matches neither, so the mask has a gap along every boundary.
+        # a color that matches neither, so the mask has a gap along every boundary.
         if image_node.interpolation != "Closest":
             self.report({"WARNING"}, "Set the image's Interpolation to Closest to avoid gaps at mask edges")
 

@@ -42,9 +42,9 @@ const CREASE_COSINE: f32 = 0.5;
 // space, for passes that need a neighbourhood and not a sample.
 //
 // `chart` is numbered across the whole bake set, so two groups never share a chart. It is
-// the only way to tell whether two adjacent texels are on the same surface: the rasteriser
+// the only way to tell whether two adjacent texels are on the same surface: the rasterizer
 // is conservative, so the borders of islands packed a couple of texels apart touch, and
-// their neighbours are unrelated parts of the model that may be very close in world space.
+// their neighbors are unrelated parts of the model that may be very close in world space.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Guide {
     pub normal: Vec3,
@@ -52,7 +52,7 @@ pub struct Guide {
     pub chart: u32,
 }
 
-// One texel's step to a neighbour, always along the positive axis, because the
+// One texel's step to a neighbor, always along the positive axis, because the
 // mixed term of the second fundamental form needs both axes oriented the same way.
 #[derive(Clone, Copy)]
 struct Step {
@@ -70,7 +70,7 @@ pub struct Measurement {
 }
 
 // `whole` is whether the island covers the texel entirely. It decides which texels
-// may read which, and not which texels are measured. `neighbour` has the rule.
+// may read which, and not which texels are measured. `neighbor` has the rule.
 struct Field<'a> {
     guides: &'a [Guide],
     valid: &'a [bool],
@@ -94,9 +94,9 @@ pub fn measure(guides: &[Guide], valid: &[bool], whole: &[bool], width: u32, hei
             let field = &field;
 
             (0..width).map(move |x| {
-                let centre = (y * width + x) as usize;
+                let center = (y * width + x) as usize;
 
-                if !valid[centre] {
+                if !valid[center] {
                     return (0.0, false);
                 }
 
@@ -151,13 +151,13 @@ fn mean_curvature(u: Step, v: Step) -> Option<f32> {
 // this changes no result. It lets a central difference on one axis combine with a one-sided difference on the
 // other, and dividing by the world-space step makes a stretched or non-square layout read the same curvature.
 fn unit(step: Step) -> Option<Step> {
-    let travelled = step.position.length();
+    let traveled = step.position.length();
 
-    if travelled < DEGENERATE_STEP {
+    if traveled < DEGENERATE_STEP {
         return None;
     }
 
-    let scale = 1.0 / travelled;
+    let scale = 1.0 / traveled;
 
     Some(Step {
         position: step.position * scale,
@@ -170,7 +170,7 @@ impl Field<'_> {
         self.guides[(y * self.width + x) as usize]
     }
 
-    // A central difference where both neighbours are readable and
+    // A central difference where both neighbors are readable and
     // balanced, and a one-sided difference where only one is.
     fn derivative(&self, x: u32, y: u32, offset_x: i32, offset_y: i32) -> Option<Step> {
         let forward = self.step(x, y, offset_x, offset_y);
@@ -190,9 +190,9 @@ impl Field<'_> {
         }
     }
 
-    // A one-sided difference that still reads at the centre texel. A plain secant is the derivative at the
+    // A one-sided difference that still reads at the center texel. A plain secant is the derivative at the
     // midpoint of the step, and half a texel of offset is a visible bias wherever the curvature changes quickly.
-    // The quadratic through three texels moves the result back to the centre, if the third texel is readable.
+    // The quadratic through three texels moves the result back to the center, if the third texel is readable.
     fn one_sided(&self, x: u32, y: u32, offset_x: i32, offset_y: i32) -> Option<Step> {
         let near = self.step(x, y, offset_x, offset_y)?;
 
@@ -202,30 +202,30 @@ impl Field<'_> {
         }
     }
 
-    // The texel two steps out, as a step from the centre. Its crease check is against the
-    // neighbour and not against the centre, because the threshold is a turn per texel,
-    // and a chamfer that passes it one texel at a time would fail it measured over two.
+    // The texel two steps out, as a step from the center. Its crease check is against the
+    // neighbor and not against the center, because the threshold is a turn per texel, and
+    // a chamfer that passes it one texel at a time would fail it measured over two.
     fn extension(&self, x: u32, y: u32, offset_x: i32, offset_y: i32) -> Option<Step> {
-        let near = self.neighbour(x, y, offset_x, offset_y)?;
-        let far = self.neighbour(x, y, offset_x * 2, offset_y * 2)?;
+        let near = self.neighbor(x, y, offset_x, offset_y)?;
+        let far = self.neighbor(x, y, offset_x * 2, offset_y * 2)?;
 
         continuous(&near, &far).then(|| difference(self.guide(x, y), far))
     }
 
     fn step(&self, x: u32, y: u32, offset_x: i32, offset_y: i32) -> Option<Step> {
-        let centre = self.guide(x, y);
-        let sample = self.neighbour(x, y, offset_x, offset_y)?;
+        let center = self.guide(x, y);
+        let sample = self.neighbor(x, y, offset_x, offset_y)?;
 
-        continuous(&centre, &sample).then(|| difference(centre, sample))
+        continuous(&center, &sample).then(|| difference(center, sample))
     }
 
-    // A wholly covered texel does not read a partly covered neighbour. The resolve samples a texel
+    // A wholly covered texel does not read a partly covered neighbor. The resolve samples a texel
     // that the border crosses at the centroid of its covered part, and along a diagonal border, that
     // inward shift repeats with the stair steps and makes the curvature ripple along the island edge.
     //
     // A partly covered texel reads whatever it can reach. Otherwise the island's outermost row would be
     // left to dilation, and a fill cannot follow a curvature that halves from one texel to the next.
-    fn neighbour(&self, x: u32, y: u32, offset_x: i32, offset_y: i32) -> Option<Guide> {
+    fn neighbor(&self, x: u32, y: u32, offset_x: i32, offset_y: i32) -> Option<Guide> {
         let sample_x = x as i32 + offset_x;
         let sample_y = y as i32 + offset_y;
 
@@ -258,15 +258,15 @@ fn continuous(from: &Guide, to: &Guide) -> bool {
     to.normal.dot(from.normal) >= CREASE_COSINE
 }
 
-fn difference(centre: Guide, sample: Guide) -> Step {
+fn difference(center: Guide, sample: Guide) -> Step {
     Step {
-        position: sample.position - centre.position,
-        normal: sample.normal - centre.normal,
+        position: sample.position - center.position,
+        normal: sample.normal - center.normal,
     }
 }
 
-// The quadratic through the centre and its next two texels, differentiated at the
-// centre. It is left unscaled, as `central` is, because `unit` divides out the factor.
+// The quadratic through the center and its next two texels, differentiated at the
+// center. It is left unscaled, as `central` is, because `unit` divides out the factor.
 fn extended(near: Step, far: Step) -> Step {
     Step {
         position: near.position * 4.0 - far.position,
@@ -334,12 +334,12 @@ mod tests {
     // Sampled around the equator: x runs around in azimuth and y toward the pole, both in arc length.
     fn sphere(size: u32, radius: f32, step: f32) -> (Vec<Guide>, Vec<bool>) {
         let mut guides = Vec::with_capacity((size * size) as usize);
-        let centre = (size as f32 - 1.0) * 0.5;
+        let center = (size as f32 - 1.0) * 0.5;
 
         for y in 0..size {
             for x in 0..size {
-                let azimuth = (x as f32 - centre) * step / radius;
-                let polar = (y as f32 - centre) * step / radius;
+                let azimuth = (x as f32 - center) * step / radius;
+                let polar = (y as f32 - center) * step / radius;
 
                 let normal = Vec3::new(polar.cos() * azimuth.cos(), polar.cos() * azimuth.sin(), polar.sin());
 
@@ -374,7 +374,7 @@ mod tests {
     //
     // It is the only fixture whose curvature changes along the direction it is differentiated in, which
     // both border tests need. A secant across a circular arc reads the arc's radius exactly, whatever
-    // its length, so on a sphere or a cylinder, a stencil half a texel off centre still passes.
+    // its length, so on a sphere or a cylinder, a stencil half a texel off center still passes.
     const PARABOLA_BEND: f32 = 1.0;
 
     fn parabola_guide(x: f32, y: f32, step: f32) -> Guide {
@@ -576,7 +576,7 @@ mod tests {
     }
 
     #[test]
-    fn a_neighbour_in_another_chart_is_not_differentiated_against() {
+    fn a_neighbor_in_another_chart_is_not_differentiated_against() {
         let (guides, valid) = adjacent_charts(16, 1.0, 0.02);
         let measured = measure(&guides, &valid, &every(valid.len()), 16, 16);
 
@@ -802,14 +802,14 @@ mod tests {
         for x in 2..size - 4 {
             let border = 3 + x / 3;
 
-            // The border row reads its own displaced neighbours, so there is no tight value to
+            // The border row reads its own displaced neighbors, so there is no tight value to
             // check it against. What matters is that none of its error reaches the rows behind it.
             assert!(
                 measured.valid[(border * size + x) as usize],
                 "the border row went unmeasured"
             );
 
-            // The first whole row, which lost a neighbour, and the row
+            // The first whole row, which lost a neighbor, and the row
             // after it, which would have differentiated through the first.
             for y in [border + 1, border + 2] {
                 let texel = (y * size + x) as usize;

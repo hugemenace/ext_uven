@@ -26,15 +26,15 @@ static const uint GUIDE_FLOATS = 6;
 
 // The world-space normal and hit position a texel resolved to, passed to the host unencoded. Curvature is a pass
 // over the resolved normals and not a trace, and it needs a neighbourhood that no tile-local resolve has, because
-// the neighbour of a texel on a tile's edge is in the next tile. `bake/curvature.rs` differentiates this across the
+// the neighbor of a texel on a tile's edge is in the next tile. `bake/curvature.rs` differentiates this across the
 // whole image once every tile is done, and the three curvature maps are three encodings of that one measurement.
 
 
 // Set in the validity slot where the island covers only part of the texel, which `curvature::measure`
 // cannot work out for itself. The average below is over the subtexels the island reaches, so a texel the
-// border crosses is sampled at the centroid of its covered sliver and not at its centre, which shifts it
+// border crosses is sampled at the centroid of its covered sliver and not at its center, which shifts it
 // inward by up to half a texel. Along an axis-aligned border, that shift is the same on every texel and
-// cancels out of the measurement. Along a diagonal, it repeats with the rasteriser's stair steps, and a
+// cancels out of the measurement. Along a diagonal, it repeats with the rasterizer's stair steps, and a
 // field that wobbles off the lattice differentiates into a curvature that ripples along the island edge.
 // It is a bit and not a seventh float, since chart IDs are per low-poly triangle and far below 2^31.
 static const uint PARTIAL = 0x80000000;
@@ -57,7 +57,7 @@ struct ResolveSettings {
 // The target's UV chart per low-poly triangle, indexed by `RasterSample::triangle`.
 [[vk::binding(2, 0)]] StructuredBuffer<uint> charts;
 // Six floats per texel, row-major from the tile's corner: the normal, then the position.
-// Nothing here is a colour, so nothing is encoded, clamped or normalised into 0-1.
+// Nothing here is a color, so nothing is encoded, clamped or normalized into 0-1.
 [[vk::binding(3, 0)]] RWStructuredBuffer<float> guides;
 // The texel's chart plus one, or zero where nothing resolved: a texel with no chart and a texel with no
 // hit are the same texel, so they are one number and not two buffers. The chart stops `curvature::measure`
@@ -128,7 +128,7 @@ void main(uint3 id: SV_DispatchThreadID) {
         return;
     }
 
-    // Normalised again, because the mean of several unit vectors is shorter than one wherever they disagree,
+    // Normalized again, because the mean of several unit vectors is shorter than one wherever they disagree,
     // and a length that varied with that disagreement would differentiate into curvature that is not there.
     float3 direction = normalize(normal);
     float3 point = position * (1.0 / weight);

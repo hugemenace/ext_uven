@@ -42,7 +42,7 @@ SWIZZLE_ITEMS: list[tuple[str, str, str]] = [
 # At eight bits, a smooth gradient bands, so the encoder dithers its rounding against
 # a blue noise mask. Sixteen bits do not band, so the setting has no effect there.
 #
-# A normal map has its own mode because a normal is not a colour. Its blue channel is
+# A normal map has its own mode because a normal is not a color. Its blue channel is
 # rebuilt from the other two, so it is not dithered. Its red and green feed a specular
 # highlight that magnifies any noise, so they are dithered at half the amplitude.
 DITHER_ITEMS: list[tuple[str, str, str]] = [
@@ -183,7 +183,7 @@ def required_sheets(outputs: Any) -> list[Any]:
     return list(seen.values())
 
 
-# An output's colour space comes from its sources: every channel of `mixmap` is Non-Color, and every
+# An output's color space comes from its sources: every channel of `mixmap` is Non-Color, and every
 # channel of `albedo` is sRGB. This returns whether the output is sRGB, and whether its sources disagree.
 def output_space(output: Any) -> tuple[bool, bool]:
     spaces = (_channel_space(channel) for channel in channels_of(output))
@@ -209,7 +209,7 @@ def _channel_space(channel: Any) -> bool | None:
     return None
 
 
-# The only source that holds vectors in tangent space and not colours. So it is the only one whose seam fill
+# The only source that holds vectors in tangent space and not colors. So it is the only one whose seam fill
 # transforms the values instead of copying them, and the only one the normal convention flips apply to.
 NORMAL_KEY: str = socket_key("NORMAL")
 

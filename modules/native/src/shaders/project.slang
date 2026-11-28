@@ -27,7 +27,7 @@ static const uint POLICY_FRONT_FACING = 1;
 static const uint POLICY_BEST_ALIGNED = 2;
 static const uint POLICY_MATCH_ID = 3;
 
-// The material of a mesh marshalled without materials. Two of these must not count as a match,
+// The material of a mesh marshaled without materials. Two of these must not count as a match,
 // so the `MatchId` tier checks the low-poly's slot for it, and does not only compare the pair.
 static const int NO_MATERIAL = -1;
 
@@ -137,7 +137,7 @@ float3 high_normal(uint triangle, uint corner) {
 // `PaintMap::sample` in Slang, which `gpu_project.rs` checks against the host copy. Bilinear, clamped
 // to the edge and to 0–1: the weights are taken before the indices are clamped, so a UV in the outer
 // half-texel reads the border value flat, without folding back inward. The host's check for finite
-// values is not copied, because a UV here is the centre of a subtexel of an image with a non-zero size.
+// values is not copied, because a UV here is the center of a subtexel of an image with a non-zero size.
 float sample_map(StructuredBuffer<float> map, uint width, uint height, float2 uv) {
     float x = uv.x * float(width) - 0.5;
     float y = uv.y * float(height) - 0.5;
@@ -159,7 +159,7 @@ float sample_map(StructuredBuffer<float> map, uint width, uint height, float2 uv
 }
 
 
-// The centre of this subtexel's own square in UV, from the tile's corner and the image's size. It
+// The center of this subtexel's own square in UV, from the tile's corner and the image's size. It
 // matches `RasterSettings::subtexel_uv`, and the calculation `occlude.slang` makes for its sampler seed.
 float2 subtexel_uv(uint2 subtexel) {
     float x = float(settings.tile_x * settings.ssaa + subtexel.x) + 0.5;
@@ -420,7 +420,7 @@ uint cast_sample(RasterSample sample, uint2 subtexel, out Projection answer, out
     found_nothing(surface);
 
     // The weights are (1 - u - v, u, v) over the triangle's corners, the convention the raster wrote
-    // and `geom::triangle::Hit` reads, so a rasterised sample and a ray hit interpolate identically.
+    // and `geom::triangle::Hit` reads, so a rasterized sample and a ray hit interpolate identically.
     float3 weights = float3(1.0 - sample.bary.x - sample.bary.y, sample.bary.x, sample.bary.y);
     LowCorner a = corners[sample.triangle * 3];
     LowCorner b = corners[sample.triangle * 3 + 1];
@@ -435,7 +435,7 @@ uint cast_sample(RasterSample sample, uint2 subtexel, out Projection answer, out
     cast = normalize(length(cast) > 0.0 ? cast : shading);
 
     // The geometric normal is the triangle's, so it needs no interpolation. A degenerate face has
-    // none (`Vec3::normalised` gives zero), and the cage direction is the correct result then.
+    // none (`Vec3::normalized` gives zero), and the cage direction is the correct result then.
     float3 flat = length(a.geometric) > 0.0 ? normalize(a.geometric) : cast;
     float2 uv = subtexel_uv(subtexel);
 

@@ -57,7 +57,7 @@ pub const RASTER_FRAGMENT: Shader = shader!("raster_fragment");
 pub const RASTER_RESOLVE: Shader = shader!("raster_resolve");
 
 // The visibility pass on Metal, which replaces the vertex and fragment stages with one
-// compute dispatch over bins of subtexels, because Metal has no conservative rasteriser.
+// compute dispatch over bins of subtexels, because Metal has no conservative rasterizer.
 pub const RASTER_BINS: Shader = shader!("raster_bins");
 
 // The two passes that trace. The projection traces one ray per AA sample against the group's structure,
@@ -100,8 +100,8 @@ pub const RESOLVE_BENT: Shader = shader!("resolve_bent");
 pub const RESOLVE_THICKNESS: Shader = shader!("resolve_thickness");
 
 // The transfer maps, which all read `HitSurface`: which of the high-poly's triangles the
-// ray hit, and where. The two ID maps resolve by mode against a palette the host built, and
-// the attribute transfer resolves by mean against the high-poly's own marshalled array.
+// ray hit, and where. The two ID maps resolve by mode against a palette the host built,
+// and the attribute transfer resolves by mean against the high-poly's own marshaled array.
 pub const RESOLVE_MATERIAL_ID: Shader = shader!("resolve_material_id");
 pub const RESOLVE_OBJECT_ID: Shader = shader!("resolve_object_id");
 pub const RESOLVE_TRANSFER: Shader = shader!("resolve_transfer");

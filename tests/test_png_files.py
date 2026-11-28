@@ -31,8 +31,8 @@ from tests.png_files import (
 )
 
 
-COLOUR_TYPE_RGBA = 6
-COLOUR_TYPE_GREY_ALPHA = 4
+COLOR_TYPE_RGBA = 6
+COLOR_TYPE_GRAY_ALPHA = 4
 
 
 def chunk(kind: bytes, body: bytes) -> bytes:
@@ -42,7 +42,7 @@ def chunk(kind: bytes, body: bytes) -> bytes:
 # Each row is filtered with the given filter, which `read_png` must undo.
 def write_png(path: Path, pixels: NDArray[np.uint16], depth: int, filters: list[int]) -> None:
     height, width, channels = pixels.shape
-    colour_type = COLOUR_TYPE_RGBA if channels == RGBA else COLOUR_TYPE_GREY_ALPHA
+    color_type = COLOR_TYPE_RGBA if channels == RGBA else COLOR_TYPE_GRAY_ALPHA
     pixel_bytes = channels * depth // BITS_PER_BYTE
     rows = pixels.astype(">u2" if depth == 16 else "u1")
     stream = bytearray()
@@ -59,7 +59,7 @@ def write_png(path: Path, pixels: NDArray[np.uint16], depth: int, filters: list[
 
         previous = current
 
-    header = struct.pack(">IIBBBBB", width, height, depth, colour_type, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, depth, color_type, 0, 0, 0)
     chunks = chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(stream))) + chunk(b"IEND", b"")
     path.write_bytes(SIGNATURE + chunks)
 

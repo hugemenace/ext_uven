@@ -110,8 +110,8 @@ void main(uint3 id: SV_DispatchThreadID) {
     uint base = id.x * CHANNELS;
 
     if (weight <= 0.0) {
-        // The flat normal, a high-poly surface parallel to the low-poly surface, which is what a miss writes.
-        // Alpha is zero, so dilation fills the texel from a neighbour and does not spread this value.
+        // The flat normal, a high-poly surface parallel to the low-poly surface, which is what a miss
+        // writes. Alpha is zero, so dilation fills the texel from a neighbor and does not spread this value.
         pixels[base] = 0.5;
         pixels[base + 1] = 0.5;
         pixels[base + 2] = 1.0;
@@ -127,7 +127,7 @@ void main(uint3 id: SV_DispatchThreadID) {
 
     tangent_basis(shading, tangent, sign_total, basis_tangent, basis_bitangent, basis_normal);
 
-    // Normalised again, because this is a resolved average and not a single sample.
+    // Normalized again, because this is a resolved average and not a single sample.
     float3 world = normalize(found);
     float3 local = normalize(float3(dot(world, basis_tangent), dot(world, basis_bitangent), dot(world, basis_normal)));
 

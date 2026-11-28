@@ -39,7 +39,7 @@ from ...common.meshes import resolve_uv_layer, temporary_mesh
 from ...common.mesh_arrays import corner_uvs, world_positions
 
 
-SHELL_COLOUR = (0.35, 0.65, 1.0, 0.25)
+SHELL_COLOR = (0.35, 0.65, 1.0, 0.25)
 
 # How often the cage map is read again while a brush is out. See `_poll_paint`.
 PAINT_POLL_SECONDS = 0.25
@@ -143,7 +143,7 @@ def _draw() -> None:
     gpu.state.depth_test_set("LESS_EQUAL")
     gpu.state.face_culling_set("NONE")
 
-    shader.uniform_float("color", SHELL_COLOUR)
+    shader.uniform_float("color", SHELL_COLOR)
     batch.draw(shader)
 
     gpu.state.depth_test_set("NONE")
@@ -251,7 +251,7 @@ def _build_batch(geometry: _Geometry, weights: NDArray[np.float32] | None, group
 
 # One distance per vertex, resolved the same way as the bake: the set's painted map between the group's two
 # offsets. With no map assigned, that is the maximum everywhere, which is also what a missing map means to
-# the bake. An unpainted map is mid-grey and reads as the middle of the range (`paint_maps.CREATED_AT`).
+# the bake. An unpainted map is mid-gray and reads as the middle of the range (`paint_maps.CREATED_AT`).
 def _offsets(group: UvenBakeGroup, weights: NDArray[np.float32] | None, vertex_count: int) -> NDArray[np.float32]:
     if weights is None:
         return np.full(vertex_count, group.cage_maximum, dtype=np.float32)

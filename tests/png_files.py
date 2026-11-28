@@ -27,7 +27,7 @@ from numpy.typing import NDArray
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-# Each colour type's number of channels. The bake writes no palette images.
+# Each color type's number of channels. The bake writes no palette images.
 CHANNELS = {0: 1, 2: 3, 4: 2, 6: 4}
 
 FILTER_NONE = 0
@@ -55,12 +55,12 @@ def read_png(path: Path) -> NDArray[np.uint16]:
         raise ValueError(f"{path} is not a PNG file")
 
     header, compressed = _chunks(data[len(SIGNATURE) :])
-    width, height, depth, colour_type, _, _, interlace = struct.unpack(">IIBBBBB", header)
+    width, height, depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", header)
 
-    if colour_type not in CHANNELS or depth not in (8, 16) or interlace:
+    if color_type not in CHANNELS or depth not in (8, 16) or interlace:
         raise ValueError(f"{path} is a kind of PNG the bake does not write")
 
-    channels = CHANNELS[colour_type]
+    channels = CHANNELS[color_type]
     pixel_bytes = channels * depth // BITS_PER_BYTE
     rows = _unfiltered(zlib.decompress(compressed), height, width * pixel_bytes, pixel_bytes)
     dtype = ">u2" if depth == 16 else "u1"

@@ -21,7 +21,7 @@ import shared.gpu;
 import shared.raster;
 
 
-// The visibility pass on Metal, which has no conservative rasteriser and, on its first GPUs, no 64-bit atomic.
+// The visibility pass on Metal, which has no conservative rasterizer and, on its first GPUs, no 64-bit atomic.
 // The host sorts the UV triangles into bins of `BIN_SIZE` by `BIN_SIZE` subtexels by their bounds, and each
 // workgroup is one bin, with one thread per subtexel. Each thread clips every triangle of its bin against its
 // own subtexel, as the fragment shader does for each fragment, and writes the same `winners` and `totals` for

@@ -46,7 +46,7 @@ from ...common.meshes import resolve_uv_layer, temporary_mesh
 FILL_ALPHA = 0.25
 LABEL_SIZE = 32
 
-# The number is drawn in black at these offsets before it is drawn in the group's colour,
+# The number is drawn in black at these offsets before it is drawn in the group's color,
 # so it can be read against any island theme and any texture in the editor. The offsets
 # include the corners and the edges, so that a diagonal stroke does not show through.
 OUTLINE_PIXELS = 2
@@ -62,7 +62,7 @@ OUTLINE_OFFSETS: tuple[tuple[int, int], ...] = (
 CLUSTER_CELLS = 1.2
 
 # Users make groups with consecutive numbers, so the hue steps by the golden
-# ratio, which puts neighbouring groups on opposite sides of the colour wheel.
+# ratio, which puts neighboring groups on opposite sides of the color wheel.
 HUE_STEP = 0.6180339887
 
 FILL_SATURATION = 0.8
@@ -186,11 +186,11 @@ def _draw_labels() -> None:
         text = str(group)
         width, height = blf.dimensions(font_id, text)
 
-        _draw_text(font_id, x - width / 2.0, y - height / 2.0, text, _label_colour(group))
+        _draw_text(font_id, x - width / 2.0, y - height / 2.0, text, _label_color(group))
 
 
 # One cache for both passes. In Edit Mode, the mesh datablock's UV layer is empty, because the UVs are in the
-# bmesh. So the evaluated mesh is the only place a vectorised read can get the UVs on screen, and it also carries
+# bmesh. So the evaluated mesh is the only place a vectorized read can get the UVs on screen, and it also carries
 # `uven_stack`. The key holds what the depsgraph handler cannot detect: which meshes are in Edit Mode and which
 # UV map the packer uses. Every other change arrives as a depsgraph update, which invalidates the cache.
 def _resolve_state() -> _State | None:
@@ -235,7 +235,7 @@ def _build_state(objects: Sequence[Object], settings: UvenPackSettings) -> _Stat
     return _State(_build_batch(corners, corner_groups), _build_labels(reads, settings))
 
 
-# Triangle corners and not faces, because a batch draws corners and the marshalled mesh is indexed
+# Triangle corners and not faces, because a batch draws corners and the marshaled mesh is indexed
 # by them. Faces outside a group are dropped here, so everything after this is stacked geometry
 # only. The source faces are kept, because they place the island analysis back on screen.
 def _read_mesh(mesh: Mesh, obj: Object, settings: UvenPackSettings) -> _MeshRead | None:
@@ -278,20 +278,20 @@ def _read_mesh(mesh: Mesh, obj: Object, settings: UvenPackSettings) -> _MeshRead
 def _build_batch(corners: NDArray[np.float32], corner_groups: NDArray[np.int32]) -> GPUBatch:
     positions = np.zeros((corners.shape[0], 3), dtype=np.float32)
     positions[:, :2] = corners
-    colours = np.empty((corners.shape[0], 4), dtype=np.float32)
-    colours[:, 3] = FILL_ALPHA
+    colors = np.empty((corners.shape[0], 4), dtype=np.float32)
+    colors[:, 3] = FILL_ALPHA
 
     for group in np.unique(corner_groups):
-        colours[corner_groups == group, :3] = _fill_colour(int(group))
+        colors[corner_groups == group, :3] = _fill_color(int(group))
 
     return batch_for_shader(
         gpu.shader.from_builtin("SMOOTH_COLOR"),
         "TRIS",
-        cast(Any, {"pos": positions, "color": colours}),
+        cast(Any, {"pos": positions, "color": colors}),
     )
 
 
-# One label per island, at the island's own centre, so a stack that was offset by a tile is numbered where it
+# One label per island, at the island's own center, so a stack that was offset by a tile is numbered where it
 # is. The native module decides which faces make an island, so these are the same islands a pack would see.
 # The labels are in UV space, because only UV space can be cached: the position on screen depends on the zoom.
 def _build_labels(reads: Sequence[_MeshRead], settings: UvenPackSettings) -> list[_Label]:
@@ -319,18 +319,18 @@ def _build_labels(reads: Sequence[_MeshRead], settings: UvenPackSettings) -> lis
 
         counts += np.bincount(islands, minlength=groups.size)
 
-    labelled = (groups > 0) & (counts > 0)
-    centres = sums[labelled] / counts[labelled].reshape(-1, 1)
+    labeled = (groups > 0) & (counts > 0)
+    centers = sums[labeled] / counts[labeled].reshape(-1, 1)
 
-    return [_Label(float(u), float(v), int(group)) for (u, v), group in zip(centres, groups[labelled], strict=True)]
+    return [_Label(float(u), float(v), int(group)) for (u, v), group in zip(centers, groups[labeled], strict=True)]
 
 
 # Two versions of the same hue: the eye groups islands by the fill, and the number must stay readable on top of it.
-def _fill_colour(group: int) -> tuple[float, float, float]:
+def _fill_color(group: int) -> tuple[float, float, float]:
     return hsv_to_rgb((group * HUE_STEP) % 1.0, FILL_SATURATION, 1.0)
 
 
-def _label_colour(group: int) -> tuple[float, float, float]:
+def _label_color(group: int) -> tuple[float, float, float]:
     return hsv_to_rgb((group * HUE_STEP) % 1.0, LABEL_SATURATION, 1.0)
 
 
@@ -349,14 +349,14 @@ def _cluster(labels: Sequence[_Label], region: Region, radius: float) -> list[tu
     return [(x_sum / count, y_sum / count, group) for (group, _, _), (x_sum, y_sum, count) in cells.items()]
 
 
-def _draw_text(font_id: int, x: float, y: float, text: str, colour: tuple[float, float, float]) -> None:
+def _draw_text(font_id: int, x: float, y: float, text: str, color: tuple[float, float, float]) -> None:
     blf.color(font_id, 0.0, 0.0, 0.0, 1.0)
 
     for offset_x, offset_y in OUTLINE_OFFSETS:
         blf.position(font_id, x + offset_x * OUTLINE_PIXELS, y + offset_y * OUTLINE_PIXELS, 0.0)
         blf.draw(font_id, text)
 
-    red, green, blue = colour
+    red, green, blue = color
     blf.color(font_id, red, green, blue, 1.0)
     blf.position(font_id, x, y, 0.0)
     blf.draw(font_id, text)

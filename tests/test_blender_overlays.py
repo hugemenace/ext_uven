@@ -30,8 +30,8 @@ from tooling.lib.blender_session import Session, run
 from tests.test_blender_pack import SCENE as PACK_SCENE
 
 
-# Each stacked island is labelled with its group at the centre of its UVs, and unstacked islands get no label.
-def test_the_stack_overlay_labels_each_stacked_island_at_its_centre(blender: Session, tmp_path: Path) -> None:
+# Each stacked island is labeled with its group at the center of its UVs, and unstacked islands get no label.
+def test_the_stack_overlay_labels_each_stacked_island_at_its_center(blender: Session, tmp_path: Path) -> None:
     script = PACK_SCENE + """
 uven_scenes.select_quads(grid, [0, 2])
 scenes.in_edit_mode([grid], lambda: scenes.call("uv.uven_stack_islands"))

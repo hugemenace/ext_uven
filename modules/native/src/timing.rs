@@ -159,7 +159,7 @@ pub fn count_peak(counter: Counter, value: u64) {
     timings().counters[counter as usize].fetch_max(value, Ordering::Relaxed);
 }
 
-// Called at the start of a bake and not at the end, so a cancelled
+// Called at the start of a bake and not at the end, so a canceled
 // bake leaves nothing behind to be read as the next bake's.
 pub fn reset() {
     let held = timings();

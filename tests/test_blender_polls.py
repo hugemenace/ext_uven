@@ -130,16 +130,16 @@ class NodeContext:
     space_data = SimpleNamespace(type="NODE_EDITOR", tree_type="ShaderNodeTree", edit_tree=tree)
     def __getattr__(self, name):
         return getattr(bpy.context, name)
-capture("node editor, no ID colours", NodeContext())
+capture("node editor, no ID colors", NodeContext())
 scenes.addon("modules.lib.id_masks").store(image_node.image, [("Red", (1.0, 0.0, 0.0))])
-capture("node editor, ID colours", NodeContext())
+capture("node editor, ID colors", NodeContext())
 
 scenes.record("states", states)
 scenes.record("disagreements", disagreements)
 """
 
 
-# A poll message is what users read when a button is greyed out, so each one is pinned for every operator in
+# A poll message is what users read when a button is grayed out, so each one is pinned for every operator in
 # every state. A change to a poll that changes any message, or whether any poll passes, appears in the diff.
 def test_every_poll_message_matches_the_snapshot(blender: Session, tmp_path: Path) -> None:
     results = run(blender, SCRIPT, tmp_path).results

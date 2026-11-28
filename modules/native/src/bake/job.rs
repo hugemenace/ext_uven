@@ -54,7 +54,7 @@ use crate::gpu::project::{
 use crate::gpu::raster::{self, RasterSample, UvTriangles, Visibility};
 use crate::gpu::resolve::{self, Accumulators, GuideTile, HullBuffers, Palettes, ResolvedTile};
 use crate::image::dither::Dither;
-use crate::image::encode::{ColourSpace, EIGHT_BIT, Layout, SIXTEEN_BIT, write_png};
+use crate::image::encode::{ColorSpace, EIGHT_BIT, Layout, SIXTEEN_BIT, write_png};
 use crate::math::aabb::Aabb3;
 use crate::math::vec2::Vec2;
 use crate::math::vec3::Vec3;
@@ -73,7 +73,7 @@ pub const STAGE_WRITING: u32 = 3;
 
 fn error_code(error: BakeError) -> &'static str {
     match error {
-        BakeError::Cancelled => "cancelled",
+        BakeError::Canceled => "canceled",
         BakeError::NoTriangles => "no_triangles",
         BakeError::NoUvs => "no_uvs",
         BakeError::NoTangents => "no_tangents",
@@ -129,7 +129,7 @@ pub struct BakeOutcome {
 // a real surface point, but the closest one within the cage radius and not one a ray found.
 //
 // `output_paths` is in step with the `maps` the settings asked for. `height_extent`, `curvature_scale` and
-// `position_scale` are the ranges an auto-fitted map was normalised to, each zero for a bake with no map of that kind.
+// `position_scale` are the ranges an auto-fitted map was normalized to, each zero for a bake with no map of that kind.
 #[pyclass(module = "_native")]
 pub struct BakeResult {
     #[pyo3(get)]
@@ -229,7 +229,7 @@ impl BakeJob {
     }
 
     fn cancel(&self) {
-        self.state.progress.cancelled.store(true, Ordering::Relaxed);
+        self.state.progress.canceled.store(true, Ordering::Relaxed);
     }
 
     fn is_finished(&self) -> bool {
@@ -336,8 +336,8 @@ impl BakeResult {
             shared_texels: 0,
             triangles_outside: 0,
             triangles_degenerate: 0,
-            // A cancelled or failed bake still measured whatever it reached, which is often
-            // the useful part: a bake cancelled because it was slow has that in its profile.
+            // A canceled or failed bake still measured whatever it reached, which is often
+            // the useful part: a bake canceled because it was slow has that in its profile.
             timings: timing::phases(),
             counters: timing::counters(),
         }
@@ -411,11 +411,11 @@ fn group_scene(
     Ok((scene, keys))
 }
 
-// One colour per slot in the table that Python numbered the materials against. It is sized
-// to the larger of the colours the caller marshalled and the slots the high-polys use, so
-// a slot with no colour still gets the generated hue and does not read past the end.
+// One color per slot in the table that Python numbered the materials against. It is sized
+// to the larger of the colors the caller marshaled and the slots the high-polys use, so a
+// slot with no color still gets the generated hue and does not read past the end.
 fn material_palette(inputs: &BakeInputs) -> Vec<[f32; 3]> {
-    let mut slots = inputs.options.material_colours.len();
+    let mut slots = inputs.options.material_colors.len();
 
     for group in inputs.groups {
         for high in &group.highs {
@@ -425,22 +425,22 @@ fn material_palette(inputs: &BakeInputs) -> Vec<[f32; 3]> {
         }
     }
 
-    (0..slots).map(|slot| maps::id_colour(inputs.options, slot)).collect()
+    (0..slots).map(|slot| maps::id_color(inputs.options, slot)).collect()
 }
 
 // One generated hue per source object across the whole set. The viewport source is not used
-// on purpose: it holds a material's colour, and an object index must not index into it.
+// on purpose: it holds a material's color, and an object index must not index into it.
 fn object_palette(inputs: &BakeInputs) -> Vec<[f32; 3]> {
     let objects: usize = inputs.groups.iter().map(|group| group.highs.len()).sum();
 
-    (0..objects).map(maps::hue_colour).collect()
+    (0..objects).map(maps::hue_color).collect()
 }
 
-// The averaged normals are derived per marshalled object, so the weld that keeps the cast direction continuous
+// The averaged normals are derived per marshaled object, so the weld that keeps the cast direction continuous
 // across a hard edge stops at the object boundary. So a low-poly split into several objects along one
 // continuous surface gets the gap between ray directions back at the join. Welding across the set closes it.
 //
-// Only the normals are shared. Each low-poly is still rasterised and traced against its own group's
+// Only the normals are shared. Each low-poly is still rasterized and traced against its own group's
 // high-polys, so this changes only the direction each ray leaves the surface in, and not what it can hit.
 fn welded_across_sources(lows: &[Arc<BakeMesh>]) -> Vec<Arc<BakeMesh>> {
     let positions: Vec<Vec3> = lows
@@ -474,7 +474,7 @@ fn welded_across_sources(lows: &[Arc<BakeMesh>]) -> Vec<Arc<BakeMesh>> {
         .collect()
 }
 
-// A single low-poly has nothing to average across, so it keeps the marshalled mesh as it is, and needs no copy.
+// A single low-poly has nothing to average across, so it keeps the marshaled mesh as it is, and needs no copy.
 fn set_lows(lows: Vec<Arc<BakeMesh>>, average_sources: bool) -> Vec<Arc<BakeMesh>> {
     if !average_sources || lows.len() < 2 {
         return lows;
@@ -485,7 +485,7 @@ fn set_lows(lows: Vec<Arc<BakeMesh>>, average_sources: bool) -> Vec<Arc<BakeMesh
 
 // Everything a shader bake collects between Cycles shading a socket and the output textures being composed. Cycles
 // shades one socket at a time, and the modal loop passes each one on as it finishes, but composition needs all of them
-// at once. So the resolved buffers stay here, and do not go back to Python to be marshalled again for each output.
+// at once. So the resolved buffers stay here, and do not go back to Python to be marshaled again for each output.
 //
 // Composition packs, dilates once, then encodes. Dilating each source separately would cost
 // more and be wrong, since a constant channel has no validity mask of its own to dilate from.
@@ -560,7 +560,7 @@ impl OutputBake {
         Ok(())
     }
 
-    // Nothing goes to Cycles and nothing is rasterised, but the source is still a
+    // Nothing goes to Cycles and nothing is rasterized, but the source is still a
     // full-resolution image and not a single texel, because packing needs matching sizes.
     fn add_constant(&mut self, key: String, value: (f32, f32, f32)) {
         let image = shade::constant(
@@ -601,10 +601,10 @@ impl OutputBake {
 
     // One output texture: compose, dilate, encode. If nothing is assigned to alpha, the PNG has three channels.
     //
-    // `normal_key` names the source that holds tangent-space vectors and not colours. It
+    // `normal_key` names the source that holds tangent-space vectors and not colors. It
     // decides both parts of the convention: the seam fill expresses those values against the
     // new basis instead of copying them, and the channel flips apply to the channels that read
-    // the source. An output that does not use the source is only colours, and neither applies.
+    // the source. An output that does not use the source is only colors, and neither applies.
     #[pyo3(signature = (output_path, channels, bit_depth = 8, srgb = false, normal_key = None, dither = 0))]
     fn write(
         &self,
@@ -642,7 +642,7 @@ impl OutputBake {
         } else {
             Layout::Rgba
         };
-        let space = if srgb { ColourSpace::Srgb } else { ColourSpace::Linear };
+        let space = if srgb { ColorSpace::Srgb } else { ColorSpace::Linear };
         let normal_key = normal_key.unwrap_or_default();
 
         // An output texture is a separate piece of work, so it reports its own dilation and
@@ -698,7 +698,7 @@ impl OutputBake {
         specs: &[compose::Channel; CHANNELS],
         output_path: &str,
         bit_depth: u8,
-        space: ColourSpace,
+        space: ColorSpace,
         layout: Layout,
         normal_key: &str,
         dither: Dither,
@@ -778,7 +778,7 @@ pub fn bvh_cache_usage() -> Option<(usize, u64)> {
 // tile is allocated, resolved and freed inside the loop, because a full-resolution float target per map would
 // take gigabytes of video memory across a large set, where a tile's buffers take tens of megabytes on the host.
 //
-// Dilation, range normalisation and encoding all run afterwards on the host, over the assembled buffers.
+// Dilation, range normalization and encoding all run afterwards on the host, over the assembled buffers.
 pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progress) -> Result<BakeOutcome, String> {
     timing::reset();
 
@@ -830,7 +830,7 @@ pub fn bake(groups: &[BakeGroupInput], settings: &BakeSettings, progress: &Progr
         return Err(failure(BakeError::NoTriangles));
     }
 
-    // The cube the position map is normalised to, over every high-poly in the set:
+    // The cube the position map is normalized to, over every high-poly in the set:
     // one texture set has one frame, so a group cannot have a cube of its own. It is
     // only measured if the map is requested, because it reads every high-poly vertex.
     if settings.maps.contains(&MapKind::Position) {
@@ -1048,7 +1048,7 @@ struct Pass<'a> {
     painted: &'a PaintSurfaces,
     palettes: &'a Palettes,
     // Whether a transfer map is in the set, and so whether the group's
-    // high-polys upload their marshalled attribute beside their normals.
+    // high-polys upload their marshaled attribute beside their normals.
     attributes: bool,
     // The hull this group's exposure is measured against: the set's, or the group's own if the group is isolated.
     hull: Option<&'a Hull>,
@@ -1204,8 +1204,8 @@ fn trace_set(
         }
     };
 
-    // The set's ID colours, once for the whole bake for the same reason. With each group's
-    // own numbering, two groups would give the same colour to two different things.
+    // The set's ID colors, once for the whole bake for the same reason. With each group's
+    // own numbering, two groups would give the same color to two different things.
     let palettes = Palettes::open(engine.device, &material_palette(inputs), &object_palette(inputs));
     let palettes = match palettes {
         Ok(palettes) => palettes,
@@ -1255,7 +1255,7 @@ fn trace_groups(
     progress: &Progress,
 ) -> Result<(), String> {
     // Where this group's objects start in the set's numbering, which
-    // an object ID map reads: two groups must not share a colour.
+    // an object ID map reads: two groups must not share a color.
     let mut object_base = 0u32;
     // The same, for the UV charts that the curvature pass differentiates within.
     let mut chart_base = 0u32;
@@ -1335,7 +1335,7 @@ fn trace_group(
     let held = Uploads::open(engine.device, inputs, pass)?;
     let traced = trace_tiles(engine, inputs, pass, &held, sheets, stats, progress);
 
-    // Only for a group that finished: a cancelled or failed group has counted some of its tiles
+    // Only for a group that finished: a canceled or failed group has counted some of its tiles
     // and not the others, and a partial count in a warning about the cage is worse than no count.
     if traced.is_ok() {
         let counted = held.counts.read(engine.device);
@@ -1372,14 +1372,14 @@ fn trace_tiles(
     progress: &Progress,
 ) -> Result<(), String> {
     for tile in pass.tiles {
-        if progress.is_cancelled() {
-            return Err(failure(BakeError::Cancelled));
+        if progress.is_canceled() {
+            return Err(failure(BakeError::Canceled));
         }
 
         let visibility = {
             let _timed = timing::scope(Phase::Raster);
 
-            raster::rasterise(engine.device, &held.uv, *tile)?
+            raster::rasterize(engine.device, &held.uv, *tile)?
         };
 
         tally_tile(&visibility, inputs);
@@ -1496,15 +1496,15 @@ fn resolve_tile(
     // The bevel runs after every gather and before every resolve, which
     // is why it is its own pass and not the end of the projection.
     //
-    // A bevelled normal tilts the hemisphere the gather is built around, and part of a tilted hemisphere points
-    // below the face the hit is on. Those rays go into the solid and come back blocked, darkening a convex edge
-    // by a few percent, where a modelled chamfer would lose nothing. Running the bevel after the gather avoids
-    // this: the gather sees the surface as modelled, and everything after it sees the rounded normal.
+    // A beveled normal tilts the hemisphere the gather is built around, and part of a tilted hemisphere points
+    // below the face the hit is on. Those rays go into the solid and come back blocked, darkening a convex
+    // edge by a few percent, where a modeled chamfer would lose nothing. Running the bevel after the gather
+    // avoids this: the gather sees the surface as modeled, and everything after it sees the rounded normal.
     //
     // It rewrites the buffer in place, so running it this late costs no memory.
     if pass.bevel.is_wanted() {
         let _timed = timing::scope(Phase::Project);
-        let bevelled = bevel_pass::bevel(
+        let beveled = bevel_pass::bevel(
             device,
             pass.scene,
             &held.attributes,
@@ -1513,7 +1513,7 @@ fn resolve_tile(
             &pass.bevel,
         );
 
-        if let Err(error) = bevelled {
+        if let Err(error) = beveled {
             free_gathers(device, gathered, widened, crossed);
             projections.free(device);
 
@@ -1737,13 +1737,13 @@ fn write_set(
     {
         progress.set_stage(STAGE_WRITING, index as u32);
 
-        if kind.needs_normalising() {
-            let extent = maps::normalise_heights(&mut image.pixels, &image.valid, CHANNELS, options.height_extent);
+        if kind.needs_normalizing() {
+            let extent = maps::normalize_heights(&mut image.pixels, &image.valid, CHANNELS, options.height_extent);
 
             stats.height_extent = Some(extent);
         }
 
-        // Reported and not measured here: the resolve has already normalised to it, and
+        // Reported and not measured here: the resolve has already normalized to it, and
         // the panel needs the value that reproduces this bake when entered manually.
         if *kind == MapKind::Position {
             stats.position_scale = Some(
@@ -1842,7 +1842,7 @@ mod tests {
             ..Default::default()
         };
 
-        // This is what marshalling does, and the reason the weld is needed: the
+        // This is what marshaling does, and the reason the weld is needed: the
         // normals are derived per object, so neither slab can see the other.
         mesh.vertex_averaged_normals = average::averaged_normals(&mesh.vertex_positions, &mesh.triangle_vertices);
 
@@ -1853,7 +1853,7 @@ mod tests {
     fn welding_across_sources_gives_two_objects_one_normal_along_the_edge_they_share() {
         let lows = vec![slab(0.0, 0.0, 1.0, 1.0), slab(1.0, 1.0, 2.0, 0.0)];
 
-        // Marshalled separately, the two disagree at the join, which is the gap between
+        // Marshaled separately, the two disagree at the join, which is the gap between
         // ray directions appearing at an object boundary instead of at a hard edge.
         assert!(lows[0].vertex_averaged_normals[3].dot(lows[1].vertex_averaged_normals[0]) < 0.99);
 

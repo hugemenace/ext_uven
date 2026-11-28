@@ -21,16 +21,16 @@ import shared.bake;
 import shared.gpu;
 
 
-// Where on the high-poly each texel's ray hit, normalised to a cube centred on the high-poly's bounds. One scale
+// Where on the high-poly each texel's ray hit, normalized to a cube centered on the high-poly's bounds. One scale
 // for all three axes (`maps::position_scale`): a separate remap per axis would fill every channel whatever the
 // proportions are, and could not be inverted back to a point without all three sizes, none of which the map holds.
 //
-// The host also provides the centre, and it is the centre after the axis convention:
+// The host also provides the center, and it is the center after the axis convention:
 // a convention that negates an axis swaps that end of the box, and the remap must
 // follow it, or the channel's gradient would run backwards against its own bounds.
 
 
-// A bake set with no size at all has no cube to normalise to, so the result is mid-grey, and not a division by zero.
+// A bake set with no size at all has no cube to normalize to, so the result is mid-gray, and not a division by zero.
 static const float MINIMUM_SCALE = 1.17549435e-38;
 
 
@@ -43,11 +43,11 @@ struct ResolveSettings {
     uint axis;
     // Whether the map is written in the object's own frame or left in world space.
     uint space;
-    // The cube the map is normalised to: its centre, already through the axis
+    // The cube the map is normalized to: its center, already through the axis
     // convention, and the side that `maps::position_scale` measured or the user entered.
-    float centre_x;
-    float centre_y;
-    float centre_z;
+    float center_x;
+    float center_y;
+    float center_z;
     float scale;
     // `MapOptions::object_from_world`, a 3 × 4 row-major transform as twelve floats. It is
     // the point transform, including translation, unlike the normal resolve's transform.
@@ -82,13 +82,13 @@ float3 into_axis(float3 vector) {
 }
 
 
-// Maps a coordinate into 0-1 within the cube around `centre`.
-float centred(float value, float centre) {
+// Maps a coordinate into 0-1 within the cube around `center`.
+float centered(float value, float center) {
     if (!isfinite(settings.scale) || settings.scale <= MINIMUM_SCALE) {
         return 0.5;
     }
 
-    return clamp((value - centre) / settings.scale + 0.5, 0.0, 1.0);
+    return clamp((value - center) / settings.scale + 0.5, 0.0, 1.0);
 }
 
 
@@ -148,9 +148,9 @@ void main(uint3 id: SV_DispatchThreadID) {
 
     float3 point = into_axis(found * (1.0 / weight));
 
-    pixels[base] = centred(point.x, settings.centre_x);
-    pixels[base + 1] = centred(point.y, settings.centre_y);
-    pixels[base + 2] = centred(point.z, settings.centre_z);
+    pixels[base] = centered(point.x, settings.center_x);
+    pixels[base + 1] = centered(point.y, settings.center_y);
+    pixels[base + 2] = centered(point.z, settings.center_z);
     pixels[base + 3] = 1.0;
     valid[id.x] = 1;
 }

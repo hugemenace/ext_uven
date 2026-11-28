@@ -103,7 +103,7 @@ struct Demand {
     texel_area: f64,
     perimeter: f64,
     // Islands whose UV area is fixed and not their texel area: the locked islands, which
-    // cannot be rescaled, and any island with no measurable density to normalise. Their
+    // cannot be rescaled, and any island with no measurable density to normalize. Their
     // texel footprint grows with the image, so they enter the bound as a fraction of it.
     fixed_fraction: f64,
 }
@@ -174,9 +174,9 @@ fn polygon_area(points: &[Vec2]) -> f64 {
     (total * 0.5).abs()
 }
 
-// A locked island placed outside the tile is clipped away and not rasterised, so counting its whole UV
+// A locked island placed outside the tile is clipped away and not rasterized, so counting its whole UV
 // area against the image would overstate what it takes, and an overstatement rejects a size that would
-// have fit. Clipping is exact, and unlike a rasterised count, it does not depend on the resolution.
+// have fit. Clipping is exact, and unlike a rasterized count, it does not depend on the resolution.
 fn tile_area(set: &IslandSet, island: &Island) -> f64 {
     island
         .triangles
@@ -207,7 +207,7 @@ fn demand(set: &IslandSet, settings: &PackSettings, blueprint: &plan::PackPlan) 
         let island = &set.islands[index];
         demand.islands += 1;
 
-        // An island with no 3D area cannot be normalised and keeps the scale it arrived
+        // An island with no 3D area cannot be normalized and keeps the scale it arrived
         // with, so its UV area is the fixed quantity, exactly as for a locked island.
         if island.uv_area > 0.0 && island.area_3d > 0.0 {
             let ratio = island.area_3d as f64 / island.uv_area as f64;
@@ -422,7 +422,7 @@ fn evaluate(
 // If the time runs out during the search, the tiers that were tested stay on the report and
 // nothing is said about the others, so no size is reported as the winner without a trial.
 fn expired(settings: &SolveSettings, started: Instant, progress: &Progress) -> bool {
-    if progress.is_cancelled() {
+    if progress.is_canceled() {
         return true;
     }
 
@@ -550,7 +550,7 @@ pub fn solve(
         return Err(PackError::NoIslands);
     }
 
-    // Only normalisation to an absolute target under Preserve gives a well-defined
+    // Only normalization to an absolute target under Preserve gives a well-defined
     // problem. In every other combination, an island's texel area grows with the image,
     // so the fill is the same for every candidate, and there is no winner to find.
     if !settings.normalize_density
@@ -992,8 +992,8 @@ mod properties {
         (set, options, solve_options)
     }
 
-    // One island's exact footprint on a candidate image: rasterised at the scale
-    // density normalisation gave it, then dilated by the padding. This is the quantity
+    // One island's exact footprint on a candidate image: rasterized at the scale
+    // density normalization gave it, then dilated by the padding. This is the quantity
     // `required` approximates, computed in the one way that is not an approximation.
     fn dilated_cells(set: &IslandSet, island: &Island, scale: f32, cells: Grid) -> u64 {
         let grid = Vec2::new(cells.width as f32, cells.height as f32);

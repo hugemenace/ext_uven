@@ -100,7 +100,7 @@ fn tilted(height: f32) -> BakeMesh {
             Vec3::new(1.0, 1.0, -height),
             Vec3::new(0.0, 1.0, -height),
         ],
-        Vec3::new(0.0, 2.0 * height, 1.0).normalised(),
+        Vec3::new(0.0, 2.0 * height, 1.0).normalized(),
     )
 }
 
@@ -155,7 +155,7 @@ fn bake_map(
 
     let tile = Tile::full(settings.width, settings.height);
     let uv = raster::upload(&mut device, &low.corner_uvs, &low.triangle_loops, settings).expect("the UV triangles");
-    let visibility = raster::rasterise(&mut device, &uv, tile).expect("the visibility buffer");
+    let visibility = raster::rasterize(&mut device, &uv, tile).expect("the visibility buffer");
     let surface = project::upload_low(&mut device, low).expect("the low poly");
     let attributes =
         project::upload_high(&mut device, highs, &placements, kind.needs_attribute()).expect("the high poly");
@@ -180,19 +180,17 @@ fn bake_map(
     )
     .expect("the projection pass");
     // Sized from the fixture and not from the set, which is what `job.rs` does
-    // with the real palette: a slot with no colour still gets the generated hue.
+    // with the real palette: a slot with no color still gets the generated hue.
     let slots = highs
         .iter()
         .flat_map(|high| high.polygon_materials.iter())
-        .fold(options.material_colours.len(), |slots, material| {
+        .fold(options.material_colors.len(), |slots, material| {
             slots.max((*material).max(0) as usize + 1)
         });
     let palettes = Palettes::open(
         &mut device,
-        &(0..slots)
-            .map(|slot| maps::id_colour(options, slot))
-            .collect::<Vec<_>>(),
-        &(0..highs.len()).map(maps::hue_colour).collect::<Vec<_>>(),
+        &(0..slots).map(|slot| maps::id_color(options, slot)).collect::<Vec<_>>(),
+        &(0..highs.len()).map(maps::hue_color).collect::<Vec<_>>(),
     )
     .expect("the ID palettes");
     let hull = (kind == MapKind::Exposure).then(|| HullBuffers::open(&mut device, &Hull::of(highs)).expect("the hull"));
@@ -247,12 +245,12 @@ fn a_coplanar_high_poly_bakes_to_exactly_the_flat_normal() {
 
 // The other half of that: a constant tilted high-poly, so the map has a value that the flat
 // case could not have produced by chance. The plane through (0, 0, ¼) and (0, 1, −¼) contains
-// (1, 0, 0) and (0, 1, −½), so its normal is (0, ½, 1) normalised. The low-poly's basis is the
+// (1, 0, 0) and (0, 1, −½), so its normal is (0, ½, 1) normalized. The low-poly's basis is the
 // world axes, so the tangent-space normal is that same vector, and the encoding is `n × ½ + ½`.
 #[test]
 fn a_tilted_high_poly_bakes_to_its_own_normal() {
     let height = 0.25;
-    let normal = Vec3::new(0.0, 2.0 * height, 1.0).normalised();
+    let normal = Vec3::new(0.0, 2.0 * height, 1.0).normalized();
     let high = plane(
         [
             Vec3::new(0.0, 0.0, height),
@@ -293,7 +291,7 @@ fn a_tilted_high_poly_bakes_to_its_own_normal() {
 #[test]
 fn the_directx_profile_flips_green_and_leaves_the_rest() {
     let height = 0.25;
-    let normal = Vec3::new(0.0, 2.0 * height, 1.0).normalised();
+    let normal = Vec3::new(0.0, 2.0 * height, 1.0).normalized();
     let corners = [
         Vec3::new(0.0, 0.0, height),
         Vec3::new(1.0, 0.0, height),
@@ -392,8 +390,8 @@ fn two_high_poly_instances_each_contribute_their_own_normal() {
     // Two coplanar halves, tilted in opposite directions. Nothing overlaps, so a texel's position decides which half it
     // reads, and reading the wrong instance's base would give it the other half's normal, or a triangle out of range.
     let tilt = 0.25;
-    let left_normal = Vec3::new(2.0 * tilt, 0.0, 1.0).normalised();
-    let right_normal = Vec3::new(-2.0 * tilt, 0.0, 1.0).normalised();
+    let left_normal = Vec3::new(2.0 * tilt, 0.0, 1.0).normalized();
+    let right_normal = Vec3::new(-2.0 * tilt, 0.0, 1.0).normalized();
 
     let left = plane(
         [
@@ -441,8 +439,8 @@ fn two_high_poly_instances_each_contribute_their_own_normal() {
     }
 }
 
-// The height at a texel is computed from the fixture: `tilted` runs from +h at v = 0 to −h at
-// v = 1, so a texel centred at v reads h × (1 − 2v). The resolve writes it raw, in scene units
+// The height at a texel is computed from the fixture: `tilted` runs from +h at v = 0 to −h at v
+// = 1, so a texel centered at v reads h × (1 − 2v). The resolve writes it raw, in scene units
 // and not 0-1, because the fit belongs to the whole image and runs once the image exists.
 #[test]
 fn a_tilted_high_poly_reads_its_own_signed_distance_as_the_height() {
@@ -489,7 +487,7 @@ fn a_coplanar_high_poly_reads_a_height_of_exactly_zero() {
 fn an_object_space_normal_in_world_space_is_the_hit_normal_encoded() {
     let tilt = 0.25;
     let high = tilted(tilt);
-    let normal = Vec3::new(0.0, 2.0 * tilt, 1.0).normalised();
+    let normal = Vec3::new(0.0, 2.0 * tilt, 1.0).normalized();
     let settings = RasterSettings::new(8, 8, 2);
     let options = MapOptions {
         normal_space: Space::World,
@@ -518,7 +516,7 @@ fn an_object_space_normal_in_world_space_is_the_hit_normal_encoded() {
 fn an_object_space_normal_takes_the_objects_frame_and_the_axis_convention() {
     let tilt = 0.25;
     let high = tilted(tilt);
-    let normal = Vec3::new(0.0, 2.0 * tilt, 1.0).normalised();
+    let normal = Vec3::new(0.0, 2.0 * tilt, 1.0).normalized();
     let settings = RasterSettings::new(8, 8, 2);
     // The transpose of a quarter turn about Z, which is what `object_transforms` gives the bake for
     // an object rotated that way: a direction comes back through the transpose of the linear part.
@@ -548,8 +546,8 @@ fn an_object_space_normal_takes_the_objects_frame_and_the_axis_convention() {
     }
 }
 
-// The position map's whole behaviour in one fixture: a unit plane at the origin has a cube of side
-// one centred on (½, ½, 0), so a texel's red and green are its own UV, and blue is the middle of
+// The position map's whole behavior in one fixture: a unit plane at the origin has a cube of side
+// one centered on (½, ½, 0), so a texel's red and green are its own UV, and blue is the middle of
 // the channel. Anything that lost the centring or the scale reads a different value at every texel.
 #[test]
 fn a_unit_plane_bakes_its_own_uv_as_the_position() {
@@ -637,7 +635,7 @@ fn settings(maps: Vec<MapKind>, paths: Vec<PathBuf>, resolution: u32, ssaa: u32)
         position_scale: None,
         derivative_scale: 1.0,
         id_source: 0,
-        material_colours: Vec::new(),
+        material_colors: Vec::new(),
         object_from_world: Affine::IDENTITY,
         object_normals_from_world: Affine::IDENTITY,
         bent_tangent_space: false,
@@ -717,7 +715,7 @@ fn decoded(path: &PathBuf) -> (u32, u32, usize, Vec<f32>) {
     let channels = match info.color_type {
         png::ColorType::Rgba => 4,
         png::ColorType::GrayscaleAlpha => 2,
-        other => panic!("unexpected colour type {other:?}"),
+        other => panic!("unexpected color type {other:?}"),
     };
     let row = info.width as usize * channels;
     let mut pixels = vec![0.0; info.width as usize * info.height as usize * channels];
@@ -756,10 +754,10 @@ fn quadrant(x: (f32, f32), y: (f32, f32), normal: Vec3) -> BakeMesh {
 // another, so a quadrant read from the wrong source cannot encode to the same texel.
 fn corners() -> [Vec3; 4] {
     [
-        Vec3::new(0.4, 0.0, 1.0).normalised(),
-        Vec3::new(0.0, 0.4, 1.0).normalised(),
-        Vec3::new(-0.4, 0.0, 1.0).normalised(),
-        Vec3::new(0.0, -0.4, 1.0).normalised(),
+        Vec3::new(0.4, 0.0, 1.0).normalized(),
+        Vec3::new(0.0, 0.4, 1.0).normalized(),
+        Vec3::new(-0.4, 0.0, 1.0).normalized(),
+        Vec3::new(0.0, -0.4, 1.0).normalized(),
     ]
 }
 
@@ -848,7 +846,7 @@ fn an_unoccluded_surface_bakes_to_white_through_the_whole_chain() {
     assert_eq!(
         (width, height, channels),
         (64, 64, 2),
-        "a scalar map is grey plus alpha"
+        "a scalar map is gray plus alpha"
     );
 
     for (index, texel) in pixels.chunks(channels).enumerate() {
@@ -964,8 +962,8 @@ fn two_maps_come_out_of_one_trace() {
 }
 
 #[test]
-fn a_cancelled_bake_stops_without_writing() {
-    let path = scratch("cancelled");
+fn a_canceled_bake_stops_without_writing() {
+    let path = scratch("canceled");
     let groups = [group(flat(0.0), vec![flat(0.0)])];
     let settings = settings(vec![MapKind::NormalTangent], vec![path.clone()], 64, 2);
 
@@ -977,13 +975,13 @@ fn a_cancelled_bake_stops_without_writing() {
 
     let progress = Progress::default();
 
-    progress.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
+    progress.canceled.store(true, std::sync::atomic::Ordering::Relaxed);
 
     let _held = baking();
-    let message = job::bake(&groups, &settings, &progress).expect_err("a cancelled bake");
+    let message = job::bake(&groups, &settings, &progress).expect_err("a canceled bake");
 
-    assert_eq!(message, "cancelled");
-    assert!(!path.exists(), "a cancelled bake wrote a file");
+    assert_eq!(message, "canceled");
+    assert!(!path.exists(), "a canceled bake wrote a file");
 }
 
 // The last stage a finished bake reports is the last map being written, after every tile was traced.
@@ -1012,7 +1010,7 @@ fn a_finished_bake_reports_writing_its_last_map() {
 }
 
 #[test]
-fn every_map_in_the_catalogue_bakes_in_one_set() {
+fn every_map_in_the_catalog_bakes_in_one_set() {
     let kinds = [
         MapKind::NormalTangent,
         MapKind::NormalObject,
@@ -1051,7 +1049,7 @@ fn every_map_in_the_catalogue_bakes_in_one_set() {
         return;
     };
 
-    let outcome = outcome.expect("every map in the catalogue");
+    let outcome = outcome.expect("every map in the catalog");
 
     assert_eq!(outcome.output_paths.len(), kinds.len());
 
@@ -1098,14 +1096,14 @@ fn a_neutral_pair_of_maps_bakes_exactly_as_no_maps_at_all() {
     );
 }
 
-// The image size these tests bake at, and why it is also the painted maps' width: a subtexel centre
-// of a 32-wide image at one sample is `(x + ½)/32`, exactly the centre of texel `x` of a 32-wide map.
+// The image size these tests bake at, and why it is also the painted maps' width: a subtexel center
+// of a 32-wide image at one sample is `(x + ½)/32`, exactly the center of texel `x` of a 32-wide map.
 // So a hard split in the map is a hard split on the image, with no bilinear ramp between the halves.
 const PAINTED: usize = 32 * 32;
 const HALF: usize = PAINTED / 2;
 
 // A map that is `low` over the left half of the image and `high` over the
-// right, at the one width that puts a texel centre under every subtexel centre.
+// right, at the one width that puts a texel center under every subtexel center.
 fn split_map(low: f32, high: f32) -> Arc<PaintMap> {
     let values = (0..32).map(|x| if x < 16 { low } else { high }).collect();
 
@@ -1165,7 +1163,7 @@ fn the_skew_map_blends_between_the_face_normal_and_the_cage_normal() {
     let mut low = flat(0.0);
 
     // 45° off the face, toward +Y. The geometric normal stays +Z.
-    low.vertex_averaged_normals = vec![Vec3::new(0.0, 1.0, 1.0).normalised(); 4];
+    low.vertex_averaged_normals = vec![Vec3::new(0.0, 1.0, 1.0).normalized(); 4];
 
     // A patch of ceiling at z = 1.1, over y ∈ [1.1, 2.1], past the low-poly, which spans y ∈ [0, 1]. A ray
     // leaving along the averaged normal from an offset of 2.0 hits it at y + 1.1, inside the patch, for every
@@ -1214,7 +1212,7 @@ fn a_neutral_skew_map_leaves_the_rays_on_the_cage_normal() {
     let white_path = scratch("white-skew");
     let mut low = flat(0.0);
 
-    low.vertex_averaged_normals = vec![Vec3::new(0.0, 1.0, 1.0).normalised(); 4];
+    low.vertex_averaged_normals = vec![Vec3::new(0.0, 1.0, 1.0).normalized(); 4];
 
     let groups = [group(low, vec![tilted(0.25)])];
 
@@ -1286,7 +1284,7 @@ fn square(z: f32) -> [Vec3; 4] {
 }
 
 // The high-poly covers only the left half of the surface, so the image divides into rays that
-// find it and rays that do not. At 16 texels and 2× AA, the subtexel centres are at (i + ½)/32,
+// find it and rays that do not. At 16 texels and 2× AA, the subtexel centers are at (i + ½)/32,
 // so columns 0–15 are under it and 16–31 are not: 512 rays each way, with no ray on the boundary.
 fn half_covered() -> BakeMesh {
     let mut high = flat(0.0);
@@ -1421,9 +1419,9 @@ fn the_bake_reports_a_phase_for_every_stage_it_ran() {
 
 // The part of the height map that only exists once the whole image does: the fit. The
 // tilted fixture reaches ±¼, so the extent it reports is ¼, and the encoding puts the
-// low-poly's own surface at exactly grey, whatever that number turned out to be.
+// low-poly's own surface at exactly gray, whatever that number turned out to be.
 #[test]
-fn an_auto_fitted_height_map_reports_its_extent_and_puts_the_surface_at_grey() {
+fn an_auto_fitted_height_map_reports_its_extent_and_puts_the_surface_at_gray() {
     let path = scratch("height-fit");
     let tilt = 0.25;
     let groups = [group(flat(0.0), vec![tilted(tilt)])];
@@ -1435,7 +1433,7 @@ fn an_auto_fitted_height_map_reports_its_extent_and_puts_the_surface_at_grey() {
 
     let outcome = outcome.expect("the height bake");
 
-    // The fit is over the texels, whose centres are half a texel inside the image, so a
+    // The fit is over the texels, whose centers are half a texel inside the image, so a
     // fixture reaching ±tilt at the edge reads slightly less than that. The value is
     // computed from the resolution, and is not a tolerance around the fixture's own number.
     let reached = tilt * (1.0 - 1.0 / 64.0);
@@ -1444,10 +1442,10 @@ fn an_auto_fitted_height_map_reports_its_extent_and_puts_the_surface_at_grey() {
 
     let (width, height, channels, pixels) = decoded(&path);
 
-    assert_eq!(channels, 2, "a scalar map is written grey plus alpha");
+    assert_eq!(channels, 2, "a scalar map is written gray plus alpha");
 
     // The fixture is linear in v and symmetric about the middle, so the two rows on either side
-    // of the middle are the same distance from grey, and the ends reach the ends of the range.
+    // of the middle are the same distance from gray, and the ends reach the ends of the range.
     let value = |x: u32, y: u32| pixels[(y as usize * width as usize + x as usize) * channels];
     let middle = height / 2;
 
@@ -1464,7 +1462,7 @@ fn an_auto_fitted_height_map_reports_its_extent_and_puts_the_surface_at_grey() {
     );
 }
 
-// The position map through the whole bake, which is where the cube it normalises to is measured. A unit plane's
+// The position map through the whole bake, which is where the cube it normalizes to is measured. A unit plane's
 // cube is one unit on a side, and the reported value is the one that reproduces the bake when entered manually.
 #[test]
 fn a_position_bake_measures_its_cube_off_the_high_poly_and_reports_it() {
@@ -1491,7 +1489,7 @@ fn a_position_bake_measures_its_cube_off_the_high_poly_and_reports_it() {
 
     assert_eq!(outcome.position_scale, Some(2.0));
 
-    // The low-poly spans x ∈ [0, 1] of a cube two wide centred on x = 1, so red runs from 0 to ½ across the image and
+    // The low-poly spans x ∈ [0, 1] of a cube two wide centered on x = 1, so red runs from 0 to ½ across the image and
     // does not fill it: the map is a position in the high-poly's box, and half of that box has no low-poly over it.
     let (width, _, channels, pixels) = decoded(&path);
     let red = |x: u32, y: u32| pixels[(y as usize * width as usize + x as usize) * channels];
@@ -1651,7 +1649,7 @@ fn a_barrel_reads_the_mean_curvature_of_its_own_radius() {
 
 // Two low-poly quads whose UV islands are side by side on the image with nothing between them, and
 // whose surfaces are a hundredth of a unit apart in world space. The left island covers u ∈ [0, ½]
-// and the right one the rest, so the texels on either side of the middle column are neighbours by
+// and the right one the rest, so the texels on either side of the middle column are neighbors by
 // every world-space measure. The hundredth is a real gap, so the two quads share no edge and so no
 // chart, which is the only thing that can reject the step (`geom::adjacency::chart_ids`).
 fn paired_islands() -> BakeMesh {
@@ -1709,7 +1707,7 @@ fn paired_islands() -> BakeMesh {
 }
 
 // The world-space gap between the two islands' quads, and the reason they are two charts: at a
-// hundredth of a unit, they are neighbours by any distance test, and separate by connectivity.
+// hundredth of a unit, they are neighbors by any distance test, and separate by connectivity.
 const GAP: f32 = 0.01;
 
 // Where the barrel's rim is, which is where the flat island beside it is placed, so the two surfaces
@@ -1722,7 +1720,7 @@ const RIM: f32 = 0.3 - 1.0 + 0.866_025_4;
 // is the bright rim along every island edge, and the chart ID removes it. The turn is inside the crease check's
 // 60° on purpose, so this test fails if the chart check stops working, even though another check exists.
 #[test]
-fn a_neighbouring_island_does_not_put_a_rim_on_this_one() {
+fn a_neighboring_island_does_not_put_a_rim_on_this_one() {
     let path = scratch("curvature-paired-islands");
     let flat_high = plane(
         [
@@ -1922,7 +1920,7 @@ fn a_floor_at_a_known_depth_reads_twice_that_over_the_reach() {
     let (width, _, channels, pixels) = decoded(&path);
     let expected = 1.0 - 2.0 * depth / reach;
 
-    assert_eq!(channels, 2, "a scalar map is written grey plus alpha");
+    assert_eq!(channels, 2, "a scalar map is written gray plus alpha");
 
     for y in [8, 32, 56] {
         for x in [8, 32, 56] {
@@ -1995,7 +1993,7 @@ fn two_materials_bake_to_their_own_generated_hues() {
 
     let (width, _, channels, pixels) = decoded(&path);
     let texel = |x: usize, y: usize| &pixels[(y * width as usize + x) * channels..][..3];
-    let expected = [maps::hue_colour(0), maps::hue_colour(1)];
+    let expected = [maps::hue_color(0), maps::hue_color(1)];
 
     assert_ne!(expected[0], expected[1], "two slots must not share a hue");
 
@@ -2011,7 +2009,7 @@ fn two_materials_bake_to_their_own_generated_hues() {
         }
     }
 
-    // The boundary is sharp: the two texels on either side of it are the two slot colours and
+    // The boundary is sharp: the two texels on either side of it are the two slot colors and
     // nothing between them, which is the reason the resolve uses the mode and not the mean.
     for texel in [texel(31, 32), texel(32, 32)] {
         let matches = expected
@@ -2023,7 +2021,7 @@ fn two_materials_bake_to_their_own_generated_hues() {
 }
 
 #[test]
-fn the_viewport_source_bakes_blenders_own_material_colours() {
+fn the_viewport_source_bakes_blenders_own_material_colors() {
     let path = scratch("material-id-viewport");
     let left = patch((0.0, 0.5), (0.0, 1.0), 0, [0.0; 4]);
     let right = patch((0.5, 1.0), (0.0, 1.0), 1, [0.0; 4]);
@@ -2031,7 +2029,7 @@ fn the_viewport_source_bakes_blenders_own_material_colours() {
     let mut settings = settings(vec![MapKind::MaterialId], vec![path.clone()], 64, 2);
 
     settings.id_source = 1;
-    settings.material_colours = vec![[0.25, 0.5, 0.75], [0.75, 0.25, 0.5]];
+    settings.material_colors = vec![[0.25, 0.5, 0.75], [0.75, 0.25, 0.5]];
 
     let Some(outcome) = run(&groups, &settings) else {
         return;
@@ -2054,7 +2052,7 @@ fn the_viewport_source_bakes_blenders_own_material_colours() {
 }
 
 #[test]
-fn two_objects_sharing_a_material_still_bake_to_two_colours() {
+fn two_objects_sharing_a_material_still_bake_to_two_colors() {
     let path = scratch("object-id");
     let left = patch((0.0, 0.5), (0.0, 1.0), 0, [0.0; 4]);
     let right = patch((0.5, 1.0), (0.0, 1.0), 0, [0.0; 4]);
@@ -2070,7 +2068,7 @@ fn two_objects_sharing_a_material_still_bake_to_two_colours() {
     let (width, _, channels, pixels) = decoded(&path);
     let texel = |x: usize, y: usize| &pixels[(y * width as usize + x) * channels..][..3];
 
-    for (x, expected) in [(8, maps::hue_colour(0)), (55, maps::hue_colour(1))] {
+    for (x, expected) in [(8, maps::hue_color(0)), (55, maps::hue_color(1))] {
         for (channel, expected) in expected.iter().enumerate() {
             assert!(
                 (texel(x, 32)[channel] - expected).abs() < 1e-3,
@@ -2082,7 +2080,7 @@ fn two_objects_sharing_a_material_still_bake_to_two_colours() {
 }
 
 #[test]
-fn a_marshalled_attribute_lands_on_the_low_polys_layout() {
+fn a_marshaled_attribute_lands_on_the_low_polys_layout() {
     let path = scratch("transfer");
     let left = patch((0.0, 0.5), (0.0, 1.0), 0, [0.2, 0.4, 0.6, 1.0]);
     let right = patch((0.5, 1.0), (0.0, 1.0), 1, [0.8, 0.6, 0.1, 1.0]);
@@ -2193,8 +2191,8 @@ fn a_derivative_is_its_own_tangent_normal_read_as_a_slope() {
 // model the bevel exists for. The split normals are the point: a smooth-shaded
 // high-poly has already averaged them, and there would be nothing left to round.
 fn roof() -> BakeMesh {
-    let left = Vec3::new(-1.0, 0.0, 1.0).normalised();
-    let right = Vec3::new(1.0, 0.0, 1.0).normalised();
+    let left = Vec3::new(-1.0, 0.0, 1.0).normalized();
+    let right = Vec3::new(1.0, 0.0, 1.0).normalized();
 
     BakeMesh {
         vertex_positions: vec![
@@ -2293,7 +2291,7 @@ fn curvature_reads_the_bevel_without_the_curvature_code_knowing_it_exists() {
     // at either end: a ramp across the rounding, and not a step that moved.
     let widened = (0..32).filter(|texel| (rounded[*texel] - 0.5).abs() > 1e-3).count();
 
-    assert!(widened >= 6, "the bevelled ridge is only {widened} texels wide");
+    assert!(widened >= 6, "the beveled ridge is only {widened} texels wide");
 
     for shoulder in [12, 19] {
         assert!(
@@ -2304,12 +2302,12 @@ fn curvature_reads_the_bevel_without_the_curvature_code_knowing_it_exists() {
     }
 }
 
-// The per-group path, which no single-group test can reach. Two groups share one image, one bevelled and one not,
-// and the unbevelled half must come out of that bake exactly as it does from a bake with no bevel. Both groups are
+// The per-group path, which no single-group test can reach. Two groups share one image, one beveled and one not,
+// and the unbeveled half must come out of that bake exactly as it does from a bake with no bevel. Both groups are
 // on the same ridge in world space and differ only in which half of the image their island covers, so anything
 // that leaked from one group's settings into the other's pass would show as the rounded edge appearing twice.
 #[test]
-fn a_group_at_no_radius_is_untouched_by_a_bevelled_group_beside_it() {
+fn a_group_at_no_radius_is_untouched_by_a_beveled_group_beside_it() {
     let mixed_path = scratch("bevel-mixed-set");
     let plain_path = scratch("bevel-plain-set");
     let mut mixed = [group(half(false), vec![roof()]), group(half(true), vec![roof()])];
@@ -2336,12 +2334,12 @@ fn a_group_at_no_radius_is_untouched_by_a_bevelled_group_beside_it() {
     let mixed_row = middle_row(&mixed_path);
     let plain_row = middle_row(&plain_path);
 
-    // The left half is the group that asked for no bevel. The tolerance covers the sixteen-bit quantisation
+    // The left half is the group that asked for no bevel. The tolerance covers the sixteen-bit quantization
     // of the file, not the bake: two bakes of the same geometry with the same settings write the same file.
     for texel in 0..32 {
         assert!(
             (mixed_row[texel] - plain_row[texel]).abs() < 1e-4,
-            "texel {texel} of the unbevelled group moved: {} rather than {}",
+            "texel {texel} of the unbeveled group moved: {} rather than {}",
             mixed_row[texel],
             plain_row[texel]
         );
@@ -2353,18 +2351,18 @@ fn a_group_at_no_radius_is_untouched_by_a_bevelled_group_beside_it() {
         .filter(|texel| (mixed_row[*texel] - plain_row[*texel]).abs() > 1e-3)
         .count();
 
-    assert!(turned > 0, "the bevelled group baked the same map as the plain one");
+    assert!(turned > 0, "the beveled group baked the same map as the plain one");
 }
 
-// What the bevel's order in the chain exists to ensure: an open convex edge reads 1.0, rounded or not. A modelled
+// What the bevel's order in the chain exists to ensure: an open convex edge reads 1.0, rounded or not. A modeled
 // chamfer on such an edge is the most exposed part of the object, with every direction in its hemisphere leading
 // away from the solid, so a bevel that darkens it reports occlusion that a real chamfer would not have.
 //
-// A bevelled normal tilts the hemisphere the gather is built around, and part of a tilted hemisphere
+// A beveled normal tilts the hemisphere the gather is built around, and part of a tilted hemisphere
 // points below the face the hit is on. Those rays go into the solid and come back blocked. Running
 // the bevel after the gather avoids this, and this test checks that the order holds.
 #[test]
-fn ambient_occlusion_across_a_bevelled_convex_edge_is_still_exactly_one() {
+fn ambient_occlusion_across_a_beveled_convex_edge_is_still_exactly_one() {
     let path = scratch("bevel-convex-occlusion");
     let mut groups = [group(flat(0.0), vec![roof()])];
     let mut settings = settings(vec![MapKind::AmbientOcclusion], vec![path.clone()], 32, 2);
@@ -2400,7 +2398,7 @@ fn ridges() -> BakeMesh {
 
     for pair in RIDGES.windows(2) {
         let ((x0, z0), (x1, z1)) = (pair[0], pair[1]);
-        let normal = Vec3::new(-(z1 - z0) / (x1 - x0), 0.0, 1.0).normalised();
+        let normal = Vec3::new(-(z1 - z0) / (x1 - x0), 0.0, 1.0).normalized();
         let base = mesh.vertex_positions.len() as u32;
         let corners = [
             Vec3::new(x0, 0.0, z0),
@@ -2431,7 +2429,7 @@ fn ridges() -> BakeMesh {
 }
 
 // Both modes, texel by texel, against `Hull`'s own measurement of the point each texel's ray hits. With
-// one sample per texel, the ray from the flat low-poly hits the ridges straight above the texel's centre.
+// one sample per texel, the ray from the flat low-poly hits the ridges straight above the texel's center.
 #[test]
 fn the_exposure_resolve_matches_the_hull_measured_on_the_host() {
     let high = ridges();

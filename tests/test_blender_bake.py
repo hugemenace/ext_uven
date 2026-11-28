@@ -144,7 +144,7 @@ scenes.record("maps", [[image.name, image.colorspace_settings.name, image.use_fa
     assert results["object mode"] is True
     assert results["result"] == ["FINISHED"]
     assert results["groups"] == [["lid", None, ["lid_high"]], ["panel", "panel_low", ["panel_high", "panel_high.001"]]]
-    assert all(colour_space == "Non-Color" and kept for _, colour_space, kept in results["maps"])
+    assert all(color_space == "Non-Color" and kept for _, color_space, kept in results["maps"])
     assert "Created a bake set with 2 groups and 3 high-poly meshes" in outcome.output
     assert "'lid' has no selected low-poly" in outcome.output
     assert "Stray match neither suffix and were left out" in outcome.output
@@ -281,7 +281,7 @@ scenes.record("result", scenes.call("object.uven_bake"))
     assert outcome.errors == ["Error: No maps are selected"]
 
 
-# An unsaved file has no folder for `//` to be relative to, so Bake is greyed out until the file is saved.
+# An unsaved file has no folder for `//` to be relative to, so Bake is grayed out until the file is saved.
 def test_bake_needs_a_saved_file_for_a_relative_output_folder(blender: Session, tmp_path: Path) -> None:
     script = bake_scene(tmp_path) + """
 import os
@@ -345,7 +345,7 @@ scenes.record("covered", mean_occlusion())
     assert results["covered"] < results["open"]
 
 
-# A painted map records the UV layout it was painted on, and its colour space must be
+# A painted map records the UV layout it was painted on, and its color space must be
 # Non-Color for the paint to be read as weights. The bake warns about both and still bakes.
 @NEEDS_GPU
 def test_the_bake_warns_about_a_painted_map_it_cannot_trust(blender: Session, tmp_path: Path) -> None:
@@ -388,7 +388,7 @@ with open(os.path.join(OUTPUT, profiles[0]), encoding="utf-8") as handle:
     assert "[uven] Profile written to" in outcome.output
 
 
-# A World map stores directions, and positions within a cube centred on the high-poly's bounds, so moving the
+# A World map stores directions, and positions within a cube centered on the high-poly's bounds, so moving the
 # objects together leaves it the same and only a rotation changes it. In Object space a rotation changes nothing.
 @NEEDS_GPU
 def test_only_a_rotation_changes_a_world_space_map(blender: Session, tmp_path: Path) -> None:

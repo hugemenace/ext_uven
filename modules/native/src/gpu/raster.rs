@@ -62,7 +62,7 @@ struct ResolveTile {
     texel_width: u32,
 }
 
-// One UV triangle in absolute subtexel coordinates, which is the space `conservative.rs` rasterises in.
+// One UV triangle in absolute subtexel coordinates, which is the space `conservative.rs` rasterizes in.
 //
 // 24 bytes, with offsets 0, 8 and 16, as reported by `spirv-dis src/shaders/raster_resolve.spv | grep MemberDecorate`.
 // It has three `float2` fields and not an array, because std430 gives an array of `float2` a stride of 8, and
@@ -183,11 +183,11 @@ pub fn upload(
     })
 }
 
-// Rasterises one tile, in three steps in one submit: clear, draw and resolve. The hardware
-// rasteriser is used and not triangles binned into cells in compute, because finding which
-// subtexels a triangle touches is what a rasteriser does. It does not give partial coverage,
+// Rasterizes one tile, in three steps in one submit: clear, draw and resolve. The hardware
+// rasterizer is used and not triangles binned into cells in compute, because finding which
+// subtexels a triangle touches is what a rasterizer does. It does not give partial coverage,
 // so the exact clipped area is still computed per fragment, which is the same work either way.
-pub fn rasterise(device: &mut Device, uv: &UvTriangles, tile: Tile) -> Result<Visibility, String> {
+pub fn rasterize(device: &mut Device, uv: &UvTriangles, tile: Tile) -> Result<Visibility, String> {
     let ssaa = uv.settings.ssaa;
     let subtexels = u64::from(tile.width * ssaa * tile.height * ssaa);
     let texels = u64::from(tile.width * tile.height);

@@ -47,7 +47,7 @@ fn quad() -> (Vec<Vec3>, Vec<[u32; 3]>) {
     )
 }
 
-// A second quad, a metre above the first, so a ray crossing both can tell a closest-hit
+// A second quad, a meter above the first, so a ray crossing both can tell a closest-hit
 // search from an any-hit search, and a global structure from a per-group one.
 fn raised_quad(height: f32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     let (positions, triangles) = quad();
@@ -84,7 +84,7 @@ fn a_structure_is_built_compacted_and_answers_a_ray() {
     assert_eq!(residency.len(), 1);
     assert_eq!(residency.tally(), (0, 1), "the first ask is a miss");
 
-    // Compaction, which is required and not an optimisation. A structure over two triangles is small, so the
+    // Compaction, which is required and not an optimization. A structure over two triangles is small, so the
     // check is that the compacted size is plausible, and not that it shrank as much as a dense asset's does.
     let bytes = residency.bytes();
 
@@ -95,7 +95,7 @@ fn a_structure_is_built_compacted_and_answers_a_ray() {
         .top_level(&mut device, &[key], &[0])
         .expect("the top-level structure");
 
-    // One ray into each half, from a metre up. The quad is at z = 0, so each distance is exactly 1,
+    // One ray into each half, from a meter up. The quad is at z = 0, so each distance is exactly 1,
     // and each hit position is that ray's own (x, y) at z = 0. The triangle each ray hits shows
     // that the structure indexes the geometry it was built from, and does not only hold some of it.
     let rays = [down_at(0.6, 0.2, 1.0), down_at(0.2, 0.6, 1.0)];
@@ -278,7 +278,7 @@ fn strip(quads: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
 }
 
 // Every chunk is an instance of its own, and each must answer as the object and not as its slot, or
-// an object ID map would give each chunk of one object its own colour. The quads' centres are off the
+// an object ID map would give each chunk of one object its own color. The quads' centers are off the
 // diagonals and the joins, so no ray depends on how the driver breaks a tie between two triangles.
 #[test]
 fn a_mesh_built_in_chunks_answers_every_ray_as_one_object() {

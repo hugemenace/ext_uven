@@ -22,13 +22,13 @@ import shared.gpu;
 
 
 // Any per-vertex or per-corner attribute of the high-poly, read at the hit's barycentric and
-// written onto the low-poly's layout. A vertex colour, a UV map and a float mask are all channels
-// on a domain Blender already provides, and `lib/mesh_data.py` marshals the one the bake set names.
+// written onto the low-poly's layout. A vertex color, a UV map and a float mask are all channels on
+// a domain Blender already provides, and `lib/mesh_data.py` marshals the one the bake set names.
 //
 // Mean and not mode, unlike the two ID maps: a transfer is a
 // continuous value, so averaging two values across a texel is correct.
 //
-// Written as Non-Color like every other raytraced map: Blender stores a colour attribute as linear, so the value
+// Written as Non-Color like every other raytraced map: Blender stores a color attribute as linear, so the value
 // round-trips exactly, and an image loaded back as Non-Color gives a Base Color socket the value that was on the mesh.
 
 

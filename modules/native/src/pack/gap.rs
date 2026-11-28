@@ -24,7 +24,7 @@ use crate::math::vec2::Vec2;
 use crate::pack::island::IslandSet;
 
 // Points are rounded to this many steps per unit, so the two copies of an edge that two triangles share compare equal.
-const QUANTISE_STEPS: f64 = 4096.0;
+const QUANTIZE_STEPS: f64 = 4096.0;
 
 #[derive(Clone, Copy, Debug)]
 struct Point {
@@ -58,8 +58,8 @@ pub struct Gaps {
     // The smallest distance found between two islands, or infinity if no
     // two islands came within `reach` of each other. Zero means an overlap.
     pub minimum: f64,
-    // Per island, the distance to its nearest neighbour. Infinity for an
-    // island that was not measured, or that has no neighbour within `reach`.
+    // Per island, the distance to its nearest neighbor. Infinity for an
+    // island that was not measured, or that has no neighbor within `reach`.
     pub nearest: Vec<f64>,
     pub overlapping: Vec<(u32, u32)>,
     // The smallest distance from any measured island to the image edge. Negative if an island crosses the edge.
@@ -116,10 +116,10 @@ fn inside_triangle(point: Point, triangle: [Point; 3]) -> bool {
 
 type Key = (i64, i64);
 
-fn quantise(point: Point) -> Key {
+fn quantize(point: Point) -> Key {
     (
-        (point.x * QUANTISE_STEPS).round() as i64,
-        (point.y * QUANTISE_STEPS).round() as i64,
+        (point.x * QUANTIZE_STEPS).round() as i64,
+        (point.y * QUANTIZE_STEPS).round() as i64,
     )
 }
 
@@ -132,7 +132,7 @@ fn boundary(triangles: &[[Point; 3]], island: u32) -> Vec<Segment> {
         for corner in 0..3 {
             let start = triangle[corner];
             let end = triangle[(corner + 1) % 3];
-            let (low, high) = (quantise(start), quantise(end));
+            let (low, high) = (quantize(start), quantize(end));
 
             if low == high {
                 continue;
@@ -158,7 +158,7 @@ struct Measured {
 
 // Measures a finished layout on its polygons, in texels, with no grid in between, which is how the
 // padding is defined. `uvs` is indexed like `set.uvs`. Only islands with `include` set are measured,
-// so a caller can leave out stacked members, and `reach` is how far to look for a neighbour.
+// so a caller can leave out stacked members, and `reach` is how far to look for a neighbor.
 pub fn measure(set: &IslandSet, uvs: &[Vec2], include: &[bool], width: u32, height: u32, reach: f64) -> Gaps {
     let scale = Point {
         x: width as f64,
@@ -427,14 +427,14 @@ mod tests {
     }
 
     #[test]
-    fn diagonal_neighbours_are_measured_corner_to_corner() {
+    fn diagonal_neighbors_are_measured_corner_to_corner() {
         let result = gaps(&[(100.0, 100.0, 50.0, 50.0), (162.0, 159.0, 50.0, 50.0)]);
 
         assert!((result.minimum - 15.0).abs() < 1e-3, "{}", result.minimum);
     }
 
     #[test]
-    fn a_neighbour_beyond_the_reach_is_not_reported() {
+    fn a_neighbor_beyond_the_reach_is_not_reported() {
         let result = gaps(&[(100.0, 100.0, 50.0, 50.0), (400.0, 400.0, 50.0, 50.0)]);
 
         assert!(result.minimum.is_infinite());

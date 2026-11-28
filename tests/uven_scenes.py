@@ -41,7 +41,7 @@ def fake_gpu(bake_problem: str | None = None, pack_problem: str | None = None) -
 
 
 # Separate square quads, one UV island each, laid out like the native pack tests'
-# `quad_grid`. Each quad is one square metre in 3D, so its texel density is a round number.
+# `quad_grid`. Each quad is one square meter in 3D, so its texel density is a round number.
 def quad_grid(name: str, columns: int, rows: int, size: float) -> Object:
     positions: list[tuple[float, float, float]] = []
     faces: list[tuple[int, int, int, int]] = []

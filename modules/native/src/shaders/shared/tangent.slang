@@ -25,7 +25,7 @@ module tangent;
 public static const float DEGENERATE_TANGENT = 1e-6;
 
 
-// A tangent that was lost in marshalling or in interpolation must still give an orthonormal basis,
+// A tangent that was lost in marshaling or in interpolation must still give an orthonormal basis,
 // or the encode divides by zero. Crossing with the axis most nearly perpendicular to the normal is
 // never degenerate, and is deterministic, so two texels with the same normal get the same basis.
 public float3 fallback_tangent(float3 normal) {
@@ -41,7 +41,7 @@ public float3 fallback_tangent(float3 normal) {
 }
 
 
-// The same basis as `geom/tangent.rs`: Blender's own MikkTSpace tangent, Gram-Schmidt orthonormalised
+// The same basis as `geom/tangent.rs`: Blender's own MikkTSpace tangent, Gram-Schmidt orthonormalized
 // against the interpolated normal. Tangents are never recomputed here, because Blender owns them.
 public void tangent_basis(
     float3 normal,

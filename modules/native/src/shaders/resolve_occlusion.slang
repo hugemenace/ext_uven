@@ -40,7 +40,7 @@ struct ResolveSettings {
 [[vk::binding(0, 0)]] StructuredBuffer<RasterSample> samples;
 // One value per AA sample, 0 where nothing blocked the sky and 1 where everything did.
 [[vk::binding(1, 0)]] StructuredBuffer<float> occlusions;
-// RGBA, four floats per texel, row-major from the tile's corner. Grey across RGB, which
+// RGBA, four floats per texel, row-major from the tile's corner. Gray across RGB, which
 // is how `MapKind::layout` writes a scalar map, and alpha holds the validity mask.
 [[vk::binding(2, 0)]] RWStructuredBuffer<float> pixels;
 [[vk::binding(3, 0)]] RWStructuredBuffer<uint> valid;

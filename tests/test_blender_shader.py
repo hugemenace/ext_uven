@@ -23,7 +23,7 @@ from tooling.lib.blender_session import Session, run
 from tests.bake_scenes import EIGHT_BIT_MAXIMUM, texel_values
 
 
-COLOUR = (0.2, 0.4, 0.6)
+COLOR = (0.2, 0.4, 0.6)
 
 # The sRGB transfer function's linear segment, its slope, and the power curve above it.
 SRGB_LINEAR_LIMIT = 0.0031308
@@ -44,7 +44,7 @@ panel.modifiers.new("Triangulate", "TRIANGULATE")
 material = bpy.data.materials.new("Paint")
 material.use_nodes = True
 principled = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
-principled.inputs["Base Color"].default_value = (*COLOUR, 1.0)
+principled.inputs["Base Color"].default_value = (*COLOR, 1.0)
 panel.data.materials.append(material)
 settings = bpy.context.scene.uven.shader_bake
 settings.target_object = panel
@@ -58,7 +58,7 @@ scenes.make_active([panel])
 
 
 def shader_scene(folder: Path) -> str:
-    return f"OUTPUT = {str(folder) + '/'!r}\nCOLOUR = {COLOUR!r}\n" + SHADER_SCENE
+    return f"OUTPUT = {str(folder) + '/'!r}\nCOLOR = {COLOR!r}\n" + SHADER_SCENE
 
 
 def srgb_code(value: float) -> int:
@@ -143,7 +143,7 @@ scenes.record("copies removed", sorted(material.name for material in bpy.data.ma
     assert outcome.results["sockets"] == 1
     assert outcome.results["outputs"] == 1
     assert outcome.results["copies removed"] is True
-    assert texel_values(image).tolist() == [[srgb_code(value) for value in COLOUR]]
+    assert texel_values(image).tolist() == [[srgb_code(value) for value in COLOR]]
     assert "Baked 1 texture at 16 × 16" in outcome.output
 
 
@@ -160,12 +160,12 @@ scenes.record("loaded", [image.colorspace_settings.name, image.use_fake_user])
     assert outcome.results["loaded"] == ["sRGB", True]
 
 
-# Cycles shades a linked socket, and the result must match the same colour given as a constant.
+# Cycles shades a linked socket, and the result must match the same color given as a constant.
 def test_a_linked_socket_is_shaded_by_cycles_and_the_scene_is_restored(blender: Session, tmp_path: Path) -> None:
     script = shader_scene(tmp_path) + """
 tree = material.node_tree
 rgb = tree.nodes.new("ShaderNodeRGB")
-rgb.outputs[0].default_value = (*COLOUR, 1.0)
+rgb.outputs[0].default_value = (*COLOR, 1.0)
 tree.links.new(rgb.outputs[0], principled.inputs["Base Color"])
 scene = bpy.context.scene
 before = [scene.render.engine, scene.view_settings.view_transform, scene.render.bake.margin]
@@ -185,7 +185,7 @@ scenes.record("copies removed", sorted(material.name for material in bpy.data.ma
     assert outcome.results["restored"] is True
     assert outcome.results["slot"] == "Paint"
     assert outcome.results["copies removed"] is True
-    assert texel_values(image).tolist() == [[srgb_code(value) for value in COLOUR]]
+    assert texel_values(image).tolist() == [[srgb_code(value) for value in COLOR]]
     assert "View Transform set to Standard for the bake, then restored" in outcome.output
 
 
@@ -241,7 +241,7 @@ scenes.record("result", scenes.call("object.uven_bake_shader"))
     assert outcome.errors == ["Error: panel must be triangulated. Add a Triangulate modifier to fix it"]
 
 
-# An unsaved file has no folder for `//` to be relative to, so Bake is greyed out until the file is saved.
+# An unsaved file has no folder for `//` to be relative to, so Bake is grayed out until the file is saved.
 def test_the_shader_bake_needs_a_saved_file_for_a_relative_output_folder(blender: Session, tmp_path: Path) -> None:
     script = shader_scene(tmp_path) + """
 import os

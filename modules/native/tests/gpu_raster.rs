@@ -16,9 +16,9 @@
 // Copyright (C) 2026 Tristan S. & Ian J. (Huge Menace)
 // ~~~
 
-// The visibility pass, checked against the behaviour of `raster/conservative.rs`.
+// The visibility pass, checked against the behavior of `raster/conservative.rs`.
 //
-// The CPU rasteriser is the reference, and not a recorded file. It still ships, it is still
+// The CPU rasterizer is the reference, and not a recorded file. It still ships, it is still
 // tested against its own analytic areas, and it runs here on the same fixtures, so a disagreement
 // names which subtexel and by how much, and does not need a file to be generated again.
 //
@@ -61,7 +61,7 @@ fn stacked_quads() -> (Vec<Vec2>, Vec<[u32; 3]>) {
     (uvs, triangle_loops)
 }
 
-fn rasterise(
+fn rasterize(
     uvs: &[Vec2],
     triangle_loops: &[[u32; 3]],
     settings: &RasterSettings,
@@ -75,7 +75,7 @@ fn rasterise(
 
     let mut device = Device::open().expect("the survey said this card is capable");
     let uv = raster::upload(&mut device, uvs, triangle_loops, settings).expect("the UV triangles");
-    let visibility = raster::rasterise(&mut device, &uv, tile).expect("the visibility buffer");
+    let visibility = raster::rasterize(&mut device, &uv, tile).expect("the visibility buffer");
     let samples = raster::read_back(&mut device, &visibility).expect("the readback");
     let overlaps = visibility.overlaps;
 
@@ -86,11 +86,11 @@ fn rasterise(
 }
 
 fn agrees_with_the_cpu(uvs: &[Vec2], triangle_loops: &[[u32; 3]], settings: &RasterSettings, tile: Tile) {
-    let Some((samples, overlaps)) = rasterise(uvs, triangle_loops, settings, tile) else {
+    let Some((samples, overlaps)) = rasterize(uvs, triangle_loops, settings, tile) else {
         return;
     };
 
-    let expected = conservative::rasterise(uvs, triangle_loops, settings, tile);
+    let expected = conservative::rasterize(uvs, triangle_loops, settings, tile);
 
     assert_eq!(samples.len(), expected.subtexels.len());
     assert_eq!(overlaps, expected.overlaps, "overlapping texels");
@@ -132,9 +132,9 @@ fn agrees_with_the_cpu(uvs: &[Vec2], triangle_loops: &[[u32; 3]], settings: &Ras
 }
 
 #[test]
-fn an_island_rasterises_the_way_the_cpu_rasteriser_does() {
+fn an_island_rasterizes_the_way_the_cpu_rasterizer_does() {
     // Edges at 0.213 and 0.781 of a 64² image cut through subtexels and are not on their boundaries, so most
-    // of the island's border is partly covered, and the two rasterisers have something to disagree about.
+    // of the island's border is partly covered, and the two rasterizers have something to disagree about.
     let (uvs, triangle_loops) = quad(Vec2::new(0.213, 0.117), Vec2::new(0.781, 0.669));
 
     agrees_with_the_cpu(
@@ -181,10 +181,10 @@ fn stacked_islands_pick_the_same_winner_the_cpu_does() {
     );
 }
 
-// This is why the pass is conservative at all. A sliver thinner than a subtexel passes through no sample centre, so a
-// rasteriser that tested centres would drop the whole row, and the island would lose its outermost texels to dilation.
+// This is why the pass is conservative at all. A sliver thinner than a subtexel passes through no sample center, so a
+// rasterizer that tested centers would drop the whole row, and the island would lose its outermost texels to dilation.
 #[test]
-fn a_texel_whose_centre_misses_the_island_is_still_claimed() {
+fn a_texel_whose_center_misses_the_island_is_still_claimed() {
     let uvs = vec![
         Vec2::new(0.0, 0.24),
         Vec2::new(1.0, 0.24),
@@ -194,7 +194,7 @@ fn a_texel_whose_centre_misses_the_island_is_still_claimed() {
     let triangle_loops = vec![[0, 1, 2], [0, 2, 3]];
     let settings = RasterSettings::new(8, 8, 1);
 
-    let Some((samples, _)) = rasterise(&uvs, &triangle_loops, &settings, Tile::full(8, 8)) else {
+    let Some((samples, _)) = rasterize(&uvs, &triangle_loops, &settings, Tile::full(8, 8)) else {
         return;
     };
 
@@ -202,14 +202,14 @@ fn a_texel_whose_centre_misses_the_island_is_still_claimed() {
 
     assert_eq!(
         covered, 8,
-        "one row of the image, and no centre of it is inside the sliver"
+        "one row of the image, and no center of it is inside the sliver"
     );
     assert!(samples.iter().all(|sample| sample.coverage < 1.0));
 
     agrees_with_the_cpu(&uvs, &triangle_loops, &settings, Tile::full(8, 8));
 }
 
-// A border subtexel's barycentric must be a point on the triangle, and not the extrapolated point under its centre.
+// A border subtexel's barycentric must be a point on the triangle, and not the extrapolated point under its center.
 // Otherwise the position it interpolates is off the surface, and the projection ray starts where the low-poly is not.
 #[test]
 fn border_subtexels_are_partially_covered_and_clamped_onto_the_triangle() {
@@ -218,7 +218,7 @@ fn border_subtexels_are_partially_covered_and_clamped_onto_the_triangle() {
     let (uvs, triangle_loops) = quad(Vec2::new(0.2, 0.2), Vec2::new(0.8, 0.8));
     let settings = RasterSettings::new(16, 16, 1);
 
-    let Some((samples, _)) = rasterise(&uvs, &triangle_loops, &settings, Tile::full(16, 16)) else {
+    let Some((samples, _)) = rasterize(&uvs, &triangle_loops, &settings, Tile::full(16, 16)) else {
         return;
     };
 
@@ -249,7 +249,7 @@ fn total_coverage_matches_the_uv_area() {
     let (uvs, triangle_loops) = quad(Vec2::new(0.213, 0.117), Vec2::new(0.781, 0.669));
     let settings = RasterSettings::new(64, 64, 1);
 
-    let Some((samples, _)) = rasterise(&uvs, &triangle_loops, &settings, Tile::full(64, 64)) else {
+    let Some((samples, _)) = rasterize(&uvs, &triangle_loops, &settings, Tile::full(64, 64)) else {
         return;
     };
 
@@ -264,12 +264,12 @@ fn tiling_gives_the_same_result_as_one_pass() {
     let (uvs, triangle_loops) = quad(Vec2::new(0.13, 0.07), Vec2::new(0.91, 0.83));
     let settings = RasterSettings::new(48, 48, 2);
 
-    let Some((whole, _)) = rasterise(&uvs, &triangle_loops, &settings, Tile::full(48, 48)) else {
+    let Some((whole, _)) = rasterize(&uvs, &triangle_loops, &settings, Tile::full(48, 48)) else {
         return;
     };
 
     for tile in tiles(48, 48, 16) {
-        let (part, _) = rasterise(&uvs, &triangle_loops, &settings, tile).expect("the card is capable");
+        let (part, _) = rasterize(&uvs, &triangle_loops, &settings, tile).expect("the card is capable");
 
         for y in 0..tile.height * settings.ssaa {
             for x in 0..tile.width * settings.ssaa {
@@ -300,7 +300,7 @@ fn islands_outside_the_tile_are_skipped() {
 
     let settings = RasterSettings::new(32, 32, 1);
 
-    let Some((samples, _)) = rasterise(&uvs, &triangle_loops, &settings, Tile::full(32, 32)) else {
+    let Some((samples, _)) = rasterize(&uvs, &triangle_loops, &settings, Tile::full(32, 32)) else {
         return;
     };
 
@@ -326,7 +326,7 @@ fn a_degenerate_triangle_is_dropped_without_renumbering_the_others() {
     let triangle_loops = vec![[0, 1, 2], [3, 4, 5]];
     let settings = RasterSettings::new(16, 16, 1);
 
-    let Some((samples, _)) = rasterise(&uvs, &triangle_loops, &settings, Tile::full(16, 16)) else {
+    let Some((samples, _)) = rasterize(&uvs, &triangle_loops, &settings, Tile::full(16, 16)) else {
         return;
     };
 

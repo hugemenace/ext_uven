@@ -309,7 +309,7 @@ if TYPE_CHECKING:
             position_scale: float | None = None,
             derivative_scale: float = 1.0,
             id_source: int = 0,
-            material_colours: NDArray[np.float32] | None = None,
+            material_colors: NDArray[np.float32] | None = None,
             object_from_world: NDArray[np.float32] | None = None,
             object_normals_from_world: NDArray[np.float32] | None = None,
             bent_tangent_space: bool = True,
@@ -441,7 +441,7 @@ if TYPE_CHECKING:
     # The structures held and their bytes on the card, or `None` while a bake holds the cache.
     def bvh_cache_usage() -> tuple[int, int] | None: ...
 
-    def hue_colour(slot: int) -> list[float]: ...
+    def hue_color(slot: int) -> list[float]: ...
 
     # Why this machine cannot bake, or `None` if it can. The survey runs once and is
     # cached, because `ctx_gpu_can_bake` calls this at redraw rate. It creates no device.

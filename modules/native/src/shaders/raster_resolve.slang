@@ -58,7 +58,7 @@ float2 clamp_to_triangle(float2 bary) {
 }
 
 
-// The barycentric of the nearest point on the triangle, for a centre outside it: the centre of a
+// The barycentric of the nearest point on the triangle, for a center outside it: the center of a
 // square that the triangle only clips a corner from is outside the triangle, and the extrapolated
 // weights would put the sampled position off the surface. Everything after this interpolates with
 // these weights, so they are clamped onto the triangle and not assumed to be in range.
@@ -115,14 +115,14 @@ void main(uint3 id: SV_DispatchThreadID) {
 
         uint local_x = slot % tile.width;
         uint local_y = slot / tile.width;
-        float2 centre = float2(tile.first_x + local_x, tile.first_y + local_y) + 0.5;
+        float2 center = float2(tile.first_x + local_x, tile.first_y + local_y) + 0.5;
         // Recomputed here and not carried through the raster: a fragment cannot store a barycentric beside
         // its atomic max without a second write that the atomic does not cover, and two triangles covering a
         // subtexel in an unpredictable order would leave the winner's index beside the loser's barycentric.
-        float2 bary = barycentric(corners, centre);
+        float2 bary = barycentric(corners, center);
         float total = float(totals[slot]);
 
-        answer.bary = is_inside(bary) ? bary : closest_point_barycentric(corners, centre);
+        answer.bary = is_inside(bary) ? bary : closest_point_barycentric(corners, center);
         answer.coverage = min(total / COVERAGE_SCALE, 1.0);
         answer.triangle = index;
 

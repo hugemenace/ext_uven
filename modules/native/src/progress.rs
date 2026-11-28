@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 pub struct Progress {
     pub done: AtomicUsize,
     pub total: AtomicUsize,
-    pub cancelled: Arc<AtomicBool>,
+    pub canceled: Arc<AtomicBool>,
     // The stage in the high half and the step within it in the low half. They are stored
     // together, so a reader never sees a new stage with the step of the stage before it.
     stage: AtomicU64,
@@ -54,8 +54,8 @@ impl Progress {
         ((packed >> 32) as u32, packed as u32)
     }
 
-    pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
+    pub fn is_canceled(&self) -> bool {
+        self.canceled.load(Ordering::Relaxed)
     }
 }
 

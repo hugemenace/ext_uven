@@ -31,15 +31,15 @@ pub const CHANNELS: usize = 4;
 pub const EIGHT_BIT: u8 = 8;
 pub const SIXTEEN_BIT: u8 = 16;
 
-// The colour space the file is written in. Only base colour is sRGB. Every other map is data and is written as it is.
+// The color space the file is written in. Only base color is sRGB. Every other map is data and is written as it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ColourSpace {
+pub enum ColorSpace {
     Linear,
     Srgb,
 }
 
 // How many of the four channels are written to the file. A scalar channel such as roughness is
-// one value copied to red, green and blue, so grey and alpha is the same image at half the size.
+// one value copied to red, green and blue, so gray and alpha is the same image at half the size.
 //
 // `Rgb` is an output texture with no channel assigned to alpha. An unneeded alpha
 // channel would waste bytes, and would cause problems for anything that premultiplies.
@@ -47,7 +47,7 @@ pub enum ColourSpace {
 pub enum Layout {
     Rgb,
     Rgba,
-    GreyAlpha,
+    GrayAlpha,
 }
 
 // The exact sRGB transfer function, not the 2.2 approximation. Every buffer
@@ -63,14 +63,14 @@ fn srgb(value: f32) -> f32 {
 // `pixels` is RGBA f32, row-major, and must hold `width × height × CHANNELS` values. Row 0 is the UV origin,
 // which is the bottom of the texture, and PNG stores its top row first, so the rows are written in reverse order.
 //
-// Alpha holds the validity mask and never goes through the transfer function, because it is coverage and not colour.
+// Alpha holds the validity mask and never goes through the transfer function, because it is coverage and not color.
 pub fn write_png(
     path: &Path,
     width: u32,
     height: u32,
     pixels: &[f32],
     depth: u8,
-    space: ColourSpace,
+    space: ColorSpace,
     layout: Layout,
     dither: Dither,
 ) -> Result<(), EncodingError> {
@@ -85,7 +85,7 @@ pub fn write_png(
     let kept: &[usize] = match layout {
         Layout::Rgb => &[0, 1, 2],
         Layout::Rgba => &[0, 1, 2, 3],
-        Layout::GreyAlpha => &[0, 3],
+        Layout::GrayAlpha => &[0, 3],
     };
 
     let mut data = Vec::with_capacity(
@@ -98,7 +98,7 @@ pub fn write_png(
         for (column, texel) in texels.iter().enumerate() {
             for &channel in kept {
                 let value = match (space, channel) {
-                    (ColourSpace::Srgb, 0..=2) => srgb(texel[channel]),
+                    (ColorSpace::Srgb, 0..=2) => srgb(texel[channel]),
                     _ => texel[channel],
                 };
 
@@ -111,12 +111,12 @@ pub fn write_png(
                 } else {
                     dither.threshold(column, row, channel)
                 };
-                let quantised = (value.clamp(0.0, 1.0) * maximum + offset) as u32;
+                let quantized = (value.clamp(0.0, 1.0) * maximum + offset) as u32;
 
                 if sixteen_bit {
-                    data.extend_from_slice(&(quantised as u16).to_be_bytes());
+                    data.extend_from_slice(&(quantized as u16).to_be_bytes());
                 } else {
-                    data.push(quantised as u8);
+                    data.push(quantized as u8);
                 }
             }
         }
@@ -125,7 +125,7 @@ pub fn write_png(
     let color = match layout {
         Layout::Rgb => png::ColorType::Rgb,
         Layout::Rgba => png::ColorType::Rgba,
-        Layout::GreyAlpha => png::ColorType::GrayscaleAlpha,
+        Layout::GrayAlpha => png::ColorType::GrayscaleAlpha,
     };
     let bit_depth = if sixteen_bit {
         png::BitDepth::Sixteen
@@ -192,7 +192,7 @@ fn temporary_path(path: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    // Four texels, each a different colour, so a flipped or transposed write cannot pass.
+    // Four texels, each a different color, so a flipped or transposed write cannot pass.
     fn quad() -> Vec<f32> {
         vec![
             1.0, 0.0, 0.0, 1.0, // bottom left
@@ -203,14 +203,14 @@ mod tests {
     }
 
     fn write(name: &str, pixels: &[f32], depth: u8) -> (png::OutputInfo, Vec<u8>) {
-        write_as(name, pixels, depth, ColourSpace::Linear, Layout::Rgba)
+        write_as(name, pixels, depth, ColorSpace::Linear, Layout::Rgba)
     }
 
     fn write_as(
         name: &str,
         pixels: &[f32],
         depth: u8,
-        space: ColourSpace,
+        space: ColorSpace,
         layout: Layout,
     ) -> (png::OutputInfo, Vec<u8>) {
         write_sheet(name, 2, 2, pixels, depth, space, layout, Dither::Off)
@@ -222,7 +222,7 @@ mod tests {
         height: u32,
         pixels: &[f32],
         depth: u8,
-        space: ColourSpace,
+        space: ColorSpace,
         layout: Layout,
         dither: Dither,
     ) -> (png::OutputInfo, Vec<u8>) {
@@ -313,7 +313,7 @@ mod tests {
         let path = std::env::temp_dir().join("uven_encode_overwrite.png");
         std::fs::write(&path, b"previous").expect("write");
 
-        write_png(&path, 2, 2, &quad(), 8, ColourSpace::Linear, Layout::Rgba, Dither::Off).expect("write");
+        write_png(&path, 2, 2, &quad(), 8, ColorSpace::Linear, Layout::Rgba, Dither::Off).expect("write");
 
         assert_eq!(&std::fs::read(&path).expect("read")[..8], b"\x89PNG\r\n\x1a\n");
         assert!(!temporary_path(&path).exists());
@@ -368,7 +368,7 @@ mod tests {
             1.0, 1.0, 1.0, 1.0, //
             0.0, 0.0, 0.0, 1.0,
         ];
-        let (_, data) = write_as("uven_encode_srgb.png", &pixels, 8, ColourSpace::Srgb, Layout::Rgba);
+        let (_, data) = write_as("uven_encode_srgb.png", &pixels, 8, ColorSpace::Srgb, Layout::Rgba);
 
         // The bottom-left texel is the file's third, because the rows are written in reverse order.
         assert_eq!(&data[8..12], &[188, 188, 188, 128]);
@@ -405,7 +405,7 @@ mod tests {
             SIDE,
             &pixels,
             8,
-            ColourSpace::Linear,
+            ColorSpace::Linear,
             Layout::Rgba,
             Dither::Off,
         );
@@ -417,7 +417,7 @@ mod tests {
             SIDE,
             &pixels,
             8,
-            ColourSpace::Linear,
+            ColorSpace::Linear,
             Layout::Rgba,
             Dither::Standard,
         );
@@ -444,7 +444,7 @@ mod tests {
             SIDE,
             &pixels,
             8,
-            ColourSpace::Linear,
+            ColorSpace::Linear,
             Layout::Rgba,
             Dither::Standard,
         );
@@ -465,7 +465,7 @@ mod tests {
             SIDE,
             &pixels,
             8,
-            ColourSpace::Linear,
+            ColorSpace::Linear,
             Layout::Rgba,
             Dither::NormalMap,
         );
@@ -478,7 +478,7 @@ mod tests {
     }
 
     // The cost of the reduced amplitude: a value in the outer half of the
-    // interval is never dithered, so it quantises exactly as a rounding would.
+    // interval is never dithered, so it quantizes exactly as a rounding would.
     #[test]
     fn a_half_amplitude_dither_leaves_the_outer_half_of_the_interval_rounded() {
         let pixels = flat(100.1 / 255.0, 100.1 / 255.0, 100.1 / 255.0);
@@ -488,7 +488,7 @@ mod tests {
             SIDE,
             &pixels,
             8,
-            ColourSpace::Linear,
+            ColorSpace::Linear,
             Layout::Rgba,
             Dither::NormalMap,
         );
@@ -516,7 +516,7 @@ mod tests {
                     SIDE,
                     &pixels,
                     16,
-                    ColourSpace::Linear,
+                    ColorSpace::Linear,
                     Layout::Rgba,
                     dither,
                 )
@@ -542,7 +542,7 @@ mod tests {
                 SIDE,
                 &pixels,
                 8,
-                ColourSpace::Linear,
+                ColorSpace::Linear,
                 Layout::Rgba,
                 dither,
             );
@@ -563,7 +563,7 @@ mod tests {
             SIDE,
             &flat(linear, linear, linear),
             8,
-            ColourSpace::Srgb,
+            ColorSpace::Srgb,
             Layout::Rgba,
             Dither::Standard,
         );
@@ -578,7 +578,7 @@ mod tests {
 
     #[test]
     fn an_output_with_no_alpha_channel_is_written_as_three_channels() {
-        let (info, data) = write_as("uven_encode_rgb.png", &quad(), 8, ColourSpace::Linear, Layout::Rgb);
+        let (info, data) = write_as("uven_encode_rgb.png", &quad(), 8, ColorSpace::Linear, Layout::Rgb);
 
         assert_eq!(info.color_type, png::ColorType::Rgb);
         assert_eq!(data.len(), 12);
@@ -587,13 +587,13 @@ mod tests {
     }
 
     #[test]
-    fn a_scalar_map_is_written_as_grey_plus_its_validity() {
+    fn a_scalar_map_is_written_as_gray_plus_its_validity() {
         let (info, data) = write_as(
-            "uven_encode_grey.png",
+            "uven_encode_gray.png",
             &quad(),
             8,
-            ColourSpace::Linear,
-            Layout::GreyAlpha,
+            ColorSpace::Linear,
+            Layout::GrayAlpha,
         );
 
         assert_eq!(info.color_type, png::ColorType::GrayscaleAlpha);
