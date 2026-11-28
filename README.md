@@ -1,6 +1,6 @@
 # UVen
 
-GPU UV packing and hardware ray-traced texture baking
+Ray-traced map and texture baker with fast GPU UV packing
 
 ## Requirements
 

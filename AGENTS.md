@@ -1,6 +1,6 @@
 # UVen
 
-GPU UV packing and hardware ray-traced texture baking for Blender. UVen has three tools, each in the sidebar's UVen tab of its editor:
+Ray-traced map and texture baker with fast GPU UV packing, for Blender. UVen has three tools, each in the sidebar's UVen tab of its editor:
 
 - **UV Packer** (UV Editor): packs UV islands, solves the smallest texture size for a texel density, and stacks islands that share a footprint.
 - **Map Baker** (3D Viewport): bakes maps from high-polys onto low-polys, such as normal, height, ambient occlusion and ID maps, by tracing rays against the high-polys on the GPU.

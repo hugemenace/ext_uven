@@ -3,7 +3,7 @@ schema_version = "1.0.0"
 id = "uven"
 version = "1.4.0"
 name = "UVen"
-tagline = "GPU UV packing and hardware ray-traced texture baking"
+tagline = "Ray-traced map and texture baker with fast GPU UV packing"
 maintainer = "Huge Menace <hello@hugemenace.co>"
 type = "add-on"
 
