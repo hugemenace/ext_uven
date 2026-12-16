@@ -31,9 +31,8 @@ python tooling/bootstrap.py --hook
 1. Read the repository's `AGENTS.md` for how it fits together, and [the shared conventions](https://github.com/hugemenace/ext_tooling/blob/main/agents/conventions.md) for the style, naming and commit rules. Both apply to people and coding agents alike.
 2. Keep each pull request to one change, and keep the diff to what that change needs.
 3. Run `python tooling/check.py`. CI runs the same checks on every pull request.
-4. Title the pull request as a conventional commit, such as `fix: keep the selection after undo`. A `feat` or `fix` title becomes a line in the user-facing changelog, so write it for users.
 
-Pull requests are squash merged, with the pull request title as the commit message.
+Pull requests are squash merged, and the maintainer writes the commit message.
 
 ## License
 

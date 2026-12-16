@@ -70,7 +70,7 @@ To try your changes in Blender, link the repository into Blender's `extensions/u
 Contributions are welcome. Before changing code, read [AGENTS.md](AGENTS.md) for how this repository fits together, and [tooling/agents/conventions.md](https://github.com/hugemenace/ext_tooling/blob/main/agents/conventions.md) for the style, naming and commit conventions every Huge Menace repository follows. Both apply to people and coding agents alike.
 
 - Open an issue to discuss anything large before starting on it.
-- Keep each pull request to one change. Its title is a conventional commit, such as `fix: keep the selection after undo`.
+- Keep each pull request to one change.
 
 ## Supporting Huge Menace
 
