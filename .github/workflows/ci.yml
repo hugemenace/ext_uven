@@ -32,3 +32,5 @@ jobs:
     secrets:
       HM_APP_ID: ${{ secrets.HM_APP_ID }}
       HM_APP_PRIVATE_KEY: ${{ secrets.HM_APP_PRIVATE_KEY }}
+      HM_READ_APP_ID: ${{ secrets.HM_READ_APP_ID }}
+      HM_READ_APP_PRIVATE_KEY: ${{ secrets.HM_READ_APP_PRIVATE_KEY }}
